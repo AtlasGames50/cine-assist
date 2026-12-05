@@ -40,3 +40,10 @@
 #data .d-motion{margin:5px 0}
 @media(max-width:370px){#data .d-motion>.d-grid{grid-template-columns:minmax(0,1fr)}#data .d-motion>.d-grid>.d-field{display:grid;grid-template-columns:38px minmax(0,1fr);align-items:center;gap:3px}#data .d-motion .d-affix{padding:0 5px}}
 @media(min-width:750px){#data .d-distance .d-affix,#data .d-distance select.d-input{height:40px;min-height:40px}}
+
+/* Inline sign toggle: no extra row; preserve digit width. */
+#data .d-signed{padding-top:0;gap:0}
+#data .d-signed .d-affix{gap:1px;padding:0 3px}
+#data .d-signed .d-sign{position:static;flex:0 0 15px;width:15px;min-width:15px;height:100%;min-height:0;padding:0;border:0;border-radius:0;background:transparent;color:inherit;font-size:16px;font-weight:600;line-height:1}
+#data .d-signed .d-affix .d-input{text-align:left}
+#data .d-signed .d-affix>span{font-size:10px}
