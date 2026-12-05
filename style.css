@@ -75,3 +75,9 @@
 #list .d-side.opened .d-side-toggle svg{transform:rotate(180deg)}
 
 #list .d-side-menu{max-height:48dvh;overflow-y:auto}#list .d-side-menu>button.l-side-current{background:#e4f1f1;color:#37898b;font-weight:650}#list .l-cut-title{font-weight:700;overflow-wrap:anywhere} @media print{#list .d-side{display:none!important}}
+
+/* Floating menu: its handle stays put when the menu opens. */
+#data .d-side,#list .d-side{width:30px;height:60px;display:block;right:auto}
+#data .d-side-toggle,#list .d-side-toggle{width:30px;height:60px;min-height:60px;border:1px solid #b8d1d1;border-radius:9px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}
+#data .d-side.dragging .d-side-toggle,#list .d-side.dragging .d-side-toggle{cursor:grabbing;box-shadow:0 3px 12px #17343e40}
+#data .d-side-menu,#list .d-side-menu{position:absolute;margin:0;overflow-y:auto;overscroll-behavior:contain;max-height:48dvh}
