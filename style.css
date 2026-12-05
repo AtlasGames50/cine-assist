@@ -99,3 +99,10 @@
 #diagram .d-side-menu{position:absolute;margin:0;overflow-y:auto;overscroll-behavior:contain;max-height:48dvh;pointer-events:auto}
 #diagram .d-side-menu[hidden]{display:none!important}
 @media print{#diagram .d-side{display:none!important}}
+
+/* Prevent native iOS selection and callouts on application controls and drag surfaces. Keep actual text fields editable. */
+html,body{ -webkit-user-select:none;user-select:none;-webkit-touch-callout:none }
+input,textarea,[contenteditable="true"]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+button,button *,nav,.page-manager-row,.page-manager-row *,[draggable="true"],.grip,.resize{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.page-reorder,.page-reorder *{touch-action:none;-webkit-user-drag:none}
+.page-manager-row img{-webkit-user-drag:none;pointer-events:none}
