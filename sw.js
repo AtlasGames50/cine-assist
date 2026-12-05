@@ -1,1 +1,35 @@
-const CACHE='cine-assist-dev-105';const ASSETS=['./','./index.html','./style.css','./app.js','./manual.html','./manifest.json','./factor/index.html','./factor/icon-192.png','./factor/icon-512.png','./factor/manifest.json'];self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting())));self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('cine-assist-dev-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request.url).origin!==location.origin)return;e.respondWith(caches.match(e.request,{cacheName:CACHE}).then(r=>r||fetch(e.request)))})
+const CACHE='cine-assist-dev-106';
+const ASSETS=['./','./index.html','./style.css','./app.js','./manual.html','./manifest.json','./factor/index.html','./factor/icon-192.png','./factor/icon-512.png','./factor/manifest.json'];
+const PDF=['https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.mjs','https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.mjs'];
+const url=u=>new URL(u,self.registration.scope).href;
+self.addEventListener('install',e=>e.waitUntil((async()=>{
+ const c=await caches.open(CACHE);
+ try{await c.addAll(ASSETS.map(u=>new Request(url(u),{cache:'reload'})))}catch(err){await caches.delete(CACHE);throw err}
+ await Promise.allSettled(PDF.map(u=>c.add(new Request(u,{mode:'cors',cache:'reload'}))));
+})()));
+// Do not force activation while a previous version is in use.
+self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
+self.addEventListener('message',e=>{if(e.data?.type!=='OFFLINE_CHECK')return;e.waitUntil((async()=>{const c=await caches.open(CACHE);const core=(await Promise.all(ASSETS.map(u=>c.match(url(u))))).every(Boolean);const pdf=(await Promise.all(PDF.map(u=>c.match(u)))).every(Boolean);e.ports[0]?.postMessage({core,pdf,version:CACHE})})())});
+self.addEventListener('fetch',e=>{
+ const req=e.request,u=new URL(req.url);
+ if(req.method!=='GET')return;
+ const pdf=u.origin==='https://cdn.jsdelivr.net'&&u.pathname.startsWith('/npm/pdfjs-dist@4.10.38/');
+ if(u.origin!==location.origin&&!pdf)return;
+ e.respondWith((async()=>{
+ const c=await caches.open(CACHE);
+ let hit=await c.match(req);
+ if(!hit&&u.origin===location.origin&&req.mode==='navigate'){
+ const scope=new URL(self.registration.scope);
+ if(u.pathname===scope.pathname||u.pathname===scope.pathname+'index.html')hit=await c.match(url('./index.html'));
+ if(u.pathname===scope.pathname+'factor/'||u.pathname===scope.pathname+'factor/index.html')hit=await c.match(url('./factor/index.html'));
+ }
+ if(hit)return hit;
+ try{const response=await fetch(req);if(pdf&&response.ok){try{await c.put(req,response.clone())}catch(err){}}return response}catch(err){
+ if(pdf)return Response.error();
+ // Only use complete previous releases as a last-resort fallback.
+ const keys=(await caches.keys()).filter(k=>k.startsWith('cine-assist-dev-')&&k!==CACHE).sort((a,b)=>Number(b.split('-').pop())-Number(a.split('-').pop()));
+ for(const k of keys){const old=await caches.open(k);if(!(await Promise.all(ASSETS.map(a=>old.match(url(a))))).every(Boolean))continue;const fallback=await old.match(req);if(fallback)return fallback}
+ return Response.error();
+ }
+ })());
+});
