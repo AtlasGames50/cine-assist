@@ -47,7 +47,45 @@ function lightCard(n){let k=n+'比率',v=String(dval(k)),num=ratioNumber(v),delt
 return '<div class="d-box d-light">'+dlabel(n,n,'<span class="d-stop" data-stop="'+esc(n)+'">'+esc(ds)+'</span>')+'<button type="button" class="d-ratio-button" data-ratio-open="'+esc(n)+'"><span>'+esc(v?dManualLabel(k,v):'−')+'</span><span>⌄</span></button>'+menu+(manualEditing.has(k)?dManualEditor(k,'比率を入力'):'')+(extremes.includes(n)?'':'<div class="d-grid two">'+dplain(n+' K','K')+dplain(n+' Tint','Tint')+'</div>')+'</div>'}
 function dataGroups(){let g={'色温度 K':['色温度 K','Tint'],'シャッター':['シャッター','シャッター方式'],'レンズ名':['レンズ名','レンズ種別'],'mm数':['mm数','END mm数/Z値','mm数/Z値','mm数 mode'],'距離':['距離','END 距離','距離単位','距離 mode']};for(let k of ['Kh cm','Lh cm','Tilt °','Roll °'])g[k]=[k,'END '+k,k+' mode'];g['感度 ISO/EI']=['感度 ISO/EI','Base ISO'];for(let n of allLights)g[n]=extremes.includes(n)?[n+'比率']:[n+'比率',n+' K',n+' Tint'];return g}
 function migrateKeep(){let g=dataGroups();for(let [k,ks] of Object.entries(g))if(state.keep[k]===undefined&&ks.some(x=>state.keep[x]))state.keep[k]=true}
-const dataProjectCSS=document.createElement('style');dataProjectCSS.textContent=`#data .d-title.d-project-title{display:grid;grid-template-columns:minmax(88px,.9fr) minmax(0,1.5fr);gap:5px 10px;align-items:center;margin-bottom:10px}#data .d-title .d-title-name{min-width:0}#data .d-title .d-title-name h1{font-size:19px;white-space:nowrap}#data .d-project-info{display:grid;grid-template-columns:1fr;gap:3px;min-width:0}#data .d-project-info label{display:grid;grid-template-columns:39px minmax(0,1fr);align-items:center;gap:4px;font-size:10px;font-weight:650;color:#597078}#data .d-project-info .d-input{min-height:28px;height:28px;border-radius:7px;padding:3px 5px;width:100%;min-width:0;font-size:16px;font-weight:400}#data .d-title .d-title-actions{grid-column:1/-1;display:flex;justify-content:flex-end;gap:5px}#data .d-title .d-title-actions button{min-height:25px;padding:3px 8px}@media print{#data .d-title-actions{display:none}}`;document.head.append(dataProjectCSS);
+const dataProjectCSS=document.createElement('style');dataProjectCSS.textContent=`
+#data{background:#f3f7f7;padding:12px 12px 20px}
+#data .d-title.d-project-title{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;margin:0 0 10px}
+#data .d-title .d-title-name{grid-row:1;grid-column:1;min-width:0}
+#data .d-title .d-title-name h1{font-size:20px;letter-spacing:.01em;white-space:nowrap}
+#data .d-title .d-title-name small{font-size:10px;letter-spacing:.08em;color:#73878b}
+#data .d-title .d-title-actions{grid-row:1;grid-column:2;display:flex;justify-content:flex-end;gap:4px}
+#data .d-title .d-title-actions button{min-height:29px;padding:4px 7px;font-size:10px;border:1px solid #d8e3e4;border-radius:8px;background:#fff}
+#data .d-title .d-project-info{grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:minmax(0,1fr) minmax(112px, .65fr);gap:8px;min-width:0;background:#fff;border:1px solid #dce6e7;border-radius:10px;padding:7px 9px}
+#data .d-project-info label{display:flex;flex-direction:column;align-items:stretch;gap:3px;font-size:10px;font-weight:650;color:#597078;min-width:0}
+#data .d-project-info .d-input{box-sizing:border-box;display:block;width:100%;max-width:100%;min-width:0;height:31px;min-height:31px;max-height:31px;border-radius:6px;padding:4px 6px;background:#f3f7f7;border:1px solid #d9e4e4;font-size:16px;font-weight:400;line-height:21px}
+#data .d-project-info input[type=date]{appearance:none;-webkit-appearance:none;font-size:16px;text-align:left;font-variant-numeric:tabular-nums;overflow:hidden}
+#data .d-project-info input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0;min-height:0}
+#data .d-project-info input[type=date]::-webkit-datetime-edit{padding:0}
+#data .d-project-info input[type=date]::-webkit-calendar-picker-indicator{margin:0;padding:0}
+#data .d-heading{font-size:13px;letter-spacing:.025em;margin:15px 0 8px;color:#327b80;display:flex;align-items:center;gap:6px}
+#data .d-heading:before{content:'';width:3px;height:13px;border-radius:3px;background:#37898b;flex:none}
+#data hr{border-color:#dce5e5;margin:15px 0}
+#data .d-grid{gap:8px}
+#data .d-grid.four{gap:5px}
+#data .d-field{gap:4px}
+#data .d-label{font-weight:600;color:#29434a}
+#data .d-box{background:#e7f0f0;border:1px solid #dce8e8;border-radius:10px;padding:8px;margin:9px 0}
+#data .d-input,#data .d-affix{background:#fff;border-color:#d1dfe0;border-radius:8px}
+#data .d-affix .d-input{background:transparent;border:0;border-radius:0}
+#data .d-stops output{height:37px;border-radius:7px;font-size:20px;color:#327b80}
+#data .d-stops #dRemainH,#data .d-stops #dRemainL{height:34px}
+#data .d-sub,#data .d-unit{font-size:11px;color:#65787b}
+#data .d-seg{background:#e7eeee;border-radius:8px;padding:2px}
+#data .d-seg button{border-radius:6px;min-height:24px;padding:3px 5px}
+#data .d-seg button.chosen{background:#fff;color:#276f74;box-shadow:0 1px 2px #17343e12}
+#data .d-ratio-button{border-radius:8px;min-height:34px}
+#data .d-lights{gap:9px}
+#data .d-light{margin:0;gap:7px}
+#data .d-actions button{border-radius:9px;min-height:40px}
+#data .d-memo textarea{background:white}
+@media(min-width:750px){#data{padding:24px 30px}#data .d-title .d-project-info{grid-template-columns:minmax(0,1fr) minmax(130px,.45fr)}}
+@media print{#data .d-title-actions{display:none!important}#data{background:white}}
+`;document.head.append(dataProjectCSS);
 function renderData(){
 migrateKeep();if(/^0(?:\.0+)?$/.test(String(dval('ND')).trim())){state.data.ND='';manualFields.delete('ND')}let p=$('data'),y=p.scrollTop;
 let zoom=dval('レンズ種別','単玉')==='Zoom',z=zoom&&dval('mm数/Z値','mm数')==='Z値',mm=z?'Z値':'mm数',mv=zoom&&dval('mm数 mode',dval('END mm数/Z値')?'MOVE':'FIX')==='MOVE';
