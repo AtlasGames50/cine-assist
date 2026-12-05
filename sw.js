@@ -1,4 +1,4 @@
-const CACHE='cine-assist-dev-106';
+const CACHE='cine-assist-dev-107';
 const ASSETS=['./','./index.html','./style.css','./app.js','./manual.html','./manifest.json','./factor/index.html','./factor/icon-192.png','./factor/icon-512.png','./factor/manifest.json'];
 const PDF=['https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.mjs','https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.mjs'];
 const url=u=>new URL(u,self.registration.scope).href;
@@ -8,7 +8,12 @@ self.addEventListener('install',e=>e.waitUntil((async()=>{
  await Promise.allSettled(PDF.map(u=>c.add(new Request(u,{mode:'cors',cache:'reload'}))));
 })()));
 // Do not force activation while a previous version is in use.
-self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
+self.addEventListener('activate',e=>e.waitUntil((async()=>{
+ const keys=(await caches.keys()).filter(k=>k.startsWith('cine-assist-dev-')&&k!==CACHE).sort((a,b)=>Number(b.split('-').pop())-Number(a.split('-').pop()));
+ let retained=false;
+ for(const k of keys){const c=await caches.open(k);const complete=(await Promise.all(ASSETS.map(a=>c.match(url(a))))).every(Boolean);if(complete&&!retained){retained=true;continue}await caches.delete(k)}
+ await self.clients.claim();
+})()));
 self.addEventListener('message',e=>{if(e.data?.type!=='OFFLINE_CHECK')return;e.waitUntil((async()=>{const c=await caches.open(CACHE);const core=(await Promise.all(ASSETS.map(u=>c.match(url(u))))).every(Boolean);const pdf=(await Promise.all(PDF.map(u=>c.match(u)))).every(Boolean);e.ports[0]?.postMessage({core,pdf,version:CACHE})})())});
 self.addEventListener('fetch',e=>{
  const req=e.request,u=new URL(req.url);
