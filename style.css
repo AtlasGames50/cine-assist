@@ -61,3 +61,17 @@
 #data .d-side.opened .d-side-toggle svg{transform:rotate(180deg)}
 #data .d-actions button{font-size:13px;padding:5px}
 @media print{#data .d-side{display:none!important}}
+
+/* Floating action menu: stays with the data page, not the scrolling form. */
+#list .d-side{position:fixed;right:max(0px,env(safe-area-inset-right));top:45%;z-index:30;display:flex;align-items:center;gap:4px;pointer-events:none}
+#list .d-side-toggle{pointer-events:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:30px;min-width:30px;min-height:60px;padding:4px 2px;border:1px solid #b8d1d1;border-right:0;border-radius:10px 0 0 10px;background:#47878b;color:white;box-shadow:0 2px 8px #17343e20;font-size:10px;font-weight:650}
+#list .d-side svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#list .d-side-menu{pointer-events:auto;width:156px;max-width:calc(100vw - 40px);background:white;border:1px solid #b8d1d1;border-radius:12px;box-shadow:0 5px 20px #17343e24;padding:5px;margin-right:5px}
+#list .d-side-caption{display:flex;justify-content:space-between;align-items:center;color:#526e78;font-size:11px;font-weight:650;padding:2px 5px}
+#list .d-side-caption button{border:0;background:none;min-height:28px;padding:0 7px;font-size:20px}
+#list .d-side-menu>button{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:white;border:0;border-radius:6px;font-size:13px;min-height:42px;padding:8px;color:#17343e}
+#list .d-side-menu>button+button{border-top:1px solid #e2ebeb}
+#list .d-side-menu>button.d-side-reset{color:#a33b3b}
+#list .d-side.opened .d-side-toggle svg{transform:rotate(180deg)}
+
+#list .d-side-menu{max-height:48dvh;overflow-y:auto}#list .d-side-menu>button.l-side-current{background:#e4f1f1;color:#37898b;font-weight:650}#list .l-cut-title{font-weight:700;overflow-wrap:anywhere} @media print{#list .d-side{display:none!important}}
