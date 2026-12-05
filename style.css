@@ -23,3 +23,20 @@
 #data .d-affix>span{flex:none;color:#526e78;font-size:12px;white-space:nowrap}
 #data .d-affix>button{flex:none;min-width:22px;min-height:23px;padding:0 2px;border:0;border-right:1px solid #c4cecf;border-radius:0;background:transparent;color:#47878b;font-size:13px}
 @media(min-width:750px){#data .d-affix{height:40px}}
+
+/* Full-width numeric values; signs must not consume editable width. */
+#data .d-number-wrap{position:relative;min-width:0;width:100%;display:flex;flex-direction:column;gap:3px}
+#data .d-number-wrap .d-affix{padding:0 4px;gap:2px}
+#data .d-affix .d-input{font-variant-numeric:tabular-nums;text-align:center;padding:0;letter-spacing:-.025em}
+#data .d-affix>span{font-size:11px}
+#data .d-signed{padding-top:25px}
+#data .d-sign{position:absolute;top:0;right:0;min-height:22px;height:22px;min-width:32px;padding:0 6px;border-radius:6px;font-size:13px;line-height:1;background:transparent;color:#47878b}
+#data .d-motion>.d-grid{gap:5px}
+#data .d-motion>.d-grid>.d-field{gap:4px}
+#data .d-motion .d-affix{border-radius:12px}
+#data .d-distance>.d-grid{align-items:end;gap:9px}
+#data .d-distance>select.d-input{width:100%}
+#data .d-distance .d-affix,#data .d-distance select.d-input{height:32px;min-height:32px}
+#data .d-motion{margin:5px 0}
+@media(max-width:370px){#data .d-motion>.d-grid{grid-template-columns:minmax(0,1fr)}#data .d-motion>.d-grid>.d-field{display:grid;grid-template-columns:38px minmax(0,1fr);align-items:center;gap:3px}#data .d-motion .d-affix{padding:0 5px}}
+@media(min-width:750px){#data .d-distance .d-affix,#data .d-distance select.d-input{height:40px;min-height:40px}}
