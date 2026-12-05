@@ -81,3 +81,21 @@
 #data .d-side-toggle,#list .d-side-toggle{width:30px;height:60px;min-height:60px;border:1px solid #b8d1d1;border-radius:9px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}
 #data .d-side.dragging .d-side-toggle,#list .d-side.dragging .d-side-toggle{cursor:grabbing;box-shadow:0 3px 12px #17343e40}
 #data .d-side-menu,#list .d-side-menu{position:absolute;margin:0;overflow-y:auto;overscroll-behavior:contain;max-height:48dvh}
+
+/* Diagram floating action menu */
+#diagram .d-side{position:fixed;right:max(0px,env(safe-area-inset-right));top:45%;z-index:30;display:flex;align-items:center;gap:4px;pointer-events:none}
+#diagram .d-side-toggle{pointer-events:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:30px;min-width:30px;min-height:60px;padding:4px 2px;border:1px solid #b8d1d1;border-right:0;border-radius:10px 0 0 10px;background:#47878b;color:white;box-shadow:0 2px 8px #17343e20;font-size:10px;font-weight:650}
+#diagram .d-side svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#diagram .d-side-menu{pointer-events:auto;width:156px;max-width:calc(100vw - 40px);background:white;border:1px solid #b8d1d1;border-radius:12px;box-shadow:0 5px 20px #17343e24;padding:5px;margin-right:5px}
+#diagram .d-side-caption{display:flex;justify-content:space-between;align-items:center;color:#526e78;font-size:11px;font-weight:650;padding:2px 5px}
+#diagram .d-side-caption button{border:0;background:none;min-height:28px;padding:0 7px;font-size:20px}
+#diagram .d-side-menu>button{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:white;border:0;border-radius:6px;font-size:13px;min-height:42px;padding:8px;color:#17343e}
+#diagram .d-side-menu>button+button{border-top:1px solid #e2ebeb}
+#diagram .d-side-menu>button.d-side-reset{color:#a33b3b}
+#diagram .d-side.opened .d-side-toggle svg{transform:rotate(180deg)}
+#diagram .d-side{position:fixed;width:30px;height:60px;display:block;right:auto;z-index:40;pointer-events:none}
+#diagram .d-side-toggle{width:30px;height:60px;min-height:60px;border:1px solid #b8d1d1;border-radius:9px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab;pointer-events:auto}
+#diagram .d-side.dragging .d-side-toggle{cursor:grabbing;box-shadow:0 3px 12px #17343e40}
+#diagram .d-side-menu{position:absolute;margin:0;overflow-y:auto;overscroll-behavior:contain;max-height:48dvh;pointer-events:auto}
+#diagram .d-side-menu[hidden]{display:none!important}
+@media print{#diagram .d-side{display:none!important}}
