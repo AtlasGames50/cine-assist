@@ -242,15 +242,64 @@ function shapeSimplify(p,tol){if(p.length<3)return p.slice();let m=0,idx=0;for(l
 function shapeResample(p,count=80){let lengths=[0];for(let i=1;i<p.length;i++)lengths.push(lengths[i-1]+shapeDist(p[i-1],p[i]));let total=lengths.at(-1);if(!total)return [p[0]];let j=1;return Array.from({length:count+1},(_,i)=>{let d=total*i/count;while(j<lengths.length-1&&lengths[j]<d)j++;let t=(d-lengths[j-1])/Math.max(1e-9,lengths[j]-lengths[j-1]);return [p[j-1][0]+(p[j][0]-p[j-1][0])*t,p[j-1][1]+(p[j][1]-p[j-1][1])*t]})}
 function shapeAngle(a,b,c){let x=a[0]-b[0],y=a[1]-b[1],u=c[0]-b[0],v=c[1]-b[1];return Math.acos(Math.max(-1,Math.min(1,(x*u+y*v)/Math.max(1e-9,Math.hypot(x,y)*Math.hypot(u,v)))))*180/Math.PI}
 const shapeClose=p=>[...p,p[0].slice()];
-function shapeFit(raw,minSize=8){if(raw.length<3)return null;let p=shapeResample(raw),b=shapeBounds(p),w=b[2]-b[0],h=b[3]-b[1],D=Math.hypot(w,h);if(D<minSize)return null;let first=p[0],last=p.at(-1),gap=shapeDist(first,last),length=p.slice(1).reduce((n,v,i)=>n+shapeDist(v,p[i]),0);
-if(gap>D*.70&&length<gap*1.20&&p.every(v=>shapeSegmentDist(v,first,last)<D*.055))return {name:'直線',points:[first,last]};
-if(gap<D*.24&&length>D*1.6){let ring=p.slice(0,-1),cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2,rx=w/2,ry=h/2;
-if(Math.min(rx,ry)>D*.1){let radial=ring.map(q=>Math.hypot((q[0]-cx)/rx,(q[1]-cy)/ry)),err=radial.reduce((n,v)=>n+Math.abs(v-1),0)/radial.length,max=Math.max(...radial.map(v=>Math.abs(v-1)));let sweep=0;for(let j=1;j<p.length;j++){let a=Math.atan2((p[j-1][1]-cy)/ry,(p[j-1][0]-cx)/rx),c=Math.atan2((p[j][1]-cy)/ry,(p[j][0]-cx)/rx);sweep+=Math.atan2(Math.sin(c-a),Math.cos(c-a))}if(err<.10&&max<.25&&Math.abs(sweep)>Math.PI*1.55&&Math.abs(sweep)<Math.PI*2.45){let circle=Math.abs(w-h)/Math.max(w,h)<.19;if(circle)rx=ry=(rx+ry)/2;return {name:circle?'円':'楕円',points:Array.from({length:97},(_,j)=>[cx+rx*Math.cos(j*Math.PI/48),cy+ry*Math.sin(j*Math.PI/48)])}}}
-let far=0;for(let i=1;i<ring.length;i++)if(shapeDist(ring[0],ring[i])>shapeDist(ring[0],ring[far]))far=i;let q=shapeSimplify(ring.slice(0,far+1),D*.052).slice(0,-1).concat(shapeSimplify(ring.slice(far).concat([ring[0]]),D*.052).slice(0,-1));
-for(let k=0;k<12&&q.length>3;k++){let idx=q.findIndex((v,i)=>shapeAngle(q[(i+q.length-1)%q.length],v,q[(i+1)%q.length])>155||shapeDist(v,q[(i+1)%q.length])<D*.07);if(idx<0)break;q.splice(idx,1)}
-if(q.length>=3&&q.length<=8&&q.every((v,i)=>shapeAngle(q[(i+q.length-1)%q.length],v,q[(i+1)%q.length])<150)){let err=ring.reduce((n,v)=>n+Math.min(...q.map((a,i)=>shapeSegmentDist(v,a,q[(i+1)%q.length]))),0)/ring.length;if(err<D*.035){if(q.length===4&&q.every((v,i)=>Math.abs(shapeAngle(q[(i+3)%4],v,q[(i+1)%4])-90)<28)){let [a,c,d,e]=q,ux=(c[0]-a[0]+d[0]-e[0])/2,uy=(c[1]-a[1]+d[1]-e[1])/2,L=Math.hypot(ux,uy);if(L){ux/=L;uy/=L;let vx=-uy,vy=ux,C=[q.reduce((n,v)=>n+v[0],0)/4,q.reduce((n,v)=>n+v[1],0)/4],U=q.map(v=>(v[0]-C[0])*ux+(v[1]-C[1])*uy),V=q.map(v=>(v[0]-C[0])*vx+(v[1]-C[1])*vy),W=(Math.max(...U)-Math.min(...U))/2,H=(Math.max(...V)-Math.min(...V))/2;if(Math.abs(W-H)/Math.max(W,H)<.15)W=H=(W+H)/2;return {name:'四角形',points:shapeClose([[-W,-H],[W,-H],[W,H],[-W,H]].map(v=>[C[0]+v[0]*ux+v[1]*vx,C[1]+v[0]*uy+v[1]*vy]))}}}return {name:q.length===3?'三角形':'多角形',points:shapeClose(q)}}}return null}
-let q=shapeSimplify(p,D*.045);if(q.length>=3&&q.length<=9){let corners=q.slice(1,-1).map((v,i)=>shapeAngle(q[i],v,q[i+2])),err=p.reduce((n,v)=>n+Math.min(...q.slice(1).map((b,i)=>shapeSegmentDist(v,q[i],b))),0)/p.length;if(corners.every(a=>a<150)&&err<D*.025)return {name:'折れ線',points:q}}
-if(length>D*3.2||gap<D*.22||q.length>12)return null;let smooth=shapeResample(raw,48);for(let pass=0;pass<4;pass++)smooth=smooth.map((v,i)=>i===0||i===smooth.length-1?v:[(smooth[i-1][0]+2*v[0]+smooth[i+1][0])/4,(smooth[i-1][1]+2*v[1]+smooth[i+1][1])/4]);return {name:'曲線',points:smooth}}
+function shapeFit(raw,minSize=8){
+ if(raw.length<3)return null;
+ const p=shapeResample(raw,80),b=shapeBounds(p),w=b[2]-b[0],h=b[3]-b[1],D=Math.hypot(w,h);
+ if(!Number.isFinite(D)||D<minSize)return null;
+ const first=p[0],last=p.at(-1),gap=shapeDist(first,last),length=p.slice(1).reduce((n,v,i)=>n+shapeDist(v,p[i]),0);
+ const mean=a=>a.reduce((n,v)=>n+v,0)/a.length;
+ const lineErr=mean(p.map(v=>shapeSegmentDist(v,first,last)))/D;
+ if(gap>D*.65&&length<gap*1.22&&lineErr<.045)return {name:'直線',points:[first,last]};
+ // Closed strokes: compare only triangle, rectangle and ellipse templates.
+ if(gap<D*.34&&length>D*1.65){
+ const ring=p.slice(0,-1),C=[mean(ring.map(v=>v[0])),mean(ring.map(v=>v[1]))],candidates=[];
+ const score=pts=>{const a=shapeResample(pts,80);const dist=(x,y)=>mean(x.map(v=>Math.min(...y.slice(1).map((q,i)=>shapeSegmentDist(v,y[i],q)))));return (dist(p,a)+dist(a,p))/(2*D)};
+ const add=(name,pts,penalty=0)=>candidates.push({name,points:pts,score:score(pts)+penalty});
+ // Rotation search preserves tilted rectangles and ellipses.
+ for(let k=0;k<18;k++){
+ const t=k*Math.PI/36,co=Math.cos(t),si=Math.sin(t),uv=ring.map(v=>[(v[0]-C[0])*co+(v[1]-C[1])*si,-(v[0]-C[0])*si+(v[1]-C[1])*co]),bb=shapeBounds(uv),x=(bb[0]+bb[2])/2,y=(bb[1]+bb[3])/2,rx=(bb[2]-bb[0])/2,ry=(bb[3]-bb[1])/2;
+ if(Math.min(rx,ry)<D*.045)continue;
+ const back=v=>[C[0]+v[0]*co-v[1]*si,C[1]+v[0]*si+v[1]*co];
+ const circle=Math.abs(rx-ry)/Math.max(rx,ry)<.23,R=(rx+ry)/2;
+ add(circle?'円':'楕円',Array.from({length:97},(_,j)=>back([x+(circle?R:rx)*Math.cos(j*Math.PI/48),y+(circle?R:ry)*Math.sin(j*Math.PI/48)])));
+ add('四角形',shapeClose([[-rx,-ry],[rx,-ry],[rx,ry],[-rx,ry]].map(v=>back([x+v[0],y+v[1]]))),.007);
+ }
+ // Find the three strongest separated corners, with no arbitrary polygon output.
+ let bestTri=null;
+ for(let i=0;i<ring.length;i+=4)for(let j=i+12;j<ring.length-10;j+=4)for(let k=j+12;k<Math.min(ring.length,i+ring.length-10);k+=4){
+ const a=ring[i],b=ring[j],c=ring[k],area=Math.abs((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]));
+ if(!bestTri||area>bestTri.area)bestTri={area,pts:[a,b,c]};
+ }
+ if(bestTri&&bestTri.area>D*D*.10)add('三角形',shapeClose(bestTri.pts),.007);
+ candidates.sort((a,b)=>a.score-b.score);
+ if(candidates.length){const {name,points}=candidates[0];return {name,points}}
+ }
+ // Open strokes: fit an actual quadratic or cubic Bezier, not a polyline.
+ const chord=Math.max(gap,D*.08),ux=(last[0]-first[0])/chord,uy=(last[1]-first[1])/chord;
+ const sides=p.map(v=>(v[0]-first[0])*(-uy)+(v[1]-first[1])*ux);
+ const pos=Math.max(...sides),neg=-Math.min(...sides);
+ let corner=0,cornerErr=Infinity;
+ for(let i=8;i<73;i++){let e=mean(p.map((v,j)=>shapeSegmentDist(v,j<=i?first:p[i],j<=i?p[i]:last)))/D;if(e<cornerErr){cornerErr=e;corner=i}}
+ const isS=pos>D*.045&&neg>D*.045;
+ if(!isS&&corner&&cornerErr<.027&&shapeAngle(first,p[corner],last)<100&&shapeDist(first,p[corner])>D*.17&&shapeDist(last,p[corner])>D*.17)return {name:'鋭角',points:[first,p[corner],last]};
+ if(!isS&&lineErr<.045)return {name:'直線',points:[first,last]};
+ // Least-squares cubic fit with endpoints fixed; S curves require opposite control offsets.
+ let aa=0,ab=0,bb=0,ax=0,ay=0,bx=0,by=0;
+ for(let i=1;i<p.length-1;i++){let t=i/(p.length-1),u=1-t,A=3*u*u*t,B=3*u*t*t,x=p[i][0]-u*u*u*first[0]-t*t*t*last[0],y=p[i][1]-u*u*u*first[1]-t*t*t*last[1];aa+=A*A;ab+=A*B;bb+=B*B;ax+=A*x;ay+=A*y;bx+=B*x;by+=B*y}
+ const det=aa*bb-ab*ab;
+ let c1=[(ax*bb-bx*ab)/det,(ay*bb-by*ab)/det],c2=[(bx*aa-ax*ab)/det,(by*aa-ay*ab)/det];
+ if(isS){
+ const direction=sides.slice(1,40).reduce((n,v)=>n+v,0)>=0?1:-1;
+ const a=Math.max(D*.09,pos)*2.8,b=Math.max(D*.09,neg)*2.8;
+ c1=[first[0]+(last[0]-first[0])*.24-uy*a*direction,first[1]+(last[1]-first[1])*.24+ux*a*direction];
+ c2=[first[0]+(last[0]-first[0])*.76+uy*b*direction,first[1]+(last[1]-first[1])*.76-ux*b*direction];
+ }else{
+ // Single smooth bend: use one quadratic control point.
+ let den=0,x=0,y=0;for(let i=1;i<p.length-1;i++){let t=i/(p.length-1),u=1-t,A=2*u*t;den+=A*A;x+=A*(p[i][0]-u*u*first[0]-t*t*last[0]);y+=A*(p[i][1]-u*u*first[1]-t*t*last[1])}
+ const q=[x/den,y/den];c1=[first[0]+(q[0]-first[0])*2/3,first[1]+(q[1]-first[1])*2/3];c2=[last[0]+(q[0]-last[0])*2/3,last[1]+(q[1]-last[1])*2/3];
+ }
+ return {name:isS?'S字':'曲線',points:Array.from({length:97},(_,i)=>{let t=i/96,u=1-t;return [0,1].map(k=>u*u*u*first[k]+3*u*u*t*c1[k]+3*u*t*t*c2[k]+t*t*t*last[k])})};
+}
 function shapeArm(st,client,minSize,preview,alive){if(!st||st.fitted)return;clearTimeout(st.shapeTimer);st.holdAt=client;st.shapeTimer=setTimeout(()=>{if(!alive())return;let fit=shapeFit(st.points,minSize);if(fit){st.fitted=fit;preview()}},shapeHoldMS)}
 function shapeStop(st){if(st)clearTimeout(st.shapeTimer)}
 function shapeRotate(p,c,a){let x=p[0]-c[0],y=p[1]-c[1];return [c[0]+x*Math.cos(a)-y*Math.sin(a),c[1]+x*Math.sin(a)+y*Math.cos(a)]}
