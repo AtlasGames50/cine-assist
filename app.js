@@ -490,6 +490,10 @@ html body #list .l-custom-table .l-compact-value .l-compact-ink,html body #list 
 #list .l-custom-fit .l-custom-aligned .l-custom-label-ink{font-weight:600}
 #list .l-custom-fit .l-custom-aperture-ink{font-weight:700}
 #list .l-custom-fit .l-custom-nd-ink{font-weight:500}
+
+#list .l-custom-fit[data-custom-fit="filter"] .l-custom-inner{display:grid;grid-template-rows:repeat(2,minmax(0,1fr));align-items:center;justify-items:center;white-space:nowrap;line-height:1.15;gap:0}
+#list .l-custom-filter-row{display:flex;align-items:center;justify-content:center;min-height:0;width:max-content;white-space:nowrap}
+#list .l-custom-fit .l-custom-filter-row .l-compact-text{display:inline-block;white-space:nowrap;font-weight:600}
 `;document.head.append(listCSS);
 const lIcon=(kind)=>'<svg class="l-icon" viewBox="0 0 24 24" aria-hidden="true">'+({single:'<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 7h8M8 11h8M8 15h8"/>',list:'<rect x="2" y="3" width="20" height="5" rx="1"/><rect x="2" y="10" width="20" height="5" rx="1"/><rect x="2" y="17" width="20" height="5" rx="1"/><path d="M9 3v5m6-5v5M9 10v5m6-5v5M9 17v5m6-5v5"/>',custom:'<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="white"/><circle cx="16" cy="12" r="2" fill="white"/><circle cx="10" cy="18" r="2" fill="white"/>',palette:'<path d="M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 1-4c-1-1 0-3 2-3h2a3 3 0 0 0 3-3c0-5-4-8-9-8Z"/><circle cx="7" cy="10" r=".7"/><circle cx="10" cy="6" r=".7"/><circle cx="15" cy="7" r=".7"/><circle cx="18" cy="11" r=".7"/>',up:'<path d="m6 15 6-6 6 6"/>',down:'<path d="m6 9 6 6 6-6"/>',grip:'<path d="M9 5h.1M15 5h.1M9 12h.1M15 12h.1M9 19h.1M15 19h.1" stroke-width="4"/>'}[kind]||'')+'</svg>';
 const lCross=()=>'<svg class="l-cross" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M1 1L99 99M99 1L1 99" stroke="#c33" stroke-width="3" vector-effect="non-scaling-stroke" opacity=".38" fill="none"/></svg>';
@@ -566,13 +570,13 @@ const customListFields=[
  ['cut','Cut#',r=>lVal(r.data,'Cut#'),.8],['take','Take',r=>lVal(r.data,'Take'),.7],['time','予定時刻',r=>normalizeCutTime(r.scheduleTime),.95],['mark','バミリNo.',r=>lVal(r.data,'バミリNo.'),.85],
  ['camera','カメラ名',r=>lVal(r.data,'カメラ名'),1.4],['codec','Codec',r=>lVal(r.data,'Recフォーマット'),1.4],
  ['pos0','mm数 / Lens',null,1.45],['exposure','絞り / ND',null,1.15],['setting','SETTING',null,3.15],['position','POSITION',null,3.9],
- ['filter1','Filter①',r=>lVal(r.data,'フィルター 1'),1.3],['filter2','Filter②',r=>lVal(r.data,'フィルター 2'),1.3],
+ ['filter','Filter',null,1.4],
  ...lights.map(n=>['light:'+n,n,r=>[lRatio(r.data,n+'比率'),lTint(r.data,n+' K',n+' Tint')].filter(v=>v!=='−'&&v!=='').join(' / '),1.25]),
  ['memo','MEMO',r=>customMemoValue(r),1.4],['photo','CAPTURE',null,1.3]
 ];
 const defaultCustomColumns=['cut','pos0','exposure','setting','position','memo','photo'];
 const oldDefaultCustomColumns=['cut','pos0','aperture','nd','pos1','pos2','pos3','pos4','pos5'];
-function customColumnKey(k){if(k==='lens'||/^pos0(?:start|end)?$/.test(k))return 'pos0';if(k==='aperture'||k==='nd')return 'exposure';if(customSettingDefs.some(x=>x[0]===k))return 'setting';if(/^pos[1-5](?:start|end)?$/.test(k))return 'position';return k}
+function customColumnKey(k){if(k==='filter1'||k==='filter2')return 'filter';if(k==='lens'||/^pos0(?:start|end)?$/.test(k))return 'pos0';if(k==='aperture'||k==='nd')return 'exposure';if(customSettingDefs.some(x=>x[0]===k))return 'setting';if(/^pos[1-5](?:start|end)?$/.test(k))return 'position';return k}
 function normalizedCustomColumns(keys){const allowed=new Set(customListFields.map(x=>x[0]));if(!Array.isArray(keys)||keys.join(',')===oldDefaultCustomColumns.join(','))return [...defaultCustomColumns];return [...new Set(keys.map(customColumnKey).filter(k=>allowed.has(k)))]}
 function customColumns(){const keys=normalizedCustomColumns(state.customListColumns);return keys.length?keys:[...defaultCustomColumns]}
 function customParts(){
@@ -615,6 +619,10 @@ function customLensMarkup(d){
  return customFit('lens',(m.name?'<div class="l-custom-lens-name" data-full-lens="'+esc(m.name)+'" title="'+esc(m.fullName)+'">'+customInk(m.name)+'</div>':'')+(lines.length?'<div class="l-custom-focal-values">'+lines.join('')+'</div>':''))
 }
 function customExposureMarkup(d){let t=customBlank(lAperture(d)),n=customBlank(lVal(d,'ND'));if(n&&!/^ND/i.test(n))n='ND'+n;return customFit('exposure','<div class="l-custom-exposure-pair">'+(t?customInk(t,'l-custom-aperture-ink'):'')+(t&&n?customInk('/','l-custom-slash'):'')+(n?customInk(n,'l-custom-nd-ink'):'')+'</div>')}
+function customFilterMarkup(d){
+ const values=['フィルター 1','フィルター 2'].map(k=>customBlank(lVal(d,k)));
+ return customFit('filter',values.map(v=>'<div class="l-custom-filter-row">'+customInk(v)+'</div>').join(''))
+}
 function customSettingMarkup(d,keys){return customFit('setting',customSettingDefs.filter(x=>keys.includes(x[0])).map(([id,label,get])=>{const v=customBlank(get(d));return v?'<div class="l-custom-setting-item" data-setting-id="'+id+'">'+customLabel(label)+customInk(v)+'</div>':''}).join(''))}
 function customPositionMarkup(d,keys){return customFit('position',customPositionDefs.filter(x=>keys.includes(x[0])).map(([id,label,key,unit])=>{const m=customMotion(d,key,unit);if(!m.start&&!m.end)return '';const v=m.move?[m.start?'<div class="l-custom-shortline">'+customLabel('S')+customInk(m.start)+'</div>':'',m.end?'<div class="l-custom-shortline">'+customLabel('E')+customInk(m.end)+'</div>':''].join(''):customInk(m.start);return '<div class="l-custom-position-block" data-position-block="'+id+'" data-lines="'+(m.move&&m.start&&m.end?2:1)+'">'+customLabel(label)+'<div class="l-custom-position-values">'+v+'</div></div>'}).join(''))}
 function customMemoValue(r){return Object.hasOwn(r,'customMemo')?String(r.customMemo??''):customBlank(lVal(r.data,'備考'))}
@@ -685,6 +693,7 @@ function customListMarkup(r,keys=customColumns()){
   if(k==='photo'){const photo=customCapturePhoto(r),image=photo?.id?'<img class="l-custom-thumb" data-custom-photo="'+esc(photo.id)+'" alt="" decoding="async">':'';value='<div class="l-custom-photo">'+(manage?image:'<button type="button" class="l-custom-photo-edit" data-custom-photo-edit="'+esc(r.id)+'" aria-label="CAPTURE画像を選択・変更" title="写真・ファイルから画像を選択">'+image+'</button>')+'</div>'}
   else if(k==='pos0')value=customLensMarkup(d);
   else if(k==='exposure')value=customExposureMarkup(d);
+  else if(k==='filter')value=customFilterMarkup(d);
   else if(k==='setting')value=customSettingMarkup(d,parts.setting);
   else if(k==='position')value=customPositionMarkup(d,parts.position);
   else if(k==='memo'){const memo=customFit('memo',customInk(customMemoValue(r)));value=manage?memo:'<button type="button" class="l-custom-memo-edit" data-custom-memo-edit="'+esc(r.id)+'" aria-label="MEMOを編集">'+memo+'</button>'}
@@ -905,6 +914,12 @@ function fitCustomArea(area){
  const table=area.closest('.l-custom-table'),limit=parseFloat(getComputedStyle(table||area).getPropertyValue('--custom-font'))||12;
  const signature=width+'|'+height+'|'+limit;if(area._customFitSignature===signature)return;area._customFitSignature=signature;area.classList.remove('l-custom-memo-overflow');
  if(kind==='lens'){fitCustomLens(area,inner,width,height,limit);return}
+ if(kind==='filter'){
+  inner.style.width=width+'px';inner.style.maxWidth=width+'px';inner.style.height=height+'px';
+  let size=Math.min(13,limit);inner.style.fontSize=size+'px';
+  for(let i=0;i<5;i++){const spans=[...inner.querySelectorAll('.l-compact-text')],w=Math.max(1,...spans.map(x=>x.getBoundingClientRect().width)),h=Math.max(1,...spans.map(x=>x.getBoundingClientRect().height));const ratio=Math.min(1,(width-.3)/w,(height/2-.3)/h);if(ratio>=.999)break;size=Math.max(1,size*ratio);inner.style.fontSize=size+'px'}
+  area.title=[...inner.querySelectorAll('.l-custom-filter-row')].map(x=>x.textContent).join('\n');return
+ }
  const base=Math.min(kind==='setting'||kind==='position'?12:14,limit),blocks=kind==='position'?[...inner.querySelectorAll('[data-position-block]')]:[],settings=kind==='setting'?[...inner.querySelectorAll('[data-setting-id]')]:[];
  const plans=kind==='position'?customPositionPlans(blocks.map(x=>Number(x.dataset.lines)||1)):[];
  function position(plan){inner.replaceChildren(...plan.map(([start,end])=>{const col=document.createElement('div');col.className='l-custom-position-col';for(const b of blocks.slice(start,end))col.append(b);return col}))}
