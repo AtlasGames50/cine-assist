@@ -267,7 +267,18 @@ listCSS.textContent+='#list .l-export-options{display:grid;grid-template-columns
 `;listCSS.textContent+=`
 #list .l-compact-table .l-cells{grid-template-columns:minmax(0,14fr) minmax(0,17fr) minmax(0,22fr) minmax(0,47fr)}
 
-#list .l-record{touch-action:manipulation}
+#list .l-record{touch-action:manipulation;-webkit-touch-callout:none}
+#list .l-cut-time{font-size:13px;font-weight:650;color:#24464d;font-variant-numeric:tabular-nums;padding:0 4px}
+.l-cut-menu{width:min(88vw,320px);box-sizing:border-box;border:1px solid #b8d1d1;border-radius:12px;padding:10px;background:#fff;color:#17343e;box-shadow:0 5px 20px #17343e24}
+.l-cut-menu::backdrop{background:#17343e40}
+.l-cut-menu-head{display:flex;align-items:center;justify-content:space-between;padding:2px 4px 6px;font-size:13px}
+.l-cut-menu-head button{border:0;background:transparent;padding:3px 8px;font-size:20px;min-height:30px}
+.l-cut-menu>button{display:flex;align-items:center;gap:8px;width:100%;border:0;border-top:1px solid #e2ebeb;border-radius:6px;background:#fff;text-align:left;color:#17343e;min-height:44px;padding:8px;font-size:14px}
+.l-cut-menu svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.l-cut-menu h3{margin:0 0 8px;font-size:16px}.l-cut-menu-note{font-size:12px;color:#526e78;margin:4px 0 8px}
+.l-cut-menu input[type=time]{display:block;width:100%;min-height:44px;box-sizing:border-box;font-size:18px}
+.l-cut-menu-actions{display:flex;justify-content:flex-end;gap:5px;margin-top:12px}.l-cut-menu-actions button{font-size:12px;padding:5px 8px;min-height:35px}.l-cut-menu-actions .primary{background:#37898b;color:white}
+.l-cut-copy-note{position:fixed;z-index:10000;bottom:80px;left:50%;transform:translateX(-50%);max-width:90vw;width:max-content;padding:10px 14px;border-radius:9px;background:#233c44;color:white;font-size:12px;pointer-events:none}
 #list .l-compact-table .l-cells{width:100%}
 #list .l-compact-table .l-cell{height:60px;box-sizing:border-box;grid-template-rows:15px minmax(0,1fr);overflow:hidden;min-width:0}
 #list .l-compact-table .l-cell small{height:15px;padding:0;box-sizing:border-box;overflow:hidden;line-height:1.1}
@@ -406,8 +417,63 @@ function applyListExportOptions(host){
   for(const row of host.querySelectorAll('.l-export-info .l-cells')){row.lastElementChild?.remove();row.style.setProperty('--cols','2')}
   for(const el of host.querySelectorAll('[data-list-export-section]'))if(!listSectionIncluded(el.dataset.listExportSection))el.remove();
 }
-function listOrder(){let a=state.records.filter(r=>[r.data['Cut#'],r.data.Take,r.data.Clip,r.data['バミリNo.']].join(' ').toLowerCase().includes(filter.toLowerCase())&&(recordFilter==='all'||(recordFilter==='marked'?r.marked:recordFilter==='unmarked'?!r.marked:Number(recordFilter)===Number(r.color||0))));const cmp=(a,b)=>String(a.data['Cut#']||'').localeCompare(String(b.data['Cut#']||''),undefined,{numeric:true})||String(a.data.Take||'').localeCompare(String(b.data.Take||''),undefined,{numeric:true});if(sort==='asc')a.sort(cmp);if(sort==='desc')a.sort((a,b)=>-cmp(a,b));if(sort==='old'||sort==='reverse')a.sort((a,b)=>{let x=a.createdAt??a.order??state.records.indexOf(a),y=b.createdAt??b.order??state.records.indexOf(b);return sort==='old'?x-y:y-x});return a}
-function lCard(r,detail=false){let c=listColors[detail?0:Number(r.color||0)]||listColors[0],id=esc(r.id),checked=selectedRecords.has(r.id);return '<div class="l-item" data-item="'+id+'">'+(manage&&!detail?'<input class="l-select-record" type="checkbox" aria-label="削除対象" data-select-record="'+id+'" '+(checked?'checked':'')+'>':'')+'<article class="l-record '+(manage&&checked?'l-selected':'')+'" data-record="'+id+'" style="--bg:'+c[1]+';--hd:'+c[2]+';--ct:'+c[3]+';--ln:'+c[4]+'"><div class="l-head">'+(!manage?'<input type="checkbox" aria-label="除外マーク" data-mark="'+id+'" '+(r.marked?'checked':'')+'>':'')+(detail?'<span class="l-cut-title">'+esc(lVal(r.data,'Cut#'))+'</span>':'')+'<span class="grow"></span>'+(!detail&&!manage?'<button aria-label="背景色" data-palette="'+id+'">'+lIcon('palette')+'</button>':'')+'</div>'+(!detail&&palette===r.id&&!manage?'<div class="l-palette">'+listColors.map((c,i)=>'<button aria-label="'+c[0]+'" data-color="'+i+'" data-color-id="'+id+'" style="background:'+c[2]+';border-color:'+c[4]+'">'+(Number(r.color||0)===i?'✓':'')+'</button>').join('')+'</div>':'')+(detail?lSheet(r):compactListMarkup(r))+'</article>'+(manage&&!detail?'<button class="l-grip" aria-label="長押しで並べ替え" data-grip="'+id+'">'+lIcon('grip')+'</button>':'')+'</div>'}
+function normalizeCutTime(value){
+  const m=String(value??'').trim().match(/^(\d{1,2}):([0-5]\d)$/);
+  return m&&Number(m[1])<=23?String(Number(m[1])).padStart(2,'0')+':'+m[2]:'';
+}
+function cutTimeMinutes(r){const t=normalizeCutTime(r.scheduleTime);return t?Number(t.slice(0,2))*60+Number(t.slice(3)):Infinity}
+function editCutTime(r){
+  const dialog=document.createElement('dialog');dialog.className='l-cut-menu';
+  dialog.innerHTML='<h3>時間を入力</h3><p class="l-cut-menu-note">香盤表の予定時刻（24時間表記）</p><input type="time" aria-label="予定時刻" step="60"><div class="l-cut-menu-actions"><button type="button" data-clear-time>消去</button><button type="button" data-cancel>キャンセル</button><button type="button" class="primary" data-save-time>確定</button></div>';
+  const input=dialog.querySelector('input');input.value=normalizeCutTime(r.scheduleTime);
+  function commit(value){if(value)r.scheduleTime=value;else delete r.scheduleTime;save();dialog.close();renderList()}
+  dialog.querySelector('[data-clear-time]').onclick=()=>commit('');
+  dialog.querySelector('[data-cancel]').onclick=()=>dialog.close();
+  dialog.querySelector('[data-save-time]').onclick=()=>{if(input.value&&!normalizeCutTime(input.value)){input.reportValidity();return}commit(normalizeCutTime(input.value))};
+  dialog.onclose=()=>dialog.remove();document.body.append(dialog);dialog.showModal();
+}
+// Copy the rendered table, not its text. Reuse the actual DOM layout and
+// canvas text-range renderer so columns, colors and line breaks survive.
+async function copyCutTable(card,r){
+  const table=card.querySelector('.l-compact-table');if(!table?.isConnected)throw Error('一覧のテーブルが表示されていません');
+  fitCompactList(card);
+  const box=table.getBoundingClientRect();if(!box.width||!box.height)throw Error('テーブルの寸法が取得できません');
+  const scale=Math.max(3,Math.min(6,1800/box.width)),canvas=document.createElement('canvas');
+  canvas.width=Math.ceil(box.width*scale);canvas.height=Math.ceil(box.height*scale);
+  const ctx=canvas.getContext('2d');if(!ctx)throw Error('画像を作成できません');
+  ctx.scale(scale,scale);ctx.fillStyle=getComputedStyle(card).backgroundColor;ctx.fillRect(0,0,box.width,box.height);
+  for(const el of table.querySelectorAll('.l-cell,.l-cell small')){
+    const z=el.getBoundingClientRect(),st=getComputedStyle(el),x=z.left-box.left,y=z.top-box.top;
+    if(st.backgroundColor!=='rgba(0, 0, 0, 0)'){ctx.fillStyle=st.backgroundColor;ctx.fillRect(x,y,z.width,z.height)}
+    ctx.strokeStyle=getComputedStyle(card).borderTopColor;ctx.lineWidth=.6;ctx.strokeRect(x,y,z.width,z.height);
+  }
+  for(const el of table.querySelectorAll('.l-compact-text,.l-compact-separator'))drawSheetText(ctx,el,box);
+  if(r.marked){ctx.strokeStyle='rgba(204,51,51,.38)';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(box.width,box.height);ctx.moveTo(box.width,0);ctx.lineTo(0,box.height);ctx.stroke()}
+  const png=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+  if(!png)throw Error('テーブルの画像生成に失敗しました');
+  const blobId=uid(),w=600,h=w*box.height/box.width,name='Cut_'+String(r.data['Cut#']||'未設定').replace(/[\\/:*?"<>|]/g,'_')+'.png';
+  await mediaOp('readwrite',st=>st.put(png,blobId));
+  fileClipboard=[{id:uid(),kind:'attach',x:0,y:0,w,h,name,type:'image/png',blobId,cutTable:true}];
+  canvas.width=canvas.height=1;
+}
+function openCutMenu(card,id){
+  if(manage||single||$('list').hidden||!card.isConnected||document.querySelector('dialog[open]'))return;
+  const r=state.records.find(x=>x.id===id);if(!r)return;
+  const dialog=document.createElement('dialog');dialog.className='l-cut-menu';
+  dialog.innerHTML='<div class="l-cut-menu-head"><strong>'+esc(lVal(r.data,'Cut#'))+'</strong><button type="button" data-close-cut aria-label="閉じる">×</button></div><button type="button" data-cut-time><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>時間を入力</button><button type="button" data-cut-copy><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg>コピー</button>';
+  dialog.querySelector('[data-close-cut]').onclick=()=>dialog.close();
+  dialog.querySelector('[data-cut-time]').onclick=()=>{dialog.close();editCutTime(r)};
+  dialog.querySelector('[data-cut-copy]').onclick=async e=>{
+    const button=e.currentTarget;button.disabled=true;button.textContent='コピー中…';
+    try{await copyCutTable(card,r);dialog.close();const note=document.createElement('div');note.className='l-cut-copy-note';note.textContent='テーブルをコピーしました。ファイルで長押し → ペースト';document.body.append(note);setTimeout(()=>note.remove(),2800)}
+    catch(err){button.disabled=false;button.textContent='コピー';alert('コピーに失敗しました：'+(err.message||''))}
+  };
+  dialog.addEventListener('click',e=>{if(e.target===dialog){const b=dialog.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)dialog.close()}});
+  dialog.onclose=()=>dialog.remove();document.body.append(dialog);dialog.showModal();
+}
+
+function listOrder(){let a=state.records.filter(r=>[r.data['Cut#'],r.data.Take,r.data.Clip,r.data['バミリNo.']].join(' ').toLowerCase().includes(filter.toLowerCase())&&(recordFilter==='all'||(recordFilter==='marked'?r.marked:recordFilter==='unmarked'?!r.marked:Number(recordFilter)===Number(r.color||0))));const cmp=(a,b)=>String(a.data['Cut#']||'').localeCompare(String(b.data['Cut#']||''),undefined,{numeric:true})||String(a.data.Take||'').localeCompare(String(b.data.Take||''),undefined,{numeric:true});if(sort==='asc')a.sort(cmp);if(sort==='desc')a.sort((a,b)=>-cmp(a,b));if(sort==='schedule')a.sort((a,b)=>{const x=cutTimeMinutes(a),y=cutTimeMinutes(b);return x===y?0:x<y?-1:1});if(sort==='old'||sort==='reverse')a.sort((a,b)=>{let x=a.createdAt??a.order??state.records.indexOf(a),y=b.createdAt??b.order??state.records.indexOf(b);return sort==='old'?x-y:y-x});return a}
+function lCard(r,detail=false){let c=listColors[detail?0:Number(r.color||0)]||listColors[0],id=esc(r.id),checked=selectedRecords.has(r.id);return '<div class="l-item" data-item="'+id+'">'+(manage&&!detail?'<input class="l-select-record" type="checkbox" aria-label="削除対象" data-select-record="'+id+'" '+(checked?'checked':'')+'>':'')+'<article class="l-record '+(manage&&checked?'l-selected':'')+'" data-record="'+id+'" style="--bg:'+c[1]+';--hd:'+c[2]+';--ct:'+c[3]+';--ln:'+c[4]+'"><div class="l-head">'+(!manage?'<input type="checkbox" aria-label="除外マーク" data-mark="'+id+'" '+(r.marked?'checked':'')+'>':'')+(detail?'<span class="l-cut-title">'+esc(lVal(r.data,'Cut#'))+'</span>':normalizeCutTime(r.scheduleTime)?'<span class="l-cut-time" aria-label="予定時刻">'+esc(normalizeCutTime(r.scheduleTime))+'</span>':'')+'<span class="grow"></span>'+(!detail&&!manage?'<button aria-label="背景色" data-palette="'+id+'">'+lIcon('palette')+'</button>':'')+'</div>'+(!detail&&palette===r.id&&!manage?'<div class="l-palette">'+listColors.map((c,i)=>'<button aria-label="'+c[0]+'" data-color="'+i+'" data-color-id="'+id+'" style="background:'+c[2]+';border-color:'+c[4]+'">'+(Number(r.color||0)===i?'✓':'')+'</button>').join('')+'</div>':'')+(detail?lSheet(r):compactListMarkup(r))+'</article>'+(manage&&!detail?'<button class="l-grip" aria-label="長押しで並べ替え" data-grip="'+id+'">'+lIcon('grip')+'</button>':'')+'</div>'}
 function openListRecord(id){listScroll=$('list').scrollTop;single=id;palette='';manage=false;selectedRecords.clear();renderList(0)}
 function closeListRecord(){if(single){single='';renderList(listScroll)}}
 function listDoubleTapMatch(first,next){
@@ -436,11 +502,13 @@ function bindListDoubleTap(host,record){
     if(pending?.pointer!==e.pointerId)return;
     const start=pending;pending=null;
     const card=target(e),time=performance.now();
-    if(!card||card.dataset.record!==start.id||time-start.time>450||Math.hypot(e.clientX-start.x,e.clientY-start.y)>12){last=null;return}
+    if(!card||card.dataset.record!==start.id||Math.hypot(e.clientX-start.x,e.clientY-start.y)>12){last=null;return}
     const hit=document.elementFromPoint(e.clientX,e.clientY);
     if(!hit||!card.contains(hit)||hit.closest(ignored)){last=null;return}
     const next={id:start.id,type:start.type,x:e.clientX,y:e.clientY,time};
-    if(!listDoubleTapMatch(last,next)){last=next;return}
+    const held=time-start.time>=500;
+    if(held){last=null;if(record)return}
+    else{if(time-start.time>450){last=null;return}if(!listDoubleTapMatch(last,next)){last=next;return}}
     last=null;
     if(e.cancelable)e.preventDefault();
     e.stopPropagation();
@@ -452,7 +520,7 @@ function bindListDoubleTap(host,record){
     document.addEventListener('click',swallow,true);
     document.addEventListener('pointerdown',clear,true);
     timer=setTimeout(clear,450);
-    if(record)closeListRecord();else openListRecord(next.id);
+    if(held)openCutMenu(card,next.id);else if(record)closeListRecord();else openListRecord(next.id);
   }
   const cancel=e=>{if(!pending||pending.pointer===e.pointerId)reset()};
   document.addEventListener('pointerdown',down,true);
@@ -600,7 +668,7 @@ function drawSheetText(ctx,el,root){
 
 function renderList(scroll){let host=$('list');host._formatDispose?.();host._doubleTapDispose?.();host._compactDispose?.();host._compactDispose=null;let previous=typeof scroll==='number'?scroll:host.scrollTop,a=listOrder(),r=state.records.find(x=>x.id===single);if(!r)single='';let navRecords=a.some(x=>x.id===single)?a:state.records,idx=navRecords.findIndex(x=>x.id===single);listPhotoURLs.forEach(URL.revokeObjectURL);listPhotoURLs=[];let seq=++listPhotoVersion;listPhotosReady=Promise.resolve();
 host.innerHTML='<div class="l-title l-controls"><div class="grow"><h1>撮影データ一覧</h1><div class="l-sub">CAMERA DATA LIST</div></div><button id="modeSingle" class="l-mode '+(r?'active':'')+'">'+lIcon('single')+'単独</button><button id="modeList" class="l-mode '+(!r?'active':'')+'">'+lIcon('list')+'一覧</button></div><div class="l-grid"><input class="l-input" id="projectName" aria-label="作品名" placeholder="作品名" value="'+esc(state.project)+'"><input class="l-input" aria-label="撮影日" type="date" id="date" value="'+esc(state.date)+'"></div>'+
-(r?'<div class="l-row l-controls"><select class="l-select grow" id="recordNav">'+navRecords.map(x=>'<option value="'+esc(x.id)+'" '+(x.id===single?'selected':'')+'>'+esc(lVal(x.data,'Cut#')+' / Take '+lVal(x.data,'Take'))+'</option>').join('')+'</select><button class="l-control" id="prevRecord" '+(idx<=0?'disabled':'')+'>〈</button><span class="l-count">'+(idx+1)+'/'+navRecords.length+'</span><button class="l-control" id="nextRecord" '+(idx>=navRecords.length-1?'disabled':'')+'>〉</button></div>':'<div class="l-row l-controls"><input class="l-input grow" id="search" placeholder="Cut# / Take / バミリNo." value="'+esc(filter)+'"><button class="l-control '+(manage?'primary':'')+'" id="manage">'+(manage?'完了':'編集')+'</button></div><div class="l-grid l-controls"><select class="l-select" id="sort"><option value="free">手動順</option><option value="asc">Cut# 昇順</option><option value="desc">Cut# 降順</option><option value="old">転記順</option><option value="reverse">転記順（逆順）</option></select><select class="l-select" id="recordFilter"><option value="all">すべて表示</option><option value="unmarked">マークなし</option><option value="marked">マークあり</option>'+listColors.map((c,i)=>'<option value="'+i+'">'+c[0]+'のみ</option>').join('')+'</select></div>'+
+(r?'<div class="l-row l-controls"><select class="l-select grow" id="recordNav">'+navRecords.map(x=>'<option value="'+esc(x.id)+'" '+(x.id===single?'selected':'')+'>'+esc(lVal(x.data,'Cut#')+' / Take '+lVal(x.data,'Take'))+'</option>').join('')+'</select><button class="l-control" id="prevRecord" '+(idx<=0?'disabled':'')+'>〈</button><span class="l-count">'+(idx+1)+'/'+navRecords.length+'</span><button class="l-control" id="nextRecord" '+(idx>=navRecords.length-1?'disabled':'')+'>〉</button></div>':'<div class="l-row l-controls"><input class="l-input grow" id="search" placeholder="Cut# / Take / バミリNo." value="'+esc(filter)+'"><button class="l-control '+(manage?'primary':'')+'" id="manage">'+(manage?'完了':'編集')+'</button></div><div class="l-grid l-controls"><select class="l-select" id="sort"><option value="free">手動順</option><option value="schedule">香盤順（時刻）</option><option value="asc">Cut# 昇順</option><option value="desc">Cut# 降順</option><option value="old">転記順</option><option value="reverse">転記順（逆順）</option></select><select class="l-select" id="recordFilter"><option value="all">すべて表示</option><option value="unmarked">マークなし</option><option value="marked">マークあり</option>'+listColors.map((c,i)=>'<option value="'+i+'">'+c[0]+'のみ</option>').join('')+'</select></div>'+
 (manage?'<div class="l-manage"><div class="l-row"><label><input type="checkbox" id="selectAll" '+(a.length&&a.every(x=>selectedRecords.has(x.id))?'checked':'')+'>全選択</label><span class="grow">'+selectedRecords.size+'件選択中</span><button class="l-control" id="unselect">選択解除</button><button class="l-control danger" id="deleteRecords" '+(!selectedRecords.size?'disabled':'')+'>削除</button></div><span>長押しで並べ替え（手動順）</span></div>':'<div class="l-count">'+a.length+'/'+state.records.length+'件表示中</div>'))+
 '<div id="listRecords">'+(r?lCard(r,true):a.map(x=>lCard(x)).join('')||'<p>該当する撮影データはありません。</p>')+'</div>'+(!manage?(r?listExportChoices():'')+(r?'<button id="listFormatEdit" hidden type="button">編集</button>':'')+'<div class="l-export"><button id="listPNG">画像保存</button><button id="listPDF">PDF保存</button></div>':'')+listSideMarkup(r);bindListSide(host);
 $('projectName').oninput=e=>{state.project=e.target.value;save()};$('date').oninput=e=>{state.date=e.target.value;save()};
