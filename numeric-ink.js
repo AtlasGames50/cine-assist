@@ -454,9 +454,13 @@ function textControl(el){
 }
 function textTarget(el){const direct=el?.closest?.('input,textarea,[contenteditable="true"],[contenteditable="plaintext-only"]');if(textControl(direct))return direct;const control=el?.closest?.('label')?.control;return textControl(control)?control:null}
 function configureText(el){if(!textControl(el))return;el.lang='ja';if(el.type==='text'||el.type==='search'||el.tagName==='TEXTAREA'||el.isContentEditable)el.setAttribute('inputmode','text')}
+// Explicit Japanese text controls must remain ordinary editable native controls.
+// Read-only toggling can make iPadOS retain a reduced keyboard instead of opening the IME.
+function nativeJapaneseText(el){return textControl(el)&&el.dataset?.noggyJapanese==='1'}
 function idleInput(el){
   if(!touchInputGate||!el?.matches?.('input,textarea')||el.disabled||el.readOnly&&el.dataset.noggyIdle!=='1')return;
   if(!textControl(el)&&!eligible(el))return;
+  if(nativeJapaneseText(el)){if(el.dataset.noggyIdle==='1'){el.readOnly=false;delete el.dataset.noggyIdle}return}
   if(el===document.activeElement&&textControl(el))return;
   el.dataset.noggyIdle='1';el.readOnly=true;
 }
@@ -465,7 +469,7 @@ let textBlurAt=-Infinity;const inputTaps=new Map(),blockedDrawing=new Set(),cont
 function textEditing(){const el=document.activeElement;return (textControl(el)&&!el.readOnly)||!!document.querySelector('dialog[data-noggy-text-dialog][open]')}
 function drawingLocked(){return textEditing()||performance.now()-textBlurAt<350}
 let explicitTextFocus=null,lastTextTap=null;
-function focusText(el,explicit=false){if(!textControl(el)||!el.isConnected)return false;configureText(el);if(el.dataset.noggyIdle==='1')el.readOnly=false;if(explicit)explicitTextFocus={el,time:performance.now()};try{el.focus({preventScroll:true})}catch{el.focus()}return true}
+function focusText(el,explicit=false){if(!textControl(el)||!el.isConnected)return false;configureText(el);if(el.dataset.noggyIdle==='1')el.readOnly=false;if(explicit)explicitTextFocus={el,time:performance.now()};if(nativeJapaneseText(el)){if(el.dataset.noggyIdle==='1')delete el.dataset.noggyIdle;if(document.activeElement!==el)el.focus();return true}try{el.focus({preventScroll:true})}catch{el.focus()}return true}
 window.NoggyTextInput={isTextControl:textControl,isTextEditing:textEditing,drawingLocked,focus:focusText};
 configureTextTree(document.documentElement);
 const textObserver=new MutationObserver(records=>{for(const rec of records)for(const node of rec.addedNodes)configureTextTree(node)});
@@ -502,7 +506,7 @@ document.addEventListener('pointerdown',e=>{
     }
     inputTaps.set(e.pointerId,{el,kind,x:e.clientX,y:e.clientY,time:performance.now(),cancelled:false});
     // Let the browser pan normally; prevent only the early focus/compatibility mouse event.
-    if(kind!=='select'&&e.cancelable)e.preventDefault();
+    if(kind!=='select'&&!(kind==='text'&&nativeJapaneseText(el))&&e.cancelable)e.preventDefault();
     return;
   }
   if(e.target.closest?.('[data-noggy-drawing]')&&drawingLocked()){
@@ -523,7 +527,7 @@ document.addEventListener('pointerup',e=>{
     const same=!hit||inputTapTarget(hit)?.el===t.el;
     const valid=same&&isInputTap(t,e)&&t.el.isConnected;
     if(t.kind==='select'){lastSelectTap={el:t.el,valid,time:performance.now()};if(!valid&&e.cancelable)e.preventDefault()}
-    else if(t.kind==='text'){lastTextTap={el:t.el,valid,time:performance.now()};if(valid)focusText(t.el)}
+    else if(t.kind==='text'){lastTextTap={el:t.el,valid,time:performance.now(),pointerType:e.pointerType,x:e.clientX,y:e.clientY};if(valid&&(!nativeJapaneseText(t.el)||e.pointerType==='pen'))focusText(t.el);if(!valid&&nativeJapaneseText(t.el)&&e.cancelable)e.preventDefault()}
     else if(valid){
       if(e.cancelable)e.preventDefault();
       if(t.kind==='number'){if(!panel&&!committing)open(t.el)}
@@ -536,6 +540,14 @@ document.addEventListener('pointercancel',e=>{
   const t=inputTaps.get(e.pointerId);if(t?.kind==='select')lastSelectTap={el:t.el,valid:false,time:performance.now()};if(t?.kind==='text')lastTextTap={el:t.el,valid:false,time:performance.now()};
   inputTaps.delete(e.pointerId);contacts.delete(e.pointerId);blockedDrawing.delete(e.pointerId);
 },true);
+// A real touchend/click is a user activation on Safari. Do not cancel the
+// native tap on these editable fields or issue a delayed blur/refocus sequence.
+document.addEventListener('touchend',e=>{
+  const tap=lastTextTap,touch=e.changedTouches?.[0];
+  if(!tap?.valid||tap.pointerType!=='touch'||!nativeJapaneseText(tap.el)||!touch||e.touches?.length||performance.now()-tap.time>300)return;
+  if(Math.hypot(touch.clientX-tap.x,touch.clientY-tap.y)>TAP_MOVE||textTarget(e.target)!==tap.el)return;
+  focusText(tap.el);
+},{capture:true,passive:true});
 document.addEventListener('click',e=>{
   if(committing||panel?.contains(e.target))return;
   const candidate=inputTapTarget(e.target);if(!candidate)return;
@@ -547,7 +559,14 @@ document.addEventListener('click',e=>{
     e.preventDefault();e.stopImmediatePropagation();
     if(keyboard&&!panel)open(el);
   }else if(kind==='text'&&(touchInputGate||e.pointerType==='pen')){
-    const confirmed=lastTextTap?.el===el&&performance.now()-lastTextTap.time<800&&lastTextTap.valid;
+    const recent=lastTextTap?.el===el&&performance.now()-lastTextTap.time<800;
+    const confirmed=recent&&lastTextTap.valid;
+    if(nativeJapaneseText(el)){
+      if(recent&&!confirmed&&!keyboard){e.preventDefault();e.stopImmediatePropagation();lastTextTap=null;return}
+      if(keyboard||confirmed||document.activeElement===el){focusText(el);lastTextTap=null;return}
+      // No tracked pointer (accessibility or Safari native event): allow its default action.
+      return;
+    }
     if(keyboard||confirmed){focusText(el);lastTextTap=null}
     else if(document.activeElement!==el||el.readOnly){e.preventDefault();e.stopImmediatePropagation()}
 
