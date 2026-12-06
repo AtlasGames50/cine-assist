@@ -20,12 +20,13 @@ function open(target){
   if(!target?.isConnected||target.disabled||target.dataset.noggyJapanese!=='1')return false;
   if(session?.target===target&&session.dialog.open)return true;
   if(session)session.finish('cancel');
-  css();const original=String(target.value??''),max=target.maxLength>=0?target.maxLength:Infinity,multiline=target.tagName==='TEXTAREA';let value=original,pos=value.length,mode='kana',readingStart=pos,press=null,done=false,painted=false;
+  css();const original=String(target.value??''),max=target.maxLength>=0?target.maxLength:Infinity,multiline=target.tagName==='TEXTAREA';let value=original,pos=value.length,mode='kana',upper=false,readingStart=pos,press=null,done=false,painted=false;
   const dialog=el('dialog','nf-dialog');dialog.dataset.noggyFlick='1';dialog.setAttribute('aria-label','日本語フリックキーボード');
   const head=el('div','nf-head'),title=el('strong','',target.getAttribute('aria-label')||target.closest('label')?.textContent.trim().slice(0,45)||target.placeholder||'日本語入力');
   const btn=(txt,fn,cls='')=>{const b=el('button',cls,txt);b.type='button';b.onclick=fn;return b};
   head.append(title,btn('キャンセル',()=>finish('cancel')));
   const preview=el('textarea','nf-preview');preview.readOnly=true;preview.inputMode='none';preview.rows=2;preview.setAttribute('aria-label','入力中の文字');preview.value=value;
+  preview.addEventListener('click',()=>{const p=preview.selectionStart;if(Number.isInteger(p)){pos=p;readingStart=pos;renderCandidates()}});
   const actions=el('div','nf-actions'),modes=el('div','nf-modes'),candidates=el('div','nf-candidates'),grid=el('div','nf-grid');
   const modeButtons=[['kana','あ'],['kata','カ'],['latin','ABC'],['number','123']].map(([id,label])=>{const b=btn(label,()=>{mode=id;readingStart=pos;renderKeys();refresh()});b.dataset.mode=id;modes.append(b);return b});
   actions.append(modes,btn('←',()=>move(-1)),btn('→',()=>move(1)));
@@ -34,7 +35,7 @@ function open(target){
   function insert(c){if(!c)return;const isKana=/^[ぁ-ゖァ-ヶー]+$/.test(c);if(!isKana)readingStart=pos+c.length;replace(pos,pos,c)}
   function remove(){if(pos===0)return;const prev=Array.from(value.slice(0,pos)).at(-1)||'';readingStart=Math.min(readingStart,pos-prev.length);replace(pos-prev.length,pos,'')}
   function move(dir){const ch=dir<0?Array.from(value.slice(0,pos)).at(-1):Array.from(value.slice(pos))[0];if(ch)pos+=dir*ch.length;readingStart=pos;refresh()}
-  function alter(){const ch=Array.from(value.slice(0,pos)).at(-1);if(ch)replace(pos-ch.length,pos,variant(ch))}
+  function alter(){if(mode==='latin'){upper=!upper;renderKeys();refresh();return}const ch=Array.from(value.slice(0,pos)).at(-1);if(ch)replace(pos-ch.length,pos,variant(ch))}
   function segment(){const raw=value.slice(readingStart,pos);return /^[ぁ-ゖァ-ヶー]+$/.test(raw)?raw:''}
   function renderCandidates(){candidates.replaceChildren();const raw=segment();if(!raw){candidates.append(el('small','','かなを入力すると変換候補が表示されます'));return}for(const c of convert(raw)){candidates.append(btn(c,()=>{const start=readingStart;readingStart=start+c.length;replace(start,pos,c)}))}}
   function convertOrSpace(){const r=segment(),list=convert(r);if(r&&list[0]&&list[0]!==r){const start=readingStart;readingStart=start+list[0].length;replace(start,pos,list[0])}else insert(' ')}
@@ -46,9 +47,9 @@ function open(target){
     b.onpointercancel=b.onlostpointercapture=()=>{if(press?.b===b){press=null;middle.textContent=chars[0];b.classList.remove('nf-active')}};
     b.onclick=e=>{if(e.detail===0&&!e.pointerType)insert(chars[0])};return b
   }
-  function renderKeys(){grid.replaceChildren();const data=mode==='kana'?kana:mode==='kata'?kana.map(row=>row.map(kata)):mode==='latin'?latin:numbers;const keys=[...data.map(flick)];
+  function renderKeys(){grid.replaceChildren();const data=mode==='kana'?kana:mode==='kata'?kana.map(row=>row.map(kata)):mode==='latin'?(upper?latin.map(row=>row.map(c=>c.toUpperCase())):latin):numbers;const keys=[...data.map(flick)];
     const tool=(txt,fn,cls='')=>btn(txt,fn,'nf-key nf-tool '+cls);
-    const items=[keys[0],keys[1],keys[2],tool('削除 ⌫',remove),keys[3],keys[4],keys[5],tool('空白 / 変換',convertOrSpace),keys[6],keys[7],keys[8],tool(multiline?'改行':'確定',multiline?()=>insert('\n'):()=>finish('commit'),multiline?'':'nf-confirm'),tool('゛゜小',alter),keys[9],keys[10],tool('確定',()=>finish('commit'),'nf-confirm')];grid.append(...items)
+    const items=[keys[0],keys[1],keys[2],tool('削除 ⌫',remove),keys[3],keys[4],keys[5],tool('空白 / 変換',convertOrSpace),keys[6],keys[7],keys[8],tool(multiline?'改行':'確定',multiline?()=>insert('\n'):()=>finish('commit'),multiline?'':'nf-confirm'),tool(mode==='latin'?(upper?'小文字':'大文字'):'゛゜小',alter),keys[9],keys[10],tool('確定',()=>finish('commit'),'nf-confirm')];grid.append(...items)
   }
   function finish(action){if(done)return;done=true;session=null;try{dialog.close()}catch{}dialog.remove();
     if(!target.isConnected)return;
