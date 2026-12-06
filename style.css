@@ -110,3 +110,21 @@ button,button *,nav,.page-manager-row,.page-manager-row *,[draggable="true"],.gr
 /* Equal-width distance unit controls; independent of selected font weight. */
 #data .d-distance .d-seg{flex:0 0 auto;display:grid;grid-template-columns:repeat(2,56px);gap:2px}
 #data .d-distance .d-seg button{width:100%;min-width:0;box-sizing:border-box;padding-inline:0;text-align:center}
+
+
+/* Same floating operation control on every Noggy Assist page. */
+:is(#data,#list,#diagram,#files) .d-side{position:fixed;width:30px;height:60px;display:block;right:auto;top:45%;z-index:50;pointer-events:none}
+:is(#data,#list,#diagram,#files) .d-side .d-side-toggle{pointer-events:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:30px;min-width:30px;height:60px;min-height:60px;padding:4px 2px;border:1px solid #b8d1d1;border-radius:9px;background:#47878b;color:white;box-shadow:0 2px 8px #17343e20;font-size:10px;font-weight:650;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab;box-sizing:border-box}
+:is(#data,#list,#diagram,#files) .d-side svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+:is(#data,#list,#diagram,#files) .d-side .d-side-menu{position:absolute;pointer-events:auto;width:156px;max-width:calc(100vw - 40px);max-height:48dvh;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;background:#fff;border:1px solid #b8d1d1;border-radius:12px;box-shadow:0 5px 20px #17343e24;padding:5px;margin:0;box-sizing:border-box}
+:is(#data,#list,#diagram,#files) .d-side .d-side-menu[hidden]{display:none!important}
+:is(#data,#list,#diagram,#files) .d-side .d-side-caption{display:flex;justify-content:space-between;align-items:center;color:#526e78;font-size:11px;font-weight:650;padding:2px 5px}
+:is(#data,#list,#diagram,#files) .d-side .d-side-caption button{border:0;background:none;min-height:28px;padding:0 7px;font-size:20px;color:#17343e}
+:is(#data,#list,#diagram,#files) .d-side .d-side-menu>button{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:white;border:0;border-radius:6px;font-size:13px;font-weight:500;min-height:42px;padding:8px;color:#17343e;box-sizing:border-box;margin:0}
+:is(#data,#list,#diagram,#files) .d-side .d-side-menu>button+button{border-top:1px solid #e2ebeb}
+:is(#data,#list,#diagram,#files) .d-side .d-side-menu>button.d-side-reset{color:#a33b3b}
+:is(#data,#list,#diagram,#files) .d-side .d-side-menu>button:disabled{opacity:.4;pointer-events:none}
+:is(#data,#list,#diagram,#files) .d-side .d-side-menu>button.l-side-current{background:#e4f1f1;color:#37898b;font-weight:650}
+:is(#data,#list,#diagram,#files) .d-side.opened .d-side-toggle svg{transform:rotate(180deg)}
+:is(#data,#list,#diagram,#files) .d-side.dragging .d-side-toggle{cursor:grabbing;box-shadow:0 3px 12px #17343e40}
+@media print{:is(#data,#list,#diagram,#files) .d-side{display:none!important}}
