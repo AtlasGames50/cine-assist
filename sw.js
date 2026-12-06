@@ -1,4 +1,4 @@
-const CACHE='cine-assist-dev-194';
+const CACHE='cine-assist-dev-195';
 const ASSETS=['./','./index.html','./style.css','./app.js','./numeric-ink.js','./flick-keyboard.js','./joyo-dictionary.js','./names-surnames.js','./names-given-a.js','./names-given-b.js','./manual.html','./manifest.json','./noggy-logo.svg','./noggy-icon-180-v3.png','./noggy-icon-192-v3.png','./noggy-icon-512-v3.png','./factor/index.html','./factor/icon-192.png','./factor/icon-512.png','./factor/manifest.json'];
 const PDF=['https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.mjs','https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.mjs'];
 const url=u=>new URL(u,self.registration.scope).href;
@@ -37,4 +37,26 @@ self.addEventListener('fetch',e=>{
  return Response.error();
  }
  })());
+});
+
+
+// A cleaner request is served by the controlling worker, not by a page guessing
+// which cache belongs to the current or installing app. Keep the current release,
+// any newer installing release, and one complete fallback release.
+async function cleanOldAppCaches(){
+ const current=Number(CACHE.split('-').pop()),currentCache=await caches.open(CACHE);
+ const ready=(await Promise.all(ASSETS.map(a=>currentCache.match(url(a))))).every(Boolean);
+ if(!ready)return {ok:false,deleted:0,reason:'オフライン起動用キャッシュの準備が完了していません。'};
+ const old=(await caches.keys()).filter(k=>/^cine-assist-dev-\d+$/.test(k)&&Number(k.split('-').pop())<current).sort((a,b)=>Number(b.split('-').pop())-Number(a.split('-').pop()));
+ let fallback=false,deleted=0;
+ for(const k of old){
+   const cache=await caches.open(k),complete=(await Promise.all(ASSETS.filter(a=>!a.includes('noggy-')).map(a=>cache.match(url(a))))).every(Boolean);
+   if(complete&&!fallback){fallback=true;continue}
+   if(await caches.delete(k))deleted++;
+ }
+ return {ok:true,deleted,retainedFallback:fallback}
+}
+self.addEventListener('message',e=>{
+ if(e.data?.type!=='CLEAN_TRANSIENT_CACHE'||!e.ports[0])return;
+ e.waitUntil((async()=>{let result;try{result=await cleanOldAppCaches()}catch{result={ok:false,deleted:0,reason:'キャッシュの整理に失敗しました。'}}e.ports[0].postMessage(result)})())
 });
