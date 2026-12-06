@@ -66,7 +66,7 @@ function revealCandidate(container,button){if(!button)return;const a=container.g
 let localClipboard='';
 function appClipboard(value){try{const host=window.top;if(host&&host.location.origin===window.location.origin){if(value!==undefined)host.__noggyClipboard=String(value);return typeof host.__noggyClipboard==='string'?host.__noggyClipboard:''}}catch{}if(value!==undefined)localClipboard=String(value);return localClipboard}
 function fallbackCopy(text,dialog){const previous=document.activeElement;const t=el('textarea','');t.value=text;t.readOnly=true;t.inputMode='none';t.setAttribute('aria-hidden','true');t.style.cssText='position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none;font-size:16px';dialog.append(t);try{t.focus({preventScroll:true});t.select();t.setSelectionRange(0,t.value.length);return !!document.execCommand?.('copy')}catch{return false}finally{t.remove();try{if(previous&&previous!==document.body&&previous.isConnected)previous.focus({preventScroll:true})}catch{}}}
-async function copyToClipboard(text,dialog){appClipboard(text);try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(text);return true}}catch{}return fallbackCopy(text,dialog)}
+async function copyToClipboard(text,dialog){appClipboard(text);try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(text);return true}}catch{}return dialog.isConnected?fallbackCopy(text,dialog):false}
 
 function open(target){
   if(!target?.isConnected||target.disabled||target.dataset.noggyJapanese!=='1')return false;
