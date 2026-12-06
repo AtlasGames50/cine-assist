@@ -454,10 +454,13 @@ html body #list .l-custom-table .l-compact-value .l-compact-ink,html body #list 
 #list .l-custom-shortline{display:flex;align-items:baseline;gap:.24em;white-space:nowrap;justify-content:center}
 #list .l-custom-position-values .l-custom-shortline{justify-content:flex-start}
 #list .l-custom-shortline>.l-custom-label-ink{display:inline-block;min-width:.72em;text-align:left}
-#list .l-custom-fit[data-custom-fit="lens"] .l-custom-inner{display:flex;flex-direction:column;justify-content:center;gap:.15em}
-#list .l-custom-lens-name{font-weight:500;white-space:nowrap}
+#list .l-custom-fit[data-custom-fit="lens"] .l-custom-inner{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:1px}
+#list .l-custom-lens-name{font-weight:500;white-space:nowrap!important;overflow:hidden;max-width:100%;flex:none;text-align:center}
+#list .l-custom-fit .l-custom-lens-name .l-compact-text{display:inline-block;white-space:nowrap!important;overflow-wrap:normal;word-break:normal;color:#56757c;font-weight:500}
+#list .l-custom-focal-values{display:flex;flex-direction:column;align-items:flex-start;width:max-content;max-width:none;flex:none;gap:0;white-space:nowrap;line-height:1.13}
+#list .l-custom-fit .l-custom-focal-values .l-compact-text:not(.l-custom-label-ink){font-weight:650}
 #list .l-custom-fit .l-custom-wrap{white-space:pre-wrap;overflow-wrap:anywhere}
-#list .l-custom-wrap .l-custom-lens-name{white-space:normal;overflow-wrap:anywhere}
+#list .l-custom-wrap .l-custom-lens-name{white-space:nowrap!important;overflow-wrap:normal}
 #list .l-custom-fit[data-custom-fit="text"] .l-custom-inner,#list .l-custom-fit[data-custom-fit="memo"] .l-custom-inner{white-space:pre-wrap;overflow-wrap:anywhere}
 #list .l-custom-exposure-pair{display:flex;align-items:baseline;justify-content:center;gap:0;white-space:nowrap}
 #list .l-custom-exposure-stack .l-custom-exposure-pair{flex-direction:column;align-items:center;gap:.15em}
@@ -578,7 +581,7 @@ function customLayout(keys){const count=Math.max(1,keys.length);return {font:Mat
 const customBlank=v=>String(displayBlank(v)??'').trim();
 function customMotion(d,key,unit){const start=customBlank(lPosVal(d,key,unit)),end=customBlank(lPosVal(d,key,unit,true));const move=key==='mm数'&&d['レンズ種別']==='単玉'?false:d[key+' mode']!=='FIX'&&(d[key+' mode']==='MOVE'||!!end);return {start,end:move?end:'',move}}
 function customLensValues(d){
- const name=customBlank(lVal(d,'レンズ名')),m=customMotion(d,'mm数','mm');
+ let name=customBlank(lVal(d,'レンズ名'));const m=customMotion(d,'mm数','mm'),fullName=name;
  // Match an actual focal-length token, not a substring (50mm != 150mm).
  // A zoom range does not mean the current focal length is already shown.
  const normalize=s=>String(s).normalize('NFKC').toLowerCase();
@@ -586,17 +589,17 @@ function customLensValues(d){
  const named=Array.from(normalize(name).matchAll(/(?:^|[^\d.])(\d+(?:\.\d+)?)\s*mm(?![a-z])/g)).map(x=>Number(x[1]));
  const zoomRange=/\d+(?:\.\d+)?\s*[-–—~〜～]\s*\d+(?:\.\d+)?\s*mm/i.test(normalize(name));
  const redundant=!m.move&&d['レンズ種別']!=='Zoom'&&!zoomRange&&focal&&named.includes(Number(focal[1]));
- return {name,start:redundant?'':m.start,end:m.end,move:m.move}
+ if(redundant){name=name.replace(/(^|[^0-9０-９.．])([0-9０-９]+(?:[.．][0-9０-９]+)?)\s*[mｍＭM]{2}(?![a-zA-Z])/g,(all,prefix,num)=>Number(normalize(num))===Number(focal[1])?prefix:all).replace(/\s{2,}/g,' ').trim().replace(/^[\s/|・:]+|[\s/|・:]+$/g,'').trim();if(normalize(name)===normalize(fullName))return {name:fullName,fullName,start:'',end:m.end,move:m.move}}
+ return {name,fullName,start:m.start,end:m.end,move:m.move}
 }
 function customInk(v,cls=''){return '<span class="l-compact-text'+(cls?' '+cls:'')+'">'+esc(v)+'</span>'}
 function customLabel(v){return customInk(v,'l-custom-label-ink')}
 function customFit(kind,body){return '<div class="l-custom-fit" data-custom-fit="'+kind+'"><div class="l-custom-inner">'+body+'</div></div>'}
 function customLensMarkup(d){
  const m=customLensValues(d),lines=[];
- if(m.name)lines.push('<div class="l-custom-lens-name">'+customInk(m.name)+'</div>');
  if(m.move){if(m.start)lines.push('<div class="l-custom-shortline">'+customLabel('S')+customInk(m.start)+'</div>');if(m.end)lines.push('<div class="l-custom-shortline">'+customLabel('E')+customInk(m.end)+'</div>')}
  else if(m.start)lines.push('<div class="l-custom-shortline">'+customInk(m.start)+'</div>');
- return customFit('lens',lines.join(''))
+ return customFit('lens',(m.name?'<div class="l-custom-lens-name" data-full-lens="'+esc(m.name)+'" title="'+esc(m.fullName)+'">'+customInk(m.name)+'</div>':'')+(lines.length?'<div class="l-custom-focal-values">'+lines.join('')+'</div>':''))
 }
 function customExposureMarkup(d){let t=customBlank(lAperture(d)),n=customBlank(lVal(d,'ND'));if(n&&!/^ND/i.test(n))n='ND'+n;return customFit('exposure','<div class="l-custom-exposure-pair">'+(t?customInk(t):'')+(t&&n?customInk('/','l-custom-slash'):'')+(n?customInk(n):'')+'</div>')}
 function customSettingMarkup(d,keys){return customFit('setting',customSettingDefs.filter(x=>keys.includes(x[0])).map(([id,label,get])=>{const v=customBlank(get(d));return v?'<div class="l-custom-setting-item" data-setting-id="'+id+'">'+customLabel(label)+customInk(v)+'</div>':''}).join(''))}
@@ -754,11 +757,40 @@ function customPositionPlans(lengths){
  function walk(i,cols){if(i===lengths.length){out.push(cols);return}if(cols.length===4)return;let sum=0;for(let j=i;j<lengths.length;j++){sum+=lengths[j];if(sum>4)break;walk(j+1,[...cols,[i,j+1,sum]])}}
  walk(0,[]);return out.sort((a,b)=>a.length-b.length||Math.max(...a.map(x=>x[2]))-Math.max(...b.map(x=>x[2]))||a.reduce((n,x)=>n+x[2]**2,0)-b.reduce((n,x)=>n+x[2]**2,0)||b.reduce((n,x,i)=>n+x[2]*5**(3-i),0)-a.reduce((n,x,i)=>n+x[2]*5**(3-i),0))
 }
+// Lens name and focal values have independent font fitting. The name never
+// wraps or forces the recorded focal length to become smaller.
+function fitCustomLens(area,inner,width,height,limit){
+ const name=inner.querySelector('.l-custom-lens-name'),focal=inner.querySelector('.l-custom-focal-values'),label=name?.querySelector('.l-compact-text');
+ inner.style.width=width+'px';inner.style.maxWidth=width+'px';inner.style.height=height+'px';inner.style.fontSize=Math.min(14,limit)+'px';inner.classList.remove('l-custom-wrap','l-custom-tight');
+ let nameHeight=0;const gap=name&&focal?1:0;
+ if(name&&label){
+  const full=name.dataset.fullLens||label.textContent;label.textContent=full;
+  let size=Math.min(focal?10:13,Math.max(7,limit));
+  name.style.fontSize=size+'px';
+  const w=()=>label.getBoundingClientRect().width;
+  while(w()>width+.5&&size>7){size=Math.max(7,size-.5);name.style.fontSize=size+'px'}
+  if(w()>width+.5){
+   const chars=Array.from(full);let lo=0,hi=chars.length;
+   while(lo<hi){const mid=Math.ceil((lo+hi)/2);label.textContent=chars.slice(0,mid).join('')+'…';if(w()<=width+.5)lo=mid;else hi=mid-1}
+   label.textContent=chars.slice(0,lo).join('')+'…';if(w()>width+.5)label.textContent='';
+  }
+  nameHeight=name.getBoundingClientRect().height;
+ }
+ if(focal){
+  const available=Math.max(1,height-nameHeight-gap);
+  let size=Math.min(16,Math.max(9,limit+1));
+  focal.style.fontSize=size+'px';
+  for(let i=0;i<4;i++){const b=focal.getBoundingClientRect(),ratio=Math.min(1,width/Math.max(1,b.width),available/Math.max(1,b.height));if(ratio>=.999)break;size=Math.max(1,size*ratio);focal.style.fontSize=size+'px'}
+ }
+ area.title=[name?.title||name?.dataset.fullLens||'',focal?.textContent||''].filter(Boolean).join('\n');
+}
+
 function fitCustomArea(area){
  const inner=area.firstElementChild;if(!inner||!area.clientWidth||!area.clientHeight)return;
  const kind=area.dataset.customFit,style=getComputedStyle(area),width=Math.max(1,area.clientWidth-(parseFloat(style.paddingLeft)||0)-(parseFloat(style.paddingRight)||0)),height=Math.max(1,area.clientHeight-(parseFloat(style.paddingTop)||0)-(parseFloat(style.paddingBottom)||0));
  const table=area.closest('.l-custom-table'),limit=parseFloat(getComputedStyle(table||area).getPropertyValue('--custom-font'))||12;
  const signature=width+'|'+height+'|'+limit;if(area._customFitSignature===signature)return;area._customFitSignature=signature;area.classList.remove('l-custom-memo-overflow');
+ if(kind==='lens'){fitCustomLens(area,inner,width,height,limit);return}
  const base=Math.min(kind==='setting'||kind==='position'?12:14,limit),blocks=kind==='position'?[...inner.querySelectorAll('[data-position-block]')]:[],settings=kind==='setting'?[...inner.querySelectorAll('[data-setting-id]')]:[];
  const plans=kind==='position'?customPositionPlans(blocks.map(x=>Number(x.dataset.lines)||1)):[];
  function position(plan){inner.replaceChildren(...plan.map(([start,end])=>{const col=document.createElement('div');col.className='l-custom-position-col';for(const b of blocks.slice(start,end))col.append(b);return col}))}
