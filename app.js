@@ -313,13 +313,26 @@ function compactFieldEdited(record,index,text){
   return saved?.text===String(text)&&Array.isArray(saved.runs)&&saved.runs.some(run=>Number.isInteger(run.start)&&Number.isInteger(run.end)&&run.start>=0&&run.end>run.start&&run.end<=String(text).length&&(Number.isFinite(run.size)||/^#[0-9a-f]{6}$/i.test(run.color||'')||typeof run.bold==='boolean'));
 }
 function compactExposureItems(r){
-  const d=r.data,items=[];
-  function edited(label,value,index){return compactFieldEdited(r,index,label)||compactFieldEdited(r,index+1,value)}
-  const specs=[['FPS','FPS',lVal(d,'FPS'),17],['ISO','感度',lVal(d,'感度 ISO/EI'),19],['SS','シャッター',lShutter(d),21],['WB','色温度 / Tint',lTint(d,'色温度 K','Tint'),23],['Sensor','センサーサイズ',lVal(d,'センサーサイズ'),13]];
-  for(const [name,label,value,index] of specs)if(edited(label,value,index))items.push([name,value]);
-  const filters=[['F1','フィルター 1',25],['F2','フィルター 2',27]].map(([name,label,index])=>[name,label,lVal(d,label),index]).filter(([name,label,value,index])=>edited(label,value,index));
-  for(const [name,label,value] of filters)items.push([name,value]);
-  return items;
+  const d=r.data;
+  const specs=[['FPS','FPS',lVal(d,'FPS'),17],['ISO','感度',lVal(d,'感度 ISO/EI'),19],['SS','シャッター',lShutter(d),21],['WB','色温度 / Tint',lTint(d,'色温度 K','Tint'),23],['Sensor','センサーサイズ',lVal(d,'センサーサイズ'),13],['F1','フィルター 1',lVal(d,'フィルター 1'),25],['F2','フィルター 2',lVal(d,'フィルター 2'),27]];
+  const active=specs.filter(([name,label,value,index])=>compactFieldEdited(r,index,label)||compactFieldEdited(r,index+1,value));
+  const order=Array.isArray(r.exposureEditOrder)?r.exposureEditOrder:[];
+  const savedKeys=Object.keys(r.sheetFormats||{});
+  const legacyRank=([name,label,value,index])=>{
+    const ranks=[compactFieldEdited(r,index,label)?savedKeys.indexOf('field:'+index):-1,compactFieldEdited(r,index+1,value)?savedKeys.indexOf('field:'+(index+1)):-1].filter(n=>n>=0);
+    return ranks.length?Math.min(...ranks):Infinity;
+  };
+  active.sort((a,b)=>{
+    const x=order.indexOf(a[0]),y=order.indexOf(b[0]);
+    if(x>=0||y>=0)return (x<0?Infinity:x)-(y<0?Infinity:y);
+    return legacyRank(a)-legacyRank(b);
+  });
+  return active.map(([name,label,value])=>[name,value]);
+}
+function syncExposureEditOrder(record,before){
+  const active=compactExposureItems(record).map(([name])=>name);
+  const old=before.filter(name=>active.includes(name));
+  record.exposureEditOrder=[...new Set([...old,...active])];
 }
 function compactExposureRows(items){return [items.slice(0,3),items.slice(3,7)]}
 function compactExposureFontSize(count){return count<=1?14:count===2?13:count===3?12:count<=5?11:10}
@@ -480,8 +493,10 @@ function bindSheetFormatting(host,record){
   function apply(patch){
     if(!active||!chosen||to<=from)return;
     const key=chosen.dataset.sheetText,text=chosen.textContent;
+    const exposureBefore=compactExposureItems(record).map(([name])=>name);
     record.sheetFormats??={};const result=sheetStyleRuns(text,record.sheetFormats[key],from,to,patch);
     if(result.runs.length)record.sheetFormats[key]=result;else delete record.sheetFormats[key];
+    syncExposureEditOrder(record,exposureBefore);
     // Keep the stored selection across repaint and controls; never modify source text.
     paintSheetText(chosen,record);refresh();save();
   }
