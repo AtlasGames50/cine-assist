@@ -503,7 +503,7 @@ document.addEventListener('pointerdown',e=>{
     if(kind==='text'){
       configureText(el);
       if(document.activeElement===el&&!el.readOnly)return;
-      if(!touchInputGate&&e.pointerType!=='pen')return;
+      if(!touchInputGate&&e.pointerType!=='pen'&&!(nativeJapaneseText(el)&&window.NoggyFlick&&el.dataset.noggyNative!=='1'))return;
     }
     inputTaps.set(e.pointerId,{el,kind,x:e.clientX,y:e.clientY,time:performance.now(),cancelled:false});
     // Let the browser pan normally; prevent only the early focus/compatibility mouse event.
@@ -560,13 +560,14 @@ document.addEventListener('click',e=>{
   if(kind==='number'){
     e.preventDefault();e.stopImmediatePropagation();
     if(keyboard&&!panel)open(el);
-  }else if(kind==='text'&&(touchInputGate||e.pointerType==='pen')){
+  }else if(kind==='text'&&(touchInputGate||e.pointerType==='pen'||nativeJapaneseText(el)&&window.NoggyFlick)){
     const recent=lastTextTap?.el===el&&performance.now()-lastTextTap.time<800;
     const confirmed=recent&&lastTextTap.valid;
     if(nativeJapaneseText(el)){
       if(recent&&!confirmed&&!keyboard){e.preventDefault();e.stopImmediatePropagation();lastTextTap=null;return}
       if(keyboard||confirmed||document.activeElement===el){if(window.NoggyFlick&&el.dataset.noggyNative!=='1')e.preventDefault();focusText(el);lastTextTap=null;return}
-      // No tracked pointer (accessibility or Safari native event): allow its default action.
+      // A direct native click with no tracked gesture can still open the custom editor.
+      if(window.NoggyFlick&&el.dataset.noggyNative!=='1'&&!recent){e.preventDefault();focusText(el)}
       return;
     }
     if(keyboard||confirmed){focusText(el);lastTextTap=null}
