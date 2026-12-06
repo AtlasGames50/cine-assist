@@ -254,16 +254,42 @@ html[data-noggy-landscape="1"] #files #mainMedia .file-nav-tools button{padding:
 html[data-noggy-landscape="1"] #files #mainMedia .file-nav-tools [data-f=pages] span{display:none}
 }
 
-/* Portrait-only side gutters. Keep the existing vertical padding, print and
-   landscape layouts unchanged. Higher specificity also covers injected styles. */
+
+/* Shared workspace design system. Page-specific controls and grids stay intact. */
+:root{--na-bg:#f3f7f7;--na-ink:#17343e;--na-muted:#73878b;--na-accent:#47878b;--na-border:#d7e3e4;--na-title-size:20px;--na-subtitle-size:10px;--na-heading-height:40px;--na-heading-gap:10px;--na-page-width:850px;--na-page-gutter:clamp(16px,5.2vw,38px);--na-page-top:12px}
+@media(min-width:750px){:root{--na-page-top:16px}}
+@media screen{
+html body>main{background:var(--na-bg)}
+html body>main>section.page:is(#data,#list,#diagram,#files){background:var(--na-bg);color:var(--na-ink)}
+html body>main>section.page:is(#data,#list,#diagram,#files) :is(.d-title-name,.l-title>.grow,.diagram-header>.grow,.note-title)>h1{color:var(--na-ink);font-family:system-ui,-apple-system,sans-serif;font-size:var(--na-title-size);font-weight:750;line-height:1.25;letter-spacing:.01em;margin:0;white-space:nowrap}
+html body>main>section.page:is(#data,#list,#diagram,#files) :is(.d-title-name>small,.l-title .l-sub,.diagram-header small,.note-title>small){display:block;color:var(--na-muted);font-family:system-ui,-apple-system,sans-serif;font-size:var(--na-subtitle-size);font-weight:650;line-height:1.35;letter-spacing:.10em;margin:3px 0 0}
+html body>main>section.page:is(#data,#list,#diagram,#files) :is(.d-title-name,.l-title>.grow,.diagram-header>.grow,.note-title){min-height:var(--na-heading-height);display:flex;flex-direction:column;justify-content:center;min-width:0}
+html body>main>section.page:is(#data,#list,#diagram,#files) :is(.l-title,.diagram-header,.file-header){min-height:var(--na-heading-height);padding:0;margin:0 0 var(--na-heading-gap);gap:6px;align-items:center}
+html body>main>section.page#data .d-title.d-project-title{gap:var(--na-heading-gap) 8px;margin-top:0;margin-bottom:var(--na-heading-gap)}
+html body>main>section.page:is(#data,#list,#diagram,#files) :is(.d-title-actions button,.l-title .l-mode,.diagram-header>button,.file-header>button){border-radius:9px;min-height:34px;border:1px solid var(--na-border);font-weight:650;box-shadow:none}
+html body>main>section.page#list .l-title .l-mode.active{background:var(--na-accent);color:white;border-color:var(--na-accent)}
+html body>main>section.page#files .file-header #addFiles{background:var(--na-accent);border-color:var(--na-accent);color:white}
+html body>nav#nav{background:#fff;border-color:var(--na-border);gap:4px}
+html body>nav#nav button{color:#617980;border-radius:9px;font-weight:650;letter-spacing:.025em;min-width:0;box-shadow:none}
+html body>nav#nav button.active{background:var(--na-accent);color:#fff}
+html body>nav#nav button svg{stroke-width:1.7}
+}
 @media screen and (orientation:portrait){
-  html:not([data-noggy-landscape="1"]) #data.page{
-    padding-left:clamp(16px,5.2vw,38px);
-    padding-right:clamp(16px,5.2vw,38px);
-  }
-  html:not([data-noggy-landscape="1"]) #list.page,
-  html:not([data-noggy-landscape="1"]) #diagram.page:not([hidden]){
-    padding-left:clamp(12px,3.8vw,24px);
-    padding-right:clamp(12px,3.8vw,24px);
-  }
+html:not([data-noggy-landscape="1"]) body>main>section.page:is(#data,#list,#diagram,#files){
+box-sizing:border-box;width:100%;max-width:var(--na-page-width);margin-inline:auto;padding-inline:var(--na-page-gutter);padding-top:var(--na-page-top)
+}
+html:not([data-noggy-landscape="1"]) body>main>section.page#factor{width:100%;max-width:none;padding:0}
+html:not([data-noggy-landscape="1"]) body>main>section.page#diagram .diagram-header,
+html:not([data-noggy-landscape="1"]) body>main>section.page#files .file-header{margin-bottom:4px}
+}
+@media screen and (max-width:390px){:root{--na-title-size:18px;--na-heading-height:37px;--na-subtitle-size:9px}
+html body>main>section.page#files .file-header>button{padding:4px 6px;font-size:10px}
+html body>main>section.page#files .file-header>button svg{width:16px;height:16px}
+html body>main>section.page#files .file-header{flex-wrap:nowrap}
+html body>main>section.page#files .note-title{flex:1 1 auto}
+}
+@media screen and (orientation:landscape){
+html[data-noggy-landscape="1"]{--na-title-size:18px;--na-heading-height:34px;--na-heading-gap:5px;--na-subtitle-size:9px}
+html[data-noggy-landscape="1"] body>main>section.page:is(#diagram,#files) :is(.diagram-header,.file-header){margin:0}
+html[data-noggy-landscape="1"] body>main>section.page:is(#data,#list,#diagram,#files) :is(.d-title-name,.l-title>.grow,.diagram-header>.grow,.note-title)>h1{font-size:var(--na-title-size)}
 }
