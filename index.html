@@ -157,7 +157,7 @@ const points=v=>Array.isArray(v)&&v.length>0&&v.length<=2000&&v.every(p=>Array.i
 function valid(k,v){
  if(v===null)return true;
  if(k===keys[0])return obj(v)&&typeof v.enabled==='boolean'&&obj(v.samples)&&Object.entries(v.samples).every(([ch,rows])=>/^[0-9.+\-/]$/.test(ch)&&Array.isArray(rows)&&rows.length<=100&&rows.every(points))&&(v.sequences===undefined||Array.isArray(v.sequences)&&v.sequences.length<=200&&v.sequences.every(s=>obj(s)&&typeof s.v==='string'&&s.v.length>0&&/^[0-9.+\-/]+$/.test(s.v)&&points(s.f)));
- if(k===keys[1])return obj(v)&&['dark','light','system','custom'].includes(v.theme)&&['key','background'].every(x=>typeof v[x]==='string'&&/^#[0-9a-f]{6}$/i.test(v[x]))&&(v.pressed===undefined||typeof v.pressed==='string'&&/^#[0-9a-f]{6}$/i.test(v.pressed))&&['size','height','radius','gap'].every(x=>Number.isFinite(v[x]))&&typeof v.learn==='boolean';
+ if(k===keys[1])return obj(v)&&['dark','light','system','custom'].includes(v.theme)&&['key','background'].every(x=>typeof v[x]==='string'&&/^#[0-9a-f]{6}$/i.test(v[x]))&&(v.pressed===undefined||typeof v.pressed==='string'&&/^#[0-9a-f]{6}$/i.test(v.pressed))&&(v.current===undefined||typeof v.current==='string'&&/^#[0-9a-f]{6}$/i.test(v.current))&&['size','height','radius','gap'].every(x=>Number.isFinite(v[x]))&&typeof v.learn==='boolean';
  if(k===keys[2])return Array.isArray(v)&&v.length<=1000&&v.every(r=>Array.isArray(r)&&r.length===2&&typeof r[0]==='string'&&strings(r[1])&&r[1].length<=8);
  if(k===keys[3])return Array.isArray(v)&&v.length<=1000&&v.every(r=>Array.isArray(r)&&r.length===2&&strings(r)&&r.every(Boolean));
  if(k===keys[4])return strings(v)&&v.length<=100;
