@@ -28,9 +28,9 @@ function score(a,b){
 const numericOption=v=>/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:\/\d+(?:\.\d+)?)?$/.test(v);const numericSelect=e=>e instanceof HTMLSelectElement&&!e.disabled&&Array.from(e.options).some(o=>numericOption(o.value))&&Array.from(e.options).every(o=>numericOption(o.value)||['','__clear__','__manual__','__current_manual__','manual'].includes(o.value));const eligible=e=>e instanceof HTMLInputElement&&!e.disabled&&!e.readOnly&&(e.type==='number'||['numeric','decimal'].includes(e.inputMode));
 
 let panel=null,target=null,canvas=null,ctx=null,strokes=[],active=null,timer=0,value='',display=null,error=null,committing=false;
-function close(){canvas?._inkBinding?.dispose();lastGroups=[];lastResult='';corrected=false;clearTimeout(timer);panel?.remove();panel=null;target=null;canvas=null;ctx=null;strokes=[];active=null}
+function close(){stopRecognition(true);inkReady=false;canvas?._inkBinding?.dispose();lastGroups=[];lastResult='';corrected=false;clearTimeout(timer);panel?.remove();panel=null;target=null;canvas=null;ctx=null;strokes=[];active=null}
 function show(v){value=v;display.textContent=v||'—';error.textContent='';let e=panel?.querySelector('[data-ink-correction]');if(e)e.textContent=v||'—'}
-function wipe(){canvas?._inkBinding?.reset();panel?.querySelector('[data-ink-candidates]')?.replaceChildren();clearTimeout(timer);strokes=[];active=null;ctx?.clearRect(0,0,canvas.width,canvas.height)}
+function wipe(){stopRecognition();inkReady=false;canvas?._inkBinding?.reset();panel?.querySelector('[data-ink-candidates]')?.replaceChildren();clearTimeout(timer);strokes=[];active=null;ctx?.clearRect(0,0,canvas.width,canvas.height)}
 // Quantized logistic classifier trained on sklearn handwritten digits, 8x8.
 const weights=Int8Array.from(atob('AAAAAAAAAAAA/+YgAuAAAAD9+BQVGwAAAPwl4LYrAAAA+yvXuykAAAD1/ggNEAAAAPzhDwfgAAAAAAAAAAAAAA8AAAAAAAAAAAADD6vDHgAAAP/BIEDkAAAAAiA/FQoAAAD9DAn7+QAAAP7sNwfCAAAABRIDHDwAAAAAAAAAAAAA3QAAAAAAAAAAAAgSEfQEAAAAEhIGHAIAAAAHoK75+AAAAAC89sy0AAAABSZSE/wAAAAEDQcnQAAAAAAAAAAAAAAJAAAAAAAAAAAA/yshPwEAAAAF+dANCQAAAAWy3vakAAAAAP3nF/4AAAAA8r4dMgAAAP4sEwwVAAAAAAAAAAAAABAAAAAAAAAAAAD81pzUxgAAAAL49vjhAAAAEjkO7zEAAAAMExEuNwAAAAMGPhzfAAAAAOm/wMMAAAAAAAAAAAAAWgAAAAAAAAAAAPoZJypVAAAA8P4pscEAAADzJhXu2AAAAP314e0tAAAA/MLOBgMAAAD9Bzf34QAAAAAAAAAAAAD6AAAAAAAAAAAAAMkN6fQAAAAB7gGz3AAAAAkTCvTdAAAAETQhGhIAAAAHHBoCQAAAAAHc+w8qAAAAAAAAAAAAANsAAAAAAAAAAAADGiEgEAAAAAL79BgNAAAA+u/JGx8AAAD+DBQqJAAAAAQEENLeAAAABAXLq9AAAAAAAAAAAAAAEgAAAAAAAAAAAPnz8wzoAAAA7zPp+UUAAADx3DMN9wAAAPrnNx2hAAAA+zng9iUAAAD8/fEY/QAAAAAAAAAAAADrAAAAAAAAAAAABAog9PUAAAAJK/kVJwAAAP0sLE00AAAA9uHm6/EAAAAD3pvO2gAAAAAHJyD0AAAAAAAAAAAAANE='),c=>c.charCodeAt(0));
 function learned(g){let [x,y,X,Y]=box(g),w=Math.max(1,X-x),h=Math.max(1,Y-y),m=Math.max(w,h),c=document.createElement('canvas');c.width=c.height=64;let p=c.getContext('2d');p.strokeStyle='white';p.fillStyle='white';p.lineWidth=7;p.lineCap='round';p.lineJoin='round';let W=Math.max(1,Math.round(w*6/m))*8,H=Math.max(1,Math.round(h*6/m))*8,ox=Math.floor((64-W)/16)*8,oy=Math.floor((64-H)/16)*8;for(let a of g){p.beginPath();a.forEach(([u,v],i)=>{let xx=ox+4+(u-x)/w*Math.max(0,W-8),yy=oy+4+(v-y)/h*Math.max(0,H-8);if(i)p.lineTo(xx,yy);else p.moveTo(xx,yy)});p.stroke()}let d=p.getImageData(0,0,64,64).data,f=[];for(let j=0;j<8;j++)for(let i=0;i<8;i++){let sum=0;for(let a=0;a<8;a++)for(let b=0;b<8;b++)sum+=d[((j*8+a)*64+i*8+b)*4+3];f.push(sum/16320)}return Array.from({length:10},(_,i)=>[String(i),weights[i*65+64]+f.reduce((a,v,j)=>a+v*weights[i*65+j],0)]).sort((a,b)=>b[1]-a[1]).map(a=>a[0])}
@@ -38,7 +38,7 @@ const profileKey='noggy-ink-profile-v1',alphabet='0123456789.+-';let lastGroups=
 function profile(){try{let p=JSON.parse(localStorage.getItem(profileKey)||'{"enabled":true,"samples":{}}');delete p.samples['/'];return p}catch{return {enabled:true,samples:{}}}}
 function sequenceSample(g){let f=features(g);return f.filter((_,i)=>i%Math.max(1,Math.ceil(f.length/160))===0)}
 function addSequence(v,g){let p=profile();(p.sequences??=[]).push({v,f:sequenceSample(g)});p.sequences=p.sequences.slice(-200);store(p)}
-function sequenceMatch(g){let p=profile();if(!p.enabled||!p.sequences?.length)return null;let f=sequenceSample(g);let rank=p.sequences.filter(t=>typeof t.v==='string'&&Array.isArray(t.f)&&t.f.length).map(t=>[t.v,score(f,t.f)]).sort((a,b)=>a[1]-b[1]);let first=rank[0],other=rank.find(t=>t[0]!==first[0]);return first&&first[1]<.0007&&(!other||first[1]<other[1]*.6)?{value:first[0],distance:first[1]}:null}
+function sequenceMatch(g,p=profile()){if(!p.enabled||!p.sequences?.length)return null;let f=sequenceSample(g);let rank=p.sequences.filter(t=>typeof t.v==='string'&&Array.isArray(t.f)&&t.f.length).map(t=>[t.v,score(f,t.f)]).sort((a,b)=>a[1]-b[1]);let first=rank[0],other=rank.find(t=>t[0]!==first[0]);return first&&first[1]<.0007&&(!other||first[1]<other[1]*.6)?{value:first[0],distance:first[1]}:null}
 function store(p){localStorage.setItem(profileKey,JSON.stringify(p))}
 function sample(g){return features(g).filter((_,i,a)=>i%Math.max(1,Math.ceil(a.length/64))===0)}
 function addSample(c,g){let p=profile();(p.samples[c]??=[]).push(sample(g));if(p.samples[c].length>100)p.samples[c].shift();store(p)}
@@ -161,28 +161,77 @@ function decodeUpright(ink,data,label,originals) {
   }
   return [...dp.at(-1).values()].filter(p=>label?p.v===label:numericOption(p.v)).sort((a,b)=>a.cost-b.cost)[0];
 }
-function recognize(){
-  if(!panel||!strokes.length)return;
-  corrected=false;
-  const data=profile(), best=decodeInk(strokes,data);
-  lastGroups=best?.groups||[];
-  lastResult=best?.v||'';
-  const seq=sequenceMatch(strokes);
-  if(seq&&seq.value!==lastResult){
-    const aligned=decodeInk(strokes,data,seq.value);
-    // A whole-number sample may resemble a new decimal when the dot is tiny.
-    // Only an exact saved trace may bypass the current segmentation.
+function calculateRecognition(ink,data){
+  const best=decodeInk(ink,data);
+  let result=best?.v||'',groups=best?.groups||[];
+  const seq=sequenceMatch(ink,data);
+  if(seq&&seq.value!==result){
+    const aligned=decodeInk(ink,data,seq.value);
     if(seq.distance<1e-12||(aligned&&aligned.cost<=(best?.cost??Infinity)+.012)){
-      lastResult=seq.value;lastGroups=aligned?.groups||[];
+      result=seq.value;groups=aligned?.groups||[];
     }
   }
-  show(lastResult);
+  return {result,groups};
+}
+// Run the same recognizer off the UI thread, with a snapshot of local training.
+if(typeof document==='undefined'){
+  self.onmessage=e=>{
+    const {id,ink,data}=e.data;
+    try{self.postMessage({id,...calculateRecognition(ink,data)})}
+    catch{self.postMessage({id,failed:true})}
+  };
+  return;
+}
+const inkWorkerURL=document.currentScript?.src;
+let inkWorker=null,inkJob=0,inkPending=0,inkReady=false,confirmPending=false;
+function stopRecognition(dispose=false){
+  clearTimeout(timer);timer=0;inkJob++;confirmPending=false;
+  if(inkPending||dispose){inkWorker?.terminate();inkWorker=null}
+  inkPending=0;
+}
+function applyRecognition(result,groups){
+  lastResult=result;lastGroups=groups;inkReady=true;show(result);
+}
+function recognize(accept=false){
+  clearTimeout(timer);timer=0;
+  if(!panel||!strokes.length||corrected)return;
+  if(canvas?.dataset.inkActive)return;
+  if(inkReady){if(accept){if(value)commit(value);else error.textContent='数値を認識できませんでした'}return}
+  if(inkPending){confirmPending=confirmPending||accept;return}
+  confirmPending=accept;
+  const id=++inkJob,owner=panel;
+  function finish(result){
+    if(!panel||panel!==owner||id!==inkJob||corrected)return;
+    inkPending=0;
+    const shouldCommit=confirmPending;confirmPending=false;
+    if(result.failed){
+      inkWorker?.terminate();inkWorker=null;
+      if(shouldCommit){
+        try{const q=calculateRecognition(strokes,profile());applyRecognition(q.result,q.groups);if(value)commit(value);else error.textContent='数値を認識できませんでした'}catch{error.textContent='数値を認識できませんでした'}
+      }else error.textContent='自動認識できませんでした。確定または数字入力をお試しください';
+      return;
+    }
+    applyRecognition(result.result,result.groups);
+    if(shouldCommit){if(value)commit(value);else error.textContent='数値を認識できませんでした'}
+  }
+  try{
+    if(!inkWorker)inkWorker=new Worker(inkWorkerURL);
+    inkWorker.onmessage=e=>{if(e.data.id===id)finish(e.data)};
+    inkWorker.onerror=()=>finish({failed:true});
+    inkPending=id;
+    inkWorker.postMessage({id,ink:strokes,data:profile()});
+  }catch{finish({failed:true})}
+}
+function scheduleRecognition(){
+  clearTimeout(timer);
+  if(!panel||corrected||!strokes.length)return;
+  timer=setTimeout(()=>{timer=0;recognize()},500);
 }
 function applyInput(t,v){if(t.type==='number'&&/^1\/\d+(\.\d+)?$/.test(v)&&/shv$/.test(t.id))v=v.slice(2);if(t.type==='number'&&v.startsWith('+'))v=v.slice(1);let prev=t.value;t.value=v;if(v&&t.value===''||!t.validity.valid){t.value=prev;return false}t.dispatchEvent(new Event('input',{bubbles:true}));return true}
 function commit(v,option=false){let t=target;if(!t?.isConnected){close();return}if(!option&&v&&!numericOption(v)){error.textContent='数値を確認してください';return}committing=true;try{if(t instanceof HTMLSelectElement){let opts=Array.from(t.options),match=opts.find(o=>o.value===v)||(!option&&v&&!v.includes('/')?opts.find(o=>numericOption(o.value)&&Number(o.value)===Number(v)):null),manual=opts.find(o=>['manual','__manual__'].includes(o.value));if(!match&&!manual){error.textContent='候補にない数値です';return}let key=t.dataset.dselect,id=t.id;t.value=(match||manual).value;t.dispatchEvent(new Event('change',{bubbles:true}));if(!match){let input=key?Array.from(document.querySelectorAll('[data-dfield]')).find(e=>e.dataset.dfield===key):document.getElementById(id.replace(/p$/,'v'));if(input&&!applyInput(input,v)){error.textContent='入力範囲を確認してください';return}}if(option&&match===manual){close();let input=key?Array.from(document.querySelectorAll('[data-dfield]')).find(e=>e.dataset.dfield===key):document.getElementById(id.replace(/p$/,'v'));if(input)open(input);return}}else if(!applyInput(t,v)){error.textContent='入力範囲を確認してください';return}close()}finally{committing=false}}
 function el(tag,style,txt){let e=document.createElement(tag);e.style.cssText=style||'';if(txt!==undefined)e.textContent=txt;return e}
 function button(txt,fn){let b=el('button','min-height:38px;border:1px solid #b8ced0;border-radius:7px;background:#fff;color:#17343e;font:inherit;padding:5px;cursor:pointer',txt);b.type='button';b.onclick=fn;return b}
-function bindInkSurface(c,ctx,getStrokes,onStart=()=>{}){
+function bindInkSurface(c,ctx,getStrokes,onStart=()=>{},onEnd=()=>{}){
   const win=c.ownerDocument.defaultView;
   let current=null;
   c.dataset.inkSurface='1';
@@ -235,13 +284,13 @@ function bindInkSurface(c,ctx,getStrokes,onStart=()=>{}){
   }
   function move(e){
     if(current?.source!=='pointer'||e.pointerId!==current.id)return;
-    if(e.pointerType==='mouse'&&e.buttons===0){reset();return}
+    if(e.pointerType==='mouse'&&e.buttons===0){reset();onEnd();return}
     prevent(e);append(e);
   }
   function end(e){
     if(current?.source!=='pointer'||e.pointerId!==current.id)return;
     if(e.type==='pointerup'){prevent(e);append(e,true)}
-    reset();
+    reset();onEnd();
   }
   function lost(e){
     // Capture can disappear without the physical contact ending.
@@ -279,10 +328,10 @@ function bindInkSurface(c,ctx,getStrokes,onStart=()=>{}){
     if(current?.source!=='touch')return;
     const t=touchList(e).find(t=>t.identifier===current.id);if(!t)return;
     if(e.type==='touchend'){prevent(e);append(t,true)}
-    reset();
+    reset();onEnd();
   }
-  function blur(){reset()}
-  function visibility(){if(c.ownerDocument.hidden)reset()}
+  function blur(){if(current){reset();onEnd()}}
+  function visibility(){if(c.ownerDocument.hidden)blur()}
   c.addEventListener('pointerdown',down,{passive:false});
   c.addEventListener('lostpointercapture',lost);
   c.addEventListener('touchstart',touchStart,{passive:false});
@@ -296,7 +345,7 @@ function bindInkSurface(c,ctx,getStrokes,onStart=()=>{}){
   c.ownerDocument.addEventListener('visibilitychange',visibility);
   return {reset,dispose(){reset();c.removeEventListener('pointerdown',down);c.removeEventListener('lostpointercapture',lost);c.removeEventListener('touchstart',touchStart);win.removeEventListener('pointermove',move,true);win.removeEventListener('pointerup',end,true);win.removeEventListener('pointercancel',end,true);win.removeEventListener('touchmove',touchMove,true);win.removeEventListener('touchend',touchEnd,true);win.removeEventListener('touchcancel',touchEnd,true);win.removeEventListener('blur',blur);c.ownerDocument.removeEventListener('visibilitychange',visibility)}};
 }
-function open(t){close();target=t;let select=t instanceof HTMLSelectElement;value=select?'':t.value;panel=el('div','position:fixed;inset:0;z-index:2147483646;background:#0004;display:flex;align-items:center;justify-content:center;padding:8px;box-sizing:border-box');panel.onclick=e=>{if(e.target===panel)close()};let card=el('section','background:#f5f9fa;color:#17343e;border:1px solid #9dbdbf;border-radius:14px;padding:12px;width:min(760px,100%);max-height:90dvh;overflow:auto;box-sizing:border-box;box-shadow:0 8px 30px #0003;font:14px system-ui');card.setAttribute('role','dialog');card.setAttribute('aria-label','数値入力');let head=el('div','display:flex;align-items:center;justify-content:space-between;margin-bottom:8px');head.append(el('strong','',t.getAttribute('aria-label')||'数値入力'),button('閉じる',close));card.append(head);let body=el('div','display:grid;grid-template-columns:minmax(0,1fr) minmax(105px,35%);gap:10px;align-items:start');if(innerWidth<450)body.style.gridTemplateColumns='1fr';let left=el('div','min-width:0;display:grid;gap:6px');left.append(el('strong','','手書き入力（横書き）'));canvas=el('canvas','width:100%;height:clamp(100px,22vh,170px);display:block;touch-action:none;user-select:none;background:#fff;border:1px solid #a9c8ca;border-radius:8px;box-sizing:border-box');left.append(canvas);display=el('div','font-size:26px;min-height:34px;overflow-wrap:anywhere;color:#237e84;font-variant-numeric:tabular-nums',value||'—');left.append(el('span','','入力値'),display);error=el('div','color:#a33;min-height:16px');left.append(error);let edit=el('div','display:grid;gap:5px;border-top:1px solid #d2e1e2;padding-top:6px');edit.append(el('span','font-weight:600','修正値（数字入力）'));let correction=el('div','font-size:22px;min-height:30px;border:1px solid #a9c8ca;border-radius:7px;padding:4px 8px;background:white;color:#237e84',value||'—');correction.dataset.inkCorrection='1';edit.append(correction);let keys=el('div','display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px');for(let k of ['7','8','9','−','⌫','4','5','6','＋','全消去','1','2','3','0','.','/'])keys.append(button(k,()=>{let base=corrected?value:'';if(k==='⌫'&&!corrected)base=value;corrected=true;show(k==='全消去'?'':k==='⌫'?base.slice(0,-1):base+({'−':'-','＋':'+'}[k]||k))}));edit.append(keys);left.append(edit);let actions=el('div','display:grid;grid-template-columns:repeat(3,1fr);gap:6px');actions.append(button('クリア',()=>{wipe();corrected=false;lastGroups=[];lastResult='';show('')}),button('認識',()=>{if(strokes.length)recognize()}),button('確定',()=>{if(strokes.length&&!corrected)recognize();commit(value)}));actions.lastChild.style.background='#37898b';actions.lastChild.style.color='white';left.append(actions);left.append(button('修正した筆跡を学習',()=>{if(!strokes.length){error.textContent='学習する筆跡を書いてください';return}if(!value.length||!numericOption(value)||!Array.from(value).every(c=>alphabet.includes(c))){error.textContent='正しい数値を入力してください';return}if(!confirm('入力値 '+value+' と筆跡を登録しますか？'))return;try{addSequence(value,strokes);if(value.length===1)addSample(value,strokes);else {const aligned=decodeInk(strokes,profile(),value);if(aligned)Array.from(value).forEach((c,i)=>addSample(c,aligned.groups[i]))}corrected=true;error.textContent='学習しました'}catch{error.textContent='保存できませんでした'}}));let right=el('div','min-width:0;display:grid;gap:5px');if(select){right.append(el('strong','','候補一覧'));let list=el('div','display:grid;gap:3px;max-height:42dvh;overflow:auto;touch-action:pan-y');for(let o of t.options){let b=button(o.textContent,()=>commit(o.value,true));b.disabled=o.disabled;if(o.selected)b.style.background='#dceeee';list.append(b)}right.append(list)}else{right.style.display='none';body.style.gridTemplateColumns='1fr'}body.append(left,right);card.append(body);panel.append(card);document.body.append(panel);let r=canvas.getBoundingClientRect();canvas.width=Math.max(1,Math.round(r.width));canvas.height=Math.max(1,Math.round(r.height));ctx=canvas.getContext('2d');canvas._inkBinding=bindInkSurface(canvas,ctx,()=>strokes,()=>{clearTimeout(timer);corrected=false;show('');lastGroups=[];lastResult=''})}
+function open(t){close();target=t;let select=t instanceof HTMLSelectElement;value=select?'':t.value;panel=el('div','position:fixed;inset:0;z-index:2147483646;background:#0004;display:flex;align-items:center;justify-content:center;padding:8px;box-sizing:border-box');panel.onclick=e=>{if(e.target===panel)close()};let card=el('section','background:#f5f9fa;color:#17343e;border:1px solid #9dbdbf;border-radius:14px;padding:12px;width:min(760px,100%);max-height:90dvh;overflow:auto;box-sizing:border-box;box-shadow:0 8px 30px #0003;font:14px system-ui');card.setAttribute('role','dialog');card.setAttribute('aria-label','数値入力');let head=el('div','display:flex;align-items:center;justify-content:space-between;margin-bottom:8px');head.append(el('strong','',t.getAttribute('aria-label')||'数値入力'),button('閉じる',close));card.append(head);let body=el('div','display:grid;grid-template-columns:minmax(0,1fr) minmax(105px,35%);gap:10px;align-items:start');if(innerWidth<450)body.style.gridTemplateColumns='1fr';let left=el('div','min-width:0;display:grid;gap:6px');left.append(el('strong','','手書き入力（横書き）'));canvas=el('canvas','width:100%;height:clamp(100px,22vh,170px);display:block;touch-action:none;user-select:none;background:#fff;border:1px solid #a9c8ca;border-radius:8px;box-sizing:border-box');left.append(canvas);display=el('div','font-size:26px;min-height:34px;overflow-wrap:anywhere;color:#237e84;font-variant-numeric:tabular-nums',value||'—');left.append(el('span','','入力値'),display);error=el('div','color:#a33;min-height:16px');left.append(error);let edit=el('div','display:grid;gap:5px;border-top:1px solid #d2e1e2;padding-top:6px');edit.append(el('span','font-weight:600','修正値（数字入力）'));let correction=el('div','font-size:22px;min-height:30px;border:1px solid #a9c8ca;border-radius:7px;padding:4px 8px;background:white;color:#237e84',value||'—');correction.dataset.inkCorrection='1';edit.append(correction);let keys=el('div','display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px');for(let k of ['7','8','9','−','⌫','4','5','6','＋','全消去','1','2','3','0','.','/'])keys.append(button(k,()=>{stopRecognition();let base=corrected?value:'';if(k==='⌫'&&!corrected)base=value;corrected=true;show(k==='全消去'?'':k==='⌫'?base.slice(0,-1):base+({'−':'-','＋':'+'}[k]||k))}));edit.append(keys);left.append(edit);let actions=el('div','display:grid;grid-template-columns:repeat(2,1fr);gap:6px');actions.append(button('クリア',()=>{wipe();corrected=false;lastGroups=[];lastResult='';show('')}),button('確定',()=>{if(strokes.length&&!corrected){recognize(true);return}commit(value)}));actions.lastChild.style.background='#37898b';actions.lastChild.style.color='white';left.append(actions);left.append(button('修正した筆跡を学習',()=>{if(!strokes.length){error.textContent='学習する筆跡を書いてください';return}if(!value.length||!numericOption(value)||!Array.from(value).every(c=>alphabet.includes(c))){error.textContent='正しい数値を入力してください';return}if(!confirm('入力値 '+value+' と筆跡を登録しますか？'))return;try{addSequence(value,strokes);if(value.length===1)addSample(value,strokes);else {const aligned=decodeInk(strokes,profile(),value);if(aligned)Array.from(value).forEach((c,i)=>addSample(c,aligned.groups[i]))}corrected=true;error.textContent='学習しました'}catch{error.textContent='保存できませんでした'}}));let right=el('div','min-width:0;display:grid;gap:5px');if(select){right.append(el('strong','','候補一覧'));let list=el('div','display:grid;gap:3px;max-height:42dvh;overflow:auto;touch-action:pan-y');for(let o of t.options){let b=button(o.textContent,()=>commit(o.value,true));b.disabled=o.disabled;if(o.selected)b.style.background='#dceeee';list.append(b)}right.append(list)}else{right.style.display='none';body.style.gridTemplateColumns='1fr'}body.append(left,right);card.append(body);panel.append(card);document.body.append(panel);let r=canvas.getBoundingClientRect();canvas.width=Math.max(1,Math.round(r.width));canvas.height=Math.max(1,Math.round(r.height));ctx=canvas.getContext('2d');canvas._inkBinding=bindInkSurface(canvas,ctx,()=>strokes,()=>{stopRecognition();inkReady=false;corrected=false;show('');lastGroups=[];lastResult=''},scheduleRecognition)}
 function viewSamples(){let overlay=el('div','position:fixed;inset:0;z-index:2147483647;background:#0006;display:grid;place-items:center;padding:10px');let card=el('section','background:#f5f9fa;color:#17343e;width:min(720px,100%);max-height:90dvh;overflow:auto;border-radius:12px;padding:12px;box-sizing:border-box');overlay.append(card);document.body.append(overlay);let head=el('div','display:flex;justify-content:space-between;align-items:center');head.append(el('strong','','学習データ一覧'),button('閉じる',()=>overlay.remove()));card.append(head);let filter=el('select','margin:8px 0;min-height:36px');for(let k of ['すべて','複数桁',...alphabet]){let o=el('option','',k);o.value=k;filter.append(o)}card.append(filter);let list=el('div','display:grid;grid-template-columns:repeat(auto-fill,minmax(115px,1fr));gap:8px');card.append(list);function render(){list.replaceChildren();let d=profile(),items=[];for(let [k,a] of Object.entries(d.samples))a.forEach((f,i)=>items.push({k,f,i,seq:false}));(d.sequences||[]).forEach((t,i)=>items.push({k:t.v,f:t.f,i,seq:true}));for(let t of items.filter(t=>filter.value==='すべて'||filter.value==='複数桁'&&t.k.length>1||filter.value===t.k)){let tile=el('div','border:1px solid #b8ced0;border-radius:8px;background:white;padding:6px;display:grid;gap:4px');tile.append(el('strong','',t.k));let c=el('canvas','width:100%;height:65px');c.width=120;c.height=65;let p=c.getContext('2d');p.fillStyle='#37898b';for(let [x,y] of t.f){p.beginPath();p.arc(60+x*55,32+y*55,1.6,0,7);p.fill()}tile.append(c,button('削除',()=>{if(!confirm('この筆跡を削除しますか？'))return;let d=profile();if(t.seq)d.sequences.splice(t.i,1);else d.samples[t.k].splice(t.i,1);store(d);render()}));list.append(tile)}if(!list.children.length)list.append(el('span','','登録なし'))}filter.onchange=render;render()}
 function training(){close();let overlay=el('div','position:fixed;inset:0;z-index:2147483647;background:#0005;display:grid;place-items:center;padding:10px');let card=el('section','background:#f5f9fa;color:#17343e;width:min(680px,100%);max-height:90dvh;overflow:auto;border-radius:14px;padding:14px;box-sizing:border-box;display:grid;gap:8px');overlay.append(card);document.body.append(overlay);let selected='0',ink=[],binding=null;let head=el('div','display:flex;justify-content:space-between;align-items:center');head.append(el('strong','','筆跡学習'),button('閉じる',()=>{binding?.dispose();overlay.remove()}));card.append(head);let grid=el('div','display:grid;grid-template-columns:repeat(7,1fr);gap:4px');card.append(grid);let prompt=el('strong','font-size:20px'),progress=el('div',''),msg=el('div','');card.append(prompt);let practice=el('div','display:flex;gap:4px;flex-wrap:wrap');for(let k of ['23.976','47.952','59.94','800','5600','-0.3','+10','-5','2.8','12800'])practice.append(button(k,()=>{selected=k;reset();refresh()}));card.append(practice);let c=el('canvas','width:100%;height:180px;touch-action:none;background:white;border:1px solid #a9c8ca;border-radius:8px');card.append(c,progress,msg);let r=c.getBoundingClientRect();c.width=Math.round(r.width);c.height=Math.round(r.height);let p=c.getContext('2d');function reset(){binding?.reset();ink=[];p.clearRect(0,0,c.width,c.height)}function refresh(){let data=profile();grid.replaceChildren();for(let k of alphabet){let b=button(k+' '+(data.samples[k]?.length||0)+'/10',()=>{selected=k;reset();refresh()});if(k===selected)b.style.background='#dceeee';grid.append(b)}prompt.textContent='「'+selected+'」を普段どおりに書いてください';progress.textContent='初期学習 '+Array.from(alphabet).reduce((n,k)=>n+Math.min(10,data.samples[k]?.length||0),0)+'/130';toggle.textContent='個人筆跡：'+(data.enabled?'ON':'OFF')}
 binding=bindInkSurface(c,p,()=>ink);let row=el('div','display:flex;gap:6px;flex-wrap:wrap');let toggle=button('',()=>{let d=profile();d.enabled=!d.enabled;store(d);refresh()});row.append(button('学習データ一覧',viewSamples),button('書き直す',reset),button('学習して次へ',()=>{if(!ink.length)return;try{if(selected.length>1)addSequence(selected,ink);else addSample(selected,ink);reset();if(selected.length===1&&profile().samples[selected].length>=10)selected=alphabet[(alphabet.indexOf(selected)+1)%alphabet.length];refresh();msg.textContent='保存しました'}catch{msg.textContent='保存できませんでした'}}),toggle,button('この文字をリセット',()=>{if(confirm('この文字の学習を削除しますか？')){let d=profile();delete d.samples[selected];store(d);refresh()}}),button('全リセット',()=>{if(confirm('全筆跡を削除しますか？')){store({enabled:true,samples:{}});refresh()}}),button('書き出し',()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(profile())],{type:'application/json'}));a.download='noggy-ink-profile.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}),button('読み込み',()=>{let f=document.createElement('input');f.type='file';f.accept='.json,application/json';f.onchange=async()=>{try{let d=JSON.parse(await f.files[0].text());if(d.samples)delete d.samples['/'];if(d.sequences&&(!Array.isArray(d.sequences)||d.sequences.length>200||d.sequences.some(t=>typeof t.v!=='string'||!numericOption(t.v)||!Array.isArray(t.f)||!t.f.length||t.f.length>160||t.f.some(q=>!Array.isArray(q)||q.length!==2||q.some(v=>!Number.isFinite(v)||Math.abs(v)>1)))))throw Error();if(typeof d.enabled!=='boolean'||!d.samples||Object.entries(d.samples).some(([k,a])=>!alphabet.includes(k)||!Array.isArray(a)||a.length>100||a.some(t=>!Array.isArray(t)||!t.length||t.length>64||t.some(q=>!Array.isArray(q)||q.length!==2||q.some(v=>!Number.isFinite(v)||Math.abs(v)>1)))))throw Error();if(confirm('学習データを置き換えますか？')){store(d);refresh()}}catch{msg.textContent='読み込みできませんでした'}};f.click()}));card.append(row);refresh()}
