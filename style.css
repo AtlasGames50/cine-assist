@@ -331,3 +331,13 @@ html body>main>section.page#data .d-title .d-project-info{grid-row:3;grid-column
 html body>main>section.page#data .d-title .d-title-actions button{min-height:32px;padding:4px 8px}
 html body #data .d-presets .d-preset-row{grid-template-columns:minmax(0,1fr) 54px 48px;gap:5px}
 }
+
+/* Stamp lock belongs to the compact inspector, not the exported drawing. */
+#diagram .diagram-inspector-head{flex-wrap:wrap;gap:4px}
+#diagram .diagram-inspector-actions{gap:4px;flex-wrap:nowrap;max-width:100%}
+#diagram .diagram-inspector-actions button{flex:0 0 auto;white-space:nowrap}
+#diagram .diagram-inspector-actions #lockStamp[aria-pressed="true"]{background:#37898b;color:#fff;border-color:#37898b}
+#diagram .diagram-inspector-actions button:disabled{opacity:.42}
+#diagram .diagram-settings-scroll .diagram-locked-note{margin:4px 0;color:#286f70;font-size:12px}
+#diagram fieldset[data-stamp-settings]:disabled{opacity:.65}
+@media screen and (max-width:480px){#diagram .diagram-inspector-actions button{min-height:30px;padding:3px 6px;font-size:11px}}
