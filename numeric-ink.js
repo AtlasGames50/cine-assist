@@ -25,7 +25,7 @@ function score(a,b){
   }
   return directed(a,b)+directed(b,a);
 }
-const numericOption=v=>/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:\/\d+(?:\.\d+)?)?$/.test(v);const numericSelect=e=>e instanceof HTMLSelectElement&&!e.disabled&&(['mm数','END mm数/Z値'].includes(e.dataset.dselect)||(Array.from(e.options).some(o=>numericOption(o.value))&&Array.from(e.options).every(o=>numericOption(o.value)||['','__clear__','__manual__','__current_manual__','manual'].includes(o.value))));const eligible=e=>e instanceof HTMLInputElement&&!e.disabled&&!e.readOnly&&(e.type==='number'||['numeric','decimal'].includes(e.inputMode));
+const numericOption=v=>/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:\/\d+(?:\.\d+)?)?$/.test(v);const numericSelect=e=>e instanceof HTMLSelectElement&&!e.disabled&&(['mm数','END mm数/Z値'].includes(e.dataset.dselect)||(Array.from(e.options).some(o=>numericOption(o.value))&&Array.from(e.options).every(o=>numericOption(o.value)||['','__clear__','__manual__','__current_manual__','manual'].includes(o.value))));const eligible=e=>e instanceof HTMLInputElement&&!e.disabled&&(!e.readOnly||e.dataset.noggyIdle==='1')&&(e.type==='number'||['numeric','decimal'].includes(e.inputMode));
 
 let panel=null,target=null,canvas=null,ctx=null,strokes=[],active=null,timer=0,value='',display=null,error=null,committing=false;
 function close(){stopRecognition(true);inkReady=false;canvas?._inkBinding?.dispose();lastGroups=[];lastResult='';corrected=false;clearTimeout(timer);panel?.remove();panel=null;target=null;canvas=null;ctx=null;strokes=[];active=null}
@@ -230,7 +230,7 @@ function scheduleRecognition(){
   if(!panel||corrected||!strokes.length)return;
   timer=setTimeout(()=>{timer=0;recognize()},500);
 }
-function applyInput(t,v){if(t.type==='number'&&/^1\/\d+(\.\d+)?$/.test(v)&&/shv$/.test(t.id))v=v.slice(2);if(t.type==='number'&&v.startsWith('+'))v=v.slice(1);let prev=t.value;t.value=v;if(v&&t.value===''||!t.validity.valid){t.value=prev;return false}t.dispatchEvent(new Event('input',{bubbles:true}));t.dispatchEvent(new Event('noggy-ink-commit',{bubbles:true}));return true}
+function applyInput(t,v){if(t.type==='number'&&/^1\/\d+(\.\d+)?$/.test(v)&&/shv$/.test(t.id))v=v.slice(2);if(t.type==='number'&&v.startsWith('+'))v=v.slice(1);let prev=t.value,locked=t.dataset.noggyIdle==='1'&&t.readOnly;if(locked)t.readOnly=false;t.value=v;const invalid=!!(v&&t.value===''||!t.validity.valid);if(invalid)t.value=prev;if(locked)t.readOnly=true;if(invalid)return false;t.dispatchEvent(new Event('input',{bubbles:true}));t.dispatchEvent(new Event('noggy-ink-commit',{bubbles:true}));return true}
 function commit(v,option=false){let t=target;if(!t?.isConnected){close();return}if(!option&&t.dataset.inkFeet==='1'&&!feetInkValid(v)){error.textContent='インチは0〜11で入力してください';return}if(!option&&v&&!numericOption(v)){error.textContent='数値を確認してください';return}committing=true;try{if(t instanceof HTMLSelectElement){let opts=Array.from(t.options),match=opts.find(o=>o.value===v)||(!option&&v&&!v.includes('/')?opts.find(o=>numericOption(o.value)&&Number(o.value)===Number(v)):null),manual=opts.find(o=>['manual','__manual__'].includes(o.value));if(!match&&!manual){error.textContent='候補にない数値です';return}let key=t.dataset.dselect,id=t.id;t.value=(match||manual).value;t.dispatchEvent(new CustomEvent('change',{bubbles:true,detail:{noggyInk:true}}));if(!match){let input=key?Array.from(document.querySelectorAll('[data-dfield]')).find(e=>e.dataset.dfield===key):document.getElementById(id.replace(/p$/,'v'));if(!input||!applyInput(input,v)){error.textContent='入力範囲を確認してください';return}}if(option&&match===manual){close();let input=key?Array.from(document.querySelectorAll('[data-dfield]')).find(e=>e.dataset.dfield===key):document.getElementById(id.replace(/p$/,'v'));if(input)open(input);return}}else if(!applyInput(t,v)){error.textContent='入力範囲を確認してください';return}close()}finally{committing=false}}
 function el(tag,style,txt){let e=document.createElement(tag);e.style.cssText=style||'';if(txt!==undefined)e.textContent=txt;return e}
 function button(txt,fn){let b=el('button','min-height:38px;border:1px solid #b8ced0;border-radius:7px;background:#fff;color:#17343e;font:inherit;padding:5px;cursor:pointer',txt);b.type='button';b.onclick=fn;return b}
@@ -407,43 +407,50 @@ binding=bindInkSurface(c,p,()=>ink);let row=el('div','display:flex;gap:6px;flex-
 
 // Native text entry is separate from numeric ink and from freehand drawing.
 // lang/inputmode request a normal text keyboard; iOS owns the actual IME.
+const ipadInputGate=/iPad/i.test(navigator.userAgent)||(/Mac/i.test(navigator.platform||navigator.userAgent)&&navigator.maxTouchPoints>1);
 function textControl(el){
   if(!el?.matches)return false;
-  if(el.matches('textarea'))return !el.disabled&&!el.readOnly;
+  const writable=!el.disabled&&(!el.readOnly||el.dataset.noggyIdle==='1');
+  if(el.matches('textarea'))return writable;
   if(el.matches('[contenteditable="true"],[contenteditable="plaintext-only"]'))return true;
-  return el.matches('input')&&!el.disabled&&!el.readOnly&&
-    ['text','search','url','email','password'].includes(el.type)&&
-    !['numeric','decimal','tel','none'].includes(el.inputMode);
+  return el.matches('input')&&writable&&['text','search','url','email','password'].includes(el.type)&&!['numeric','decimal','tel','none'].includes(el.inputMode);
 }
 function textTarget(el){const direct=el?.closest?.('input,textarea,[contenteditable="true"],[contenteditable="plaintext-only"]');if(textControl(direct))return direct;const control=el?.closest?.('label')?.control;return textControl(control)?control:null}
 function configureText(el){if(!textControl(el))return;el.lang='ja';if(el.type==='text'||el.type==='search'||el.tagName==='TEXTAREA'||el.isContentEditable)el.setAttribute('inputmode','text')}
-function configureTextTree(root){if(root?.nodeType!==1||root.namespaceURI==='http://www.w3.org/2000/svg')return;if(textControl(root))configureText(root);for(const el of root.querySelectorAll('input,textarea,[contenteditable="true"],[contenteditable="plaintext-only"]'))configureText(el)}
+function idleInput(el){
+  if(!ipadInputGate||!el?.matches?.('input,textarea')||el.disabled||el.readOnly&&el.dataset.noggyIdle!=='1')return;
+  if(!textControl(el)&&!eligible(el))return;
+  if(el===document.activeElement&&textControl(el))return;
+  el.dataset.noggyIdle='1';el.readOnly=true;
+}
+function configureTextTree(root){if(root?.nodeType!==1||root.namespaceURI==='http://www.w3.org/2000/svg')return;for(const el of [root,...root.querySelectorAll('input,textarea,[contenteditable="true"],[contenteditable="plaintext-only"]')]){configureText(el);idleInput(el)}}
 let textBlurAt=-Infinity;const penTextTargets=new Map(),blockedDrawing=new Set();
-function textEditing(){return textControl(document.activeElement)||!!document.querySelector('dialog[data-noggy-text-dialog][open]')}
+function textEditing(){const el=document.activeElement;return (textControl(el)&&!el.readOnly)||!!document.querySelector('dialog[data-noggy-text-dialog][open]')}
 function drawingLocked(){return textEditing()||performance.now()-textBlurAt<350}
-function focusText(el){if(textControl(el)&&el.isConnected){configureText(el);try{el.focus({preventScroll:true})}catch{el.focus()}}}
+function focusText(el){if(textControl(el)&&el.isConnected){configureText(el);if(el.dataset.noggyIdle==='1'){el.readOnly=false}try{el.focus({preventScroll:true})}catch{el.focus()}}}
 window.NoggyTextInput={isTextControl:textControl,isTextEditing:textEditing,drawingLocked,focus:focusText};
 configureTextTree(document.documentElement);
 const textObserver=new MutationObserver(records=>{for(const rec of records)for(const node of rec.addedNodes)configureTextTree(node)});
 textObserver.observe(document.documentElement,{childList:true,subtree:true});
-document.addEventListener('focusin',e=>{if(textControl(e.target))configureText(e.target)},true);
-document.addEventListener('focusout',e=>{if(textControl(e.target))textBlurAt=performance.now()},true);
+document.addEventListener('focusin',e=>{if(textControl(e.target)){configureText(e.target);if(e.target.dataset.noggyIdle==='1')e.target.readOnly=false}},true);
+document.addEventListener('focusout',e=>{if(textControl(e.target)){textBlurAt=performance.now();if(e.target.dataset.noggyIdle==='1')e.target.readOnly=true}},true);
 document.addEventListener('pointerdown',e=>{
   const el=textTarget(e.target);
-  if(el){configureText(el);if(e.pointerType==='pen'&&document.activeElement!==el){penTextTargets.set(e.pointerId,el);if(e.cancelable)e.preventDefault();focusText(el)}return}
+  if(el){configureText(el);if((e.pointerType==='pen'||el.dataset.noggyIdle==='1')&&document.activeElement!==el){penTextTargets.set(e.pointerId,{el,x:e.clientX,y:e.clientY});if(e.cancelable)e.preventDefault()}return}
   if(e.target.closest?.('[data-noggy-drawing]')&&drawingLocked()){
     blockedDrawing.add(e.pointerId);if(e.cancelable)e.preventDefault();e.stopImmediatePropagation();
     if(textControl(document.activeElement)&&!document.querySelector('dialog[data-noggy-text-dialog][open]'))document.activeElement.blur();
   }
 },true);
-document.addEventListener('pointermove',e=>{if(blockedDrawing.has(e.pointerId)){if(e.cancelable)e.preventDefault();e.stopImmediatePropagation()}},true);
+document.addEventListener('pointermove',e=>{const pending=penTextTargets.get(e.pointerId);if(pending&&Math.hypot(e.clientX-pending.x,e.clientY-pending.y)>10)penTextTargets.delete(e.pointerId);if(blockedDrawing.has(e.pointerId)){if(e.cancelable)e.preventDefault();e.stopImmediatePropagation()}},true);
 document.addEventListener('pointerup',e=>{
-  const el=penTextTargets.get(e.pointerId);penTextTargets.delete(e.pointerId);
-  if(el)focusText(el);
+  const pending=penTextTargets.get(e.pointerId);penTextTargets.delete(e.pointerId);
+  if(pending&&Math.hypot(e.clientX-pending.x,e.clientY-pending.y)<=10)focusText(pending.el);
   if(blockedDrawing.delete(e.pointerId)){if(e.cancelable)e.preventDefault();e.stopImmediatePropagation()}
 },true);
 document.addEventListener('pointercancel',e=>{penTextTargets.delete(e.pointerId);blockedDrawing.delete(e.pointerId)},true);
 document.addEventListener('click',e=>{const el=textTarget(e.target);if(el&&document.activeElement!==el)focusText(el)},true);
+document.addEventListener('click',e=>{const el=document.activeElement;if(textControl(el)&&!textTarget(e.target)&&!document.querySelector('dialog[data-noggy-text-dialog][open]')&&!panel?.contains(e.target))el.blur()},false);
 window.addEventListener('blur',()=>{penTextTargets.clear();blockedDrawing.clear()});
 
 document.getElementById('openInkTraining')?.addEventListener('click',training);
