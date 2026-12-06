@@ -1375,7 +1375,7 @@ async function customPDFRGB(canvas){
 async function customListPDF(host,metadata){
  const pw=595.28,ph=841.89,margin=28.35,root=host.getBoundingClientRect(),width=root.width;
  if(!width)throw Error('PDF width');
- const unit=width/(pw-2*margin),header=57*unit,capacity=(ph-2*margin)*unit-header-2*unit;
+ const unit=width/(pw-2*margin),header=23*unit,capacity=(ph-2*margin)*unit-header-2*unit;
  const rows=[...host.querySelectorAll('.l-item')].map(el=>{const b=el.getBoundingClientRect();return {el,top:b.top-root.top,bottom:b.bottom-root.top}}).filter(row=>row.bottom>row.top);
  const groups=customPDFPageGroups(rows,capacity),pages=[];
  const font=getComputedStyle(host).fontFamily||'sans-serif';
@@ -1412,12 +1412,15 @@ async function customListPDF(host,metadata){
   const ink='#17343e',muted='#56757c',accent=listColors[0][3];
   function label(text,x,y,size,weight,color,align='left',maxWidth=width){ctx.font=weight+' '+(size*unit)+'px '+font;ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline='alphabetic';ctx.fillText(text,x*unit,y*unit,Math.max(1,maxWidth))}
   const W=width/unit;
-  label('撮影データシート',0,19,17,700,ink,'left',width*.66);
-  label('CAMERA DATA SHEET',0,29,7.5,500,muted);
-  label(date,W,19,11,650,ink,'right',width*.32);
-  ctx.strokeStyle=accent;ctx.lineWidth=.8*unit;ctx.beginPath();ctx.moveTo(0,35*unit);ctx.lineTo(width,35*unit);ctx.stroke();
-  label('案件名',0,49,9,500,muted);
-  label(project,39,49,12,650,ink,'left',width-39*unit);
+  // Single baseline: title | project | date. The project shrinks within its own slot.
+  label('撮影データシート',0,12,12.5,700,ink,'left',115*unit);
+  label(date,W,12,10,650,ink,'right',82*unit);
+  const left=125,right=W-92,available=(right-left)*unit,projectText='案件名：'+project.replace(/\s+/g,' ');
+  let size=11;
+  ctx.font='650 '+(size*unit)+'px '+font;
+  while(size>8&&ctx.measureText(projectText).width>available){size=Math.max(8,size-.5);ctx.font='650 '+(size*unit)+'px '+font}
+  label(projectText,(left+right)/2,12,size,650,ink,'center',available);
+  ctx.strokeStyle=accent;ctx.lineWidth=.8*unit;ctx.beginPath();ctx.moveTo(0,17*unit);ctx.lineTo(width,17*unit);ctx.stroke();
   ctx.save();ctx.translate(0,header-start);for(const row of group)record(ctx,row);ctx.restore();
   pages.push(await customPDFRGB(canvas));canvas.width=canvas.height=1;
  }
