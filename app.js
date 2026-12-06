@@ -437,6 +437,41 @@ html body #list .l-custom-table .l-compact-value .l-compact-ink,html body #list 
 #list .l-custom-photo>button.l-custom-photo-edit:focus-visible{outline:2px solid #47878b;outline-offset:-2px}
 #list .l-custom-photo>button.l-custom-photo-edit:active{background:#e4f1ee}
 .l-custom-capture-current{padding:8px;border-radius:8px;background:#e4f1ee;color:#286f70;font-size:12px;overflow-wrap:anywhere}
+
+#list .l-custom-fit{height:100%;min-height:0;min-width:0;overflow:hidden;display:flex;justify-content:center;align-items:center;padding:0 var(--custom-pad);box-sizing:border-box;color:#17343e}
+#list .l-custom-fit .l-custom-inner{flex:none;width:max-content;max-width:none;line-height:1.12;text-align:center;font-size:var(--custom-font);letter-spacing:normal}
+#list .l-custom-fit .l-custom-inner .l-compact-text{display:inline;white-space:inherit;font-size:inherit;font-weight:500;line-height:inherit;padding:0;min-height:0;color:#17343e}
+#list .l-custom-fit .l-custom-inner .l-custom-label-ink{color:#56757c;font-weight:600}
+#list .l-custom-fit[data-custom-fit="setting"] .l-custom-inner,#list .l-custom-fit[data-custom-fit="position"] .l-custom-inner{text-align:left;white-space:nowrap}
+#list .l-custom-fit[data-custom-fit="setting"] .l-custom-inner{display:flex;flex-direction:column;justify-content:space-evenly;gap:0}
+#list .l-custom-setting-row{display:flex;justify-content:space-between;align-items:flex-start;gap:.65em;min-width:0}
+#list .l-custom-setting-item{display:flex;align-items:baseline;gap:.23em;flex:none}
+#list .l-custom-resolution-split [data-setting-id="resolution"]{flex-direction:column;align-items:flex-start;gap:0}
+#list .l-custom-fit[data-custom-fit="position"] .l-custom-inner{display:flex;align-items:stretch;justify-content:space-between;gap:.55em}
+#list .l-custom-position-col{display:flex;flex-direction:column;justify-content:space-evenly;gap:0;flex:none}
+#list .l-custom-position-block{display:flex;align-items:flex-start;gap:.22em;white-space:nowrap}
+#list .l-custom-position-values{display:flex;flex-direction:column;align-items:flex-start;min-width:0}
+#list .l-custom-shortline{display:flex;align-items:baseline;gap:.24em;white-space:nowrap;justify-content:center}
+#list .l-custom-position-values .l-custom-shortline{justify-content:flex-start}
+#list .l-custom-shortline>.l-custom-label-ink{display:inline-block;min-width:.72em;text-align:left}
+#list .l-custom-fit[data-custom-fit="lens"] .l-custom-inner{display:flex;flex-direction:column;justify-content:center;gap:.15em}
+#list .l-custom-lens-name{font-weight:500;white-space:nowrap}
+#list .l-custom-fit .l-custom-wrap{white-space:pre-wrap;overflow-wrap:anywhere}
+#list .l-custom-wrap .l-custom-lens-name{white-space:normal;overflow-wrap:anywhere}
+#list .l-custom-fit[data-custom-fit="text"] .l-custom-inner,#list .l-custom-fit[data-custom-fit="memo"] .l-custom-inner{white-space:pre-wrap;overflow-wrap:anywhere}
+#list .l-custom-exposure-pair{display:flex;align-items:baseline;justify-content:center;gap:0;white-space:nowrap}
+#list .l-custom-exposure-stack .l-custom-exposure-pair{flex-direction:column;align-items:center;gap:.15em}
+#list .l-custom-exposure-stack .l-custom-slash{display:none!important}
+#list .l-custom-tight .l-custom-setting-row,#list .l-custom-tight.l-custom-inner{gap:.3em}
+#list .l-custom-tight .l-custom-position-block,#list .l-custom-tight .l-custom-setting-item{gap:.14em}
+#list button.l-custom-memo-edit{width:100%;height:100%;min-width:0;min-height:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;overflow:hidden;touch-action:manipulation}
+#list button.l-custom-memo-edit:focus-visible{outline:2px solid #47878b;outline-offset:-2px}
+#list .l-custom-fit[data-custom-fit="memo"] .l-custom-inner{text-align:left}
+.l-custom-part-options fieldset{border:1px solid #d7e3e4;border-radius:8px;padding:6px;margin:5px 0}
+.l-custom-part-options fieldset[hidden]{display:none!important}
+.l-custom-part-options legend{font-size:12px;color:#286f70;font-weight:650}
+.l-custom-part-options .l-custom-options{max-height:none;overflow:visible}
+#customMemoText{box-sizing:border-box;width:100%;min-height:100px;resize:vertical;font-size:16px;padding:8px;border:1px solid #cbdedd;border-radius:8px;background:#fff;color:#17343e}
 `;document.head.append(listCSS);
 const lIcon=(kind)=>'<svg class="l-icon" viewBox="0 0 24 24" aria-hidden="true">'+({single:'<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 7h8M8 11h8M8 15h8"/>',list:'<rect x="2" y="3" width="20" height="5" rx="1"/><rect x="2" y="10" width="20" height="5" rx="1"/><rect x="2" y="17" width="20" height="5" rx="1"/><path d="M9 3v5m6-5v5M9 10v5m6-5v5M9 17v5m6-5v5"/>',custom:'<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="white"/><circle cx="16" cy="12" r="2" fill="white"/><circle cx="10" cy="18" r="2" fill="white"/>',palette:'<path d="M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 1-4c-1-1 0-3 2-3h2a3 3 0 0 0 3-3c0-5-4-8-9-8Z"/><circle cx="7" cy="10" r=".7"/><circle cx="10" cy="6" r=".7"/><circle cx="15" cy="7" r=".7"/><circle cx="18" cy="11" r=".7"/>',up:'<path d="m6 15 6-6 6 6"/>',down:'<path d="m6 9 6 6 6-6"/>',grip:'<path d="M9 5h.1M15 5h.1M9 12h.1M15 12h.1M9 19h.1M15 19h.1" stroke-width="4"/>'}[kind]||'')+'</svg>';
 const lCross=()=>'<svg class="l-cross" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M1 1L99 99M99 1L1 99" stroke="#c33" stroke-width="3" vector-effect="non-scaling-stroke" opacity=".38" fill="none"/></svg>';
@@ -500,25 +535,79 @@ function customPositionValue(d,k,u,part='both'){
  if(!moving)return start;
  return [start?'START '+start:'',end?'END '+end:''].filter(Boolean).join('\n');
 }
-const customListFields=[
- ['cut','Cut#',r=>lVal(r.data,'Cut#'),1],['take','Take',r=>lVal(r.data,'Take'),.7],['time','予定時刻',r=>normalizeCutTime(r.scheduleTime),.95],['mark','バミリNo.',r=>lVal(r.data,'バミリNo.'),.85],
- ['camera','カメラ名',r=>lVal(r.data,'カメラ名'),1.4],['resolution','Resolution',r=>lVal(r.data,'センサーサイズ'),1.5],['codec','Codec',r=>lVal(r.data,'Recフォーマット'),1.4],
- ['fps','FPS',r=>lVal(r.data,'FPS'),.9],['iso','ISO / EI',r=>lVal(r.data,'感度 ISO/EI'),.9],['shutter','シャッター',r=>lShutter(r.data),1],['wb','色温度 / Tint',r=>lTint(r.data,'色温度 K','Tint'),1.2],['aperture','絞り',r=>lAperture(r.data),.8],['nd','ND',r=>lVal(r.data,'ND'),.8],
- ['filter1','Filter①',r=>lVal(r.data,'フィルター 1'),1.3],['filter2','Filter②',r=>lVal(r.data,'フィルター 2'),1.3],['lens','Lens',r=>lVal(r.data,'レンズ名'),1.5],
- ...lPos.flatMap(([name,key,unit],i)=>{const label=i===0?'mm数 / Z値':name;return [
- ['pos'+i,label,r=>customPositionValue(r.data,key,unit),1.1],
- ['pos'+i+'start',label+' START',r=>customPositionValue(r.data,key,unit,'start'),1.1],
- ['pos'+i+'end',label+' END',r=>customPositionValue(r.data,key,unit,'end'),1.1]
- ]}),
- ...lights.map(n=>['light:'+n,n,r=>[lRatio(r.data,n+'比率'),lTint(r.data,n+' K',n+' Tint')].filter(v=>v!=='−'&&v!=='').join(' / '),1.25]),
- ['memo','MEMO',r=>lVal(r.data,'備考'),1.7],['photo','CAPTURE',null,1.65]
+
+const customSettingDefs=[
+ ['resolution','Resolution',d=>lVal(d,'センサーサイズ')],
+ ['fps','FPS',d=>lVal(d,'FPS')],
+ ['iso','ISO',d=>lVal(d,'感度 ISO/EI')],
+ ['shutter','SS',d=>lShutter(d)],
+ ['wb','WB',d=>lTint(d,'色温度 K','Tint')]
 ];
-const defaultCustomColumns=['cut','pos0','aperture','nd','pos1','pos2','pos3','pos4','pos5'];
-function normalizedCustomColumns(keys){const allowed=new Set(customListFields.map(x=>x[0]));return [...new Set(Array.isArray(keys)?keys.filter(k=>allowed.has(k)):defaultCustomColumns)]}
+const customPositionDefs=lPos.slice(1).map(([name,key,unit],i)=>['pos'+(i+1),name,key,unit]);
+const customListFields=[
+ ['cut','Cut#',r=>lVal(r.data,'Cut#'),.8],['take','Take',r=>lVal(r.data,'Take'),.7],['time','予定時刻',r=>normalizeCutTime(r.scheduleTime),.95],['mark','バミリNo.',r=>lVal(r.data,'バミリNo.'),.85],
+ ['camera','カメラ名',r=>lVal(r.data,'カメラ名'),1.4],['codec','Codec',r=>lVal(r.data,'Recフォーマット'),1.4],
+ ['pos0','mm数 / Lens',null,1.45],['exposure','絞り / ND',null,1.15],['setting','SETTING',null,3.15],['position','POSITION',null,3.9],
+ ['filter1','Filter①',r=>lVal(r.data,'フィルター 1'),1.3],['filter2','Filter②',r=>lVal(r.data,'フィルター 2'),1.3],
+ ...lights.map(n=>['light:'+n,n,r=>[lRatio(r.data,n+'比率'),lTint(r.data,n+' K',n+' Tint')].filter(v=>v!=='−'&&v!=='').join(' / '),1.25]),
+ ['memo','MEMO',r=>customMemoValue(r),1.4],['photo','CAPTURE',null,1.3]
+];
+const defaultCustomColumns=['cut','pos0','exposure','setting','position','memo','photo'];
+const oldDefaultCustomColumns=['cut','pos0','aperture','nd','pos1','pos2','pos3','pos4','pos5'];
+function customColumnKey(k){if(k==='lens'||/^pos0(?:start|end)?$/.test(k))return 'pos0';if(k==='aperture'||k==='nd')return 'exposure';if(customSettingDefs.some(x=>x[0]===k))return 'setting';if(/^pos[1-5](?:start|end)?$/.test(k))return 'position';return k}
+function normalizedCustomColumns(keys){const allowed=new Set(customListFields.map(x=>x[0]));if(!Array.isArray(keys)||keys.join(',')===oldDefaultCustomColumns.join(','))return [...defaultCustomColumns];return [...new Set(keys.map(customColumnKey).filter(k=>allowed.has(k)))]}
 function customColumns(){const keys=normalizedCustomColumns(state.customListColumns);return keys.length?keys:[...defaultCustomColumns]}
+function customParts(){
+ const defaults={setting:customSettingDefs.map(x=>x[0]),position:customPositionDefs.map(x=>x[0])};
+ const previous=state.customListParts,raw=state.customListColumns;
+ const result={};
+ for(const group of ['setting','position']){
+  let selected=previous?.[group];
+  if(!Array.isArray(selected)&&Array.isArray(raw)&&raw.join(',')!==oldDefaultCustomColumns.join(',')&&!raw.includes(group)){
+   const old=defaults[group].filter(k=>raw.some(x=>x===k||x===k+'start'||x===k+'end'));if(old.length)selected=old
+  }
+  result[group]=Array.isArray(selected)?defaults[group].filter(k=>selected.includes(k)):defaults[group]
+ }
+ return result
+}
 function customListMode(){return state.listView==='custom'}
 function customField(id){return customListFields.find(f=>f[0]===id)}
-function customLayout(keys){const count=Math.max(1,keys.length);return {font:Math.max(8,Math.min(14,16-count*.65)),label:Math.max(7,Math.min(10,11-count*.28)),pad:Math.max(0,Math.min(4,5-count*.4)),tracks:keys.map(k=>'minmax(0,'+customField(k)[3]+'fr)').join(' ')}}
+function customLayout(keys){const count=Math.max(1,keys.length);return {font:Math.max(8,Math.min(14,16-count*.48)),label:Math.max(7,Math.min(10,11-count*.2)),pad:Math.max(0,Math.min(4,5-count*.35)),tracks:keys.map(k=>'minmax(0,'+customField(k)[3]+'fr)').join(' ')}}
+const customBlank=v=>String(displayBlank(v)??'').trim();
+function customMotion(d,key,unit){const start=customBlank(lPosVal(d,key,unit)),end=customBlank(lPosVal(d,key,unit,true));const move=key==='mm数'&&d['レンズ種別']==='単玉'?false:d[key+' mode']!=='FIX'&&(d[key+' mode']==='MOVE'||!!end);return {start,end:move?end:'',move}}
+function customLensValues(d){
+ const name=customBlank(lVal(d,'レンズ名')),m=customMotion(d,'mm数','mm');
+ // Match an actual focal-length token, not a substring (50mm != 150mm).
+ // A zoom range does not mean the current focal length is already shown.
+ const normalize=s=>String(s).normalize('NFKC').toLowerCase();
+ const focal=normalize(m.start).match(/^(\d+(?:\.\d+)?)\s*mm$/);
+ const named=Array.from(normalize(name).matchAll(/(?:^|[^\d.])(\d+(?:\.\d+)?)\s*mm(?![a-z])/g)).map(x=>Number(x[1]));
+ const zoomRange=/\d+(?:\.\d+)?\s*[-–—~〜～]\s*\d+(?:\.\d+)?\s*mm/i.test(normalize(name));
+ const redundant=!m.move&&d['レンズ種別']!=='Zoom'&&!zoomRange&&focal&&named.includes(Number(focal[1]));
+ return {name,start:redundant?'':m.start,end:m.end,move:m.move}
+}
+function customInk(v,cls=''){return '<span class="l-compact-text'+(cls?' '+cls:'')+'">'+esc(v)+'</span>'}
+function customLabel(v){return customInk(v,'l-custom-label-ink')}
+function customFit(kind,body){return '<div class="l-custom-fit" data-custom-fit="'+kind+'"><div class="l-custom-inner">'+body+'</div></div>'}
+function customLensMarkup(d){
+ const m=customLensValues(d),lines=[];
+ if(m.name)lines.push('<div class="l-custom-lens-name">'+customInk(m.name)+'</div>');
+ if(m.move){if(m.start)lines.push('<div class="l-custom-shortline">'+customLabel('S')+customInk(m.start)+'</div>');if(m.end)lines.push('<div class="l-custom-shortline">'+customLabel('E')+customInk(m.end)+'</div>')}
+ else if(m.start)lines.push('<div class="l-custom-shortline">'+customInk(m.start)+'</div>');
+ return customFit('lens',lines.join(''))
+}
+function customExposureMarkup(d){let t=customBlank(lAperture(d)),n=customBlank(lVal(d,'ND'));if(n&&!/^ND/i.test(n))n='ND'+n;return customFit('exposure','<div class="l-custom-exposure-pair">'+(t?customInk(t):'')+(t&&n?customInk(' / ','l-custom-slash'):'')+(n?customInk(n):'')+'</div>')}
+function customSettingMarkup(d,keys){return customFit('setting',customSettingDefs.filter(x=>keys.includes(x[0])).map(([id,label,get])=>{const v=customBlank(get(d));return v?'<div class="l-custom-setting-item" data-setting-id="'+id+'">'+customLabel(label)+customInk(v)+'</div>':''}).join(''))}
+function customPositionMarkup(d,keys){return customFit('position',customPositionDefs.filter(x=>keys.includes(x[0])).map(([id,label,key,unit])=>{const m=customMotion(d,key,unit);if(!m.start&&!m.end)return '';const v=m.move?[m.start?'<div class="l-custom-shortline">'+customLabel('S')+customInk(m.start)+'</div>':'',m.end?'<div class="l-custom-shortline">'+customLabel('E')+customInk(m.end)+'</div>':''].join(''):customInk(m.start);return '<div class="l-custom-position-block" data-position-block="'+id+'" data-lines="'+(m.move&&m.start&&m.end?2:1)+'">'+customLabel(label)+'<div class="l-custom-position-values">'+v+'</div></div>'}).join(''))}
+function customMemoValue(r){return Object.hasOwn(r,'customMemo')?String(r.customMemo??''):customBlank(lVal(r.data,'備考'))}
+function saveCustomMemo(r,value){if(!state.records.includes(r)||resetting||projectBusy)return false;const had=Object.hasOwn(r,'customMemo'),old=r.customMemo;if(value===undefined)delete r.customMemo;else r.customMemo=value;if(save())return true;if(had)r.customMemo=old;else delete r.customMemo;return false}
+function openCustomMemo(id){
+ if(resetting||projectBusy||document.getElementById('customMemoDialog'))return;const r=state.records.find(x=>x.id===id);if(!r)return;
+ const d=document.createElement('dialog');d.id='customMemoDialog';d.className='project-dialog l-custom-dialog';
+ d.innerHTML='<h2>MEMO</h2><p>'+esc(lVal(r.data,'Cut#'))+'</p><textarea id="customMemoText" lang="ja" inputmode="text" data-noggy-japanese="1" rows="5" placeholder="自由入力">'+esc(customMemoValue(r))+'</textarea><p class="note">カスタマイズ一覧専用のメモです。元の撮影データの備考は変更しません。</p><button type="button" class="primary" data-custom-memo-save>保存</button><button type="button" data-custom-memo-reset>撮影データの備考に戻す</button><button type="button" data-custom-memo-cancel>キャンセル</button><p class="note" role="status" data-custom-memo-status></p>';
+ const q=s=>d.querySelector(s),commit=v=>{if(!saveCustomMemo(r,v)){q('[data-custom-memo-status]').textContent='メモを保存できませんでした。';return}d.close();renderList();$('status').textContent='MEMOを更新しました'};
+ q('[data-custom-memo-save]').onclick=()=>commit(q('textarea').value);q('[data-custom-memo-reset]').onclick=()=>commit(undefined);q('[data-custom-memo-cancel]').onclick=()=>d.close();d.onclose=()=>d.remove();document.body.append(d);d.showModal()
+}
 
 // A custom capture is a per-record override. Undefined follows the original
 // attachment; null intentionally leaves the custom list cell blank.
@@ -569,31 +658,40 @@ function openCustomCapture(id){
  dialog.onclose=()=>dialog.remove();document.body.append(dialog);dialog.showModal()
 }
 
+
 function customListMarkup(r,keys=customColumns()){
- const layout=customLayout(keys);
- const cells=keys.map(k=>{const [,label,get]=customField(k),name=/^pos0(?:start|end)?$/.test(k)?(r.data['mm数/Z値']==='Z値'?'Z値':'mm数')+(k.endsWith('start')?' START':k.endsWith('end')?' END':''):label;
+ const layout=customLayout(keys),parts=customParts(),d=r.data;
+ const cells=keys.map(k=>{const [,label,get]=customField(k),name=k==='pos0'?(d['mm数/Z値']==='Z値'?'Z値 / Lens':'mm数 / Lens'):label;
   const heading='<small>'+compactFit('<span class="l-compact-text">'+esc(name)+'</span>')+'</small>';
   let value;
   if(k==='photo'){const photo=customCapturePhoto(r),image=photo?.id?'<img class="l-custom-thumb" data-custom-photo="'+esc(photo.id)+'" alt="" decoding="async">':'';value='<div class="l-custom-photo">'+(manage?image:'<button type="button" class="l-custom-photo-edit" data-custom-photo-edit="'+esc(r.id)+'" aria-label="CAPTURE画像を選択・変更" title="写真・ファイルから画像を選択">'+image+'</button>')+'</div>'}
-  else{const text=displayBlank(get(r)).replace(/(?:^|\n)S −(?=\n|$)/g,'').replace(/(?:^|\n)E −(?=\n|$)/g,'').replace(/\n{2,}/g,'\n').trim();value=compactFit('<span class="l-compact-text">'+esc(text)+'</span>','l-compact-value')}
+  else if(k==='pos0')value=customLensMarkup(d);
+  else if(k==='exposure')value=customExposureMarkup(d);
+  else if(k==='setting')value=customSettingMarkup(d,parts.setting);
+  else if(k==='position')value=customPositionMarkup(d,parts.position);
+  else if(k==='memo'){const memo=customFit('memo',customInk(customMemoValue(r)));value=manage?memo:'<button type="button" class="l-custom-memo-edit" data-custom-memo-edit="'+esc(r.id)+'" aria-label="MEMOを編集">'+memo+'</button>'}
+  else value=customFit('text',customInk(customBlank(get(r))));
   return '<div class="l-cell'+(k==='cut'?' l-cut':'')+'" data-custom-column="'+esc(k)+'">'+heading+value+'</div>'
  }).join('');
  return '<div class="l-table l-compact-table l-custom-table" style="--custom-tracks:'+layout.tracks+';--custom-font:'+layout.font+'px;--custom-label:'+layout.label+'px;--custom-pad:'+layout.pad+'px"><div class="l-cells">'+cells+'</div>'+(r.marked?lCross():'')+'</div>'
 }
-function customPanelMarkup(){return '<div class="l-custom-panel l-controls"><div class="l-custom-panel-head"><strong>カスタマイズ一覧</strong><button type="button" id="customColumnsOpen">表示項目を設定</button></div><small id="customColumnSummary">'+customColumns().map(k=>esc(customField(k)[1])).join(' → ')+'</small><small>CAPTURE欄をタップして画像を選択・変更できます。</small></div>'}
+function customPanelMarkup(){return '<div class="l-custom-panel l-controls"><div class="l-custom-panel-head"><strong>カスタマイズ一覧</strong><button type="button" id="customColumnsOpen">表示項目を設定</button></div><small id="customColumnSummary">'+customColumns().map(k=>esc(customField(k)[1])).join(' → ')+'</small><small>MEMO・CAPTURE欄をタップして編集できます。</small></div>'}
 function openCustomColumns(){
  if(document.getElementById('customColumnsDialog'))return;
- let draft=customColumns();const d=document.createElement('dialog');d.id='customColumnsDialog';d.className='project-dialog l-custom-dialog';
- d.innerHTML='<h2>表示項目のカスタマイズ</h2><p>チェックした順に左から並びます。順序を変えるにはチェックを外して付け直してください。</p><div class="l-custom-order" aria-live="polite"></div><div class="l-custom-options"></div><p class="note">移動項目はSTART・ENDを上下2段で表示します。個別のSTART・END列も選べます。FIXのENDは空欄です。CAPTUREは画像をタップすると写真・ファイルから選択できます。未設定時は撮影データの先頭の添付画像を表示します。行の高さは従来の60pxで固定です。項目数が多い場合は文字が小さくなります。</p><div class="l-custom-dialog-actions"><button type="button" data-custom-reset>標準に戻す</button><button type="button" data-custom-clear>全解除</button></div><p role="status" class="note" data-custom-status></p><button type="button" class="primary" data-custom-apply>適用</button><button type="button" data-custom-cancel>キャンセル</button>';
- const options=d.querySelector('.l-custom-options'),order=d.querySelector('.l-custom-order'),status=d.querySelector('[data-custom-status]');
- for(const [id,label] of customListFields){const l=document.createElement('label'),input=document.createElement('input'),n=document.createElement('span'),rank=document.createElement('small');input.type='checkbox';input.dataset.column=id;n.textContent=label;rank.className='l-custom-rank';l.append(input,n,rank);options.append(l);input.onchange=()=>{draft=input.checked?[...draft,id]:draft.filter(k=>k!==id);refresh()}}
- function refresh(){draft=normalizedCustomColumns(draft);for(const input of options.querySelectorAll('input')){const i=draft.indexOf(input.dataset.column);input.checked=i>=0;input.parentElement.querySelector('small').textContent=i>=0?String(i+1):''}order.textContent=draft.length?draft.map((id,i)=>(i+1)+'. '+customField(id)[1]).join(' → '):'項目が選択されていません';status.textContent='';d.querySelector('[data-custom-apply]').disabled=!draft.length}
- d.querySelector('[data-custom-reset]').onclick=()=>{draft=[...defaultCustomColumns];refresh()};
+ let draft=customColumns(),parts=customParts();const d=document.createElement('dialog');d.id='customColumnsDialog';d.className='project-dialog l-custom-dialog';
+ d.innerHTML='<h2>表示項目のカスタマイズ</h2><p>チェックした順に左から並びます。SETTING・POSITIONの内訳も選択できます。</p><div class="l-custom-order" aria-live="polite"></div><div class="l-custom-options"></div><div class="l-custom-part-options"></div><p class="note">行の高さは60px固定。関連項目をまとめ、改行と余白調整を優先します。MEMO・CAPTUREはセルをタップして編集できます。</p><div class="l-custom-dialog-actions"><button type="button" data-custom-reset>標準に戻す</button><button type="button" data-custom-clear>全解除</button></div><p role="status" class="note" data-custom-status></p><button type="button" class="primary" data-custom-apply>適用</button><button type="button" data-custom-cancel>キャンセル</button>';
+ const options=d.querySelector('.l-custom-options'),sub=d.querySelector('.l-custom-part-options'),order=d.querySelector('.l-custom-order'),status=d.querySelector('[data-custom-status]');
+ function checkbox(parent,id,label,change){const l=document.createElement('label'),input=document.createElement('input'),n=document.createElement('span'),rank=document.createElement('small');input.type='checkbox';input.dataset.column=id;n.textContent=label;rank.className='l-custom-rank';l.append(input,n,rank);parent.append(l);input.onchange=()=>{change(input.checked);refresh()}}
+ for(const [id,label] of customListFields)checkbox(options,id,label,checked=>{draft=checked?[...draft,id]:draft.filter(k=>k!==id)});
+ for(const [group,defs] of [['setting',customSettingDefs],['position',customPositionDefs]]){const fieldset=document.createElement('fieldset');fieldset.dataset.group=group;const legend=document.createElement('legend');legend.textContent=group.toUpperCase()+' 内訳';fieldset.append(legend);const grid=document.createElement('div');grid.className='l-custom-options';fieldset.append(grid);for(const [id,label] of defs)checkbox(grid,id,label,checked=>{parts[group]=checked?[...parts[group],id]:parts[group].filter(k=>k!==id)});sub.append(fieldset)}
+ function refresh(){draft=normalizedCustomColumns(draft);for(const input of options.querySelectorAll('input')){const i=draft.indexOf(input.dataset.column);input.checked=i>=0;input.parentElement.querySelector('small').textContent=i>=0?String(i+1):''}for(const fieldset of sub.querySelectorAll('fieldset')){const group=fieldset.dataset.group;fieldset.hidden=!draft.includes(group);for(const input of fieldset.querySelectorAll('input'))input.checked=parts[group].includes(input.dataset.column)}order.textContent=draft.length?draft.map((id,i)=>(i+1)+'. '+customField(id)[1]).join(' → '):'項目が選択されていません';status.textContent='';d.querySelector('[data-custom-apply]').disabled=!draft.length}
+ d.querySelector('[data-custom-reset]').onclick=()=>{draft=[...defaultCustomColumns];parts={setting:customSettingDefs.map(x=>x[0]),position:customPositionDefs.map(x=>x[0])};refresh()};
  d.querySelector('[data-custom-clear]').onclick=()=>{draft=[];refresh()};
  d.querySelector('[data-custom-cancel]').onclick=()=>d.close();
- d.querySelector('[data-custom-apply]').onclick=()=>{if(!draft.length)return;const previous=state.customListColumns;state.customListColumns=[...draft];if(!save()){state.customListColumns=previous;status.textContent='設定を保存できませんでした。';return}d.close();renderList();$('status').textContent='カスタマイズ一覧を更新しました'};
+ d.querySelector('[data-custom-apply]').onclick=()=>{if(!draft.length)return;const previous=state.customListColumns,oldParts=state.customListParts;state.customListColumns=[...draft];state.customListParts=parts;if(!save()){state.customListColumns=previous;state.customListParts=oldParts;status.textContent='設定を保存できませんでした。';return}d.close();renderList();$('status').textContent='カスタマイズ一覧を更新しました'};
  d.onclose=()=>d.remove();document.body.append(d);refresh();d.showModal()
 }
+
 let customThumbObserver=null,customThumbTail=Promise.resolve();
 function stopCustomThumbs(){customThumbObserver?.disconnect();customThumbObserver=null}
 function customThumbValid(img,seq){return seq===listPhotoVersion&&img.isConnected&&state.tab===2}
@@ -646,9 +744,37 @@ function fitCompactExposure(host){
     }
   }
 }
+
+// Generate contiguous groups without breaking a START/END pair.
+// A maximum of four internal columns, with at most four text lines each.
+function customPositionPlans(lengths){
+ if(!lengths.length)return [[]];const out=[];
+ function walk(i,cols){if(i===lengths.length){out.push(cols);return}if(cols.length===4)return;let sum=0;for(let j=i;j<lengths.length;j++){sum+=lengths[j];if(sum>4)break;walk(j+1,[...cols,[i,j+1,sum]])}}
+ walk(0,[]);return out.sort((a,b)=>a.length-b.length||Math.max(...a.map(x=>x[2]))-Math.max(...b.map(x=>x[2]))||a.reduce((n,x)=>n+x[2]**2,0)-b.reduce((n,x)=>n+x[2]**2,0))
+}
+function fitCustomArea(area){
+ const inner=area.firstElementChild;if(!inner||!area.clientWidth||!area.clientHeight)return;
+ const kind=area.dataset.customFit,width=area.clientWidth,height=area.clientHeight;
+ const table=area.closest('.l-custom-table'),limit=parseFloat(getComputedStyle(table||area).getPropertyValue('--custom-font'))||12;
+ const base=Math.min(kind==='setting'||kind==='position'?12:14,limit),blocks=kind==='position'?[...inner.querySelectorAll('[data-position-block]')]:[],settings=kind==='setting'?[...inner.querySelectorAll('[data-setting-id]')]:[];
+ const plans=kind==='position'?customPositionPlans(blocks.map(x=>Number(x.dataset.lines)||1)):[];
+ function position(plan){inner.replaceChildren(...plan.map(([start,end])=>{const col=document.createElement('div');col.className='l-custom-position-col';for(const b of blocks.slice(start,end))col.append(b);return col}))}
+ function setting(mode){const rows=[];const res=settings.find(x=>x.dataset.settingId==='resolution'),other=settings.filter(x=>x!==res);if(res)rows.push([res]);if(mode==='stack'){for(const x of other)rows.push([x])}else{for(let i=0;i<other.length;i+=2)rows.push(other.slice(i,i+2))}inner.replaceChildren(...rows.map(items=>{const row=document.createElement('div');row.className='l-custom-setting-row';row.append(...items);return row}));inner.classList.toggle('l-custom-resolution-split',mode==='split')}
+ function prepare(size,mode){inner.style.fontSize=size+'px';inner.style.width='max-content';inner.style.maxWidth='none';inner.style.height='auto';inner.classList.toggle('l-custom-wrap',mode==='wrap');inner.classList.toggle('l-custom-exposure-stack',mode==='stack'&&kind==='exposure');inner.classList.toggle('l-custom-tight',size<9);if(kind==='position')position(mode);if(kind==='setting')setting(mode);if(mode==='wrap'){inner.style.width=width+'px';inner.style.maxWidth=width+'px'}}
+ function fits(){const b=inner.getBoundingClientRect();return Math.max(b.width,inner.scrollWidth)<=width+.6&&Math.max(b.height,inner.scrollHeight)<=height+.6}
+ let modes=kind==='position'?plans:kind==='setting'?['pair','split',...(settings.length<=4?['stack']:[])]:kind==='exposure'?['line','stack']:['line','wrap'];
+ let chosen=null;const min=kind==='memo'?8:5;
+ for(let size=base;size>=min-.01&&!chosen;size-=.5){for(const mode of modes){prepare(size,mode);if(fits()){chosen={size,mode};break}}}
+ if(!chosen){const mode=kind==='position'?plans.at(-1):kind==='setting'?'split':kind==='exposure'?'stack':'wrap';prepare(min,mode);chosen={size:min,mode}}
+ // With room remaining, distribute spacing rather than stretch letter widths.
+ if(kind==='setting'||kind==='position'){inner.style.width=width+'px';inner.style.height=height+'px';inner.style.maxWidth=width+'px'}
+ area.title=inner.textContent||'';
+}
+
 function fitCompactList(host){
   if(!host?.isConnected)return;
   fitCompactExposure(host);
+  for(const area of host.querySelectorAll('.l-custom-fit'))fitCustomArea(area);
   for(const area of host.querySelectorAll('.l-compact-fit')){
     const inner=area.firstElementChild;if(!inner||!area.clientWidth||!area.clientHeight)continue;
     const fonts=[...inner.querySelectorAll('.l-compact-text,.l-compact-separator,.l-format-run')];
@@ -918,6 +1044,7 @@ function bindSheetFormatting(host,record){
 }
 // Use actual DOM text ranges for mixed styles and wrapped lines in both export formats.
 function drawSheetText(ctx,el,root){
+  const custom=el.closest('.l-custom-fit');if(custom){const b=custom.getBoundingClientRect();ctx.save();ctx.beginPath();ctx.rect(b.left-root.left,b.top-root.top,b.width,b.height);ctx.clip()}
   const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
   ctx.textAlign='left';ctx.textBaseline='alphabetic';
   while(walker.nextNode()){
@@ -935,6 +1062,7 @@ function drawSheetText(ctx,el,root){
     }
     flush();
   }
+  if(custom)ctx.restore();
 }
 
 function moveListRecord(records,id,targetId,after){
@@ -1029,7 +1157,7 @@ for(let k of ['mark','palette','select-record'])host.querySelectorAll('[data-'+k
 host.querySelectorAll('[data-color]').forEach(el=>el.onclick=e=>{e.stopPropagation();let x=state.records.find(v=>v.id===el.dataset.colorId);if(x)x.color=Number(el.dataset.color);palette='';save();renderList()});
 if(!r)bindListDrag(host);
 for(const [key,label,id] of listExportSections){host.classList.toggle('l-hide-export-'+key,!listSectionIncluded(key));const control=$(id);if(control)control.onchange=e=>{state[id]=e.target.checked;host.classList.toggle('l-hide-export-'+key,!listSectionIncluded(key));save()}};if(!manage){$('listPDF').onclick=()=>exportListPNG('pdf').catch(()=>alert('PDF保存に失敗しました。'));$('listPNG').onclick=()=>exportListPNG().catch(()=>alert('画像保存に失敗しました。'))}
-if(r)bindSheetFormatting(host,r);else{bindCompactList(host,a);if(customListMode()){bindCustomThumbs(host,seq);host.querySelectorAll('[data-custom-photo-edit]').forEach(b=>b.onclick=e=>{e.stopPropagation();openCustomCapture(b.dataset.customPhotoEdit)})}}host.scrollTop=previous}
+if(r)bindSheetFormatting(host,r);else{bindCompactList(host,a);if(customListMode()){bindCustomThumbs(host,seq);host.querySelectorAll('[data-custom-photo-edit]').forEach(b=>b.onclick=e=>{e.stopPropagation();openCustomCapture(b.dataset.customPhotoEdit)});host.querySelectorAll('[data-custom-memo-edit]').forEach(b=>b.onclick=e=>{e.stopPropagation();openCustomMemo(b.dataset.customMemoEdit)})}}host.scrollTop=previous}
 async function exportListPNG(format='png'){const original=$('listRecords');if(original.querySelector('.l-sheet')&&listSectionIncluded('photos'))await listPhotosReady;await ensureCustomThumbs(original);if(!original.isConnected)throw Error('撮影データが変更されました');const host=original.cloneNode(true);applyListExportOptions(host);host.removeAttribute('id');host.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'));host.classList.add('l-output');host.querySelectorAll('.l-head').forEach(el=>el.remove());if(format==='pdf')host.querySelectorAll('.l-record,.l-sheet,.l-item').forEach(el=>{el.style.border='0';el.style.boxShadow='none'});Object.assign(host.style,{position:'fixed',left:'-20000px',top:'0',width:original.getBoundingClientRect().width+'px',pointerEvents:'none'});$('list').append(host);fitCompactList(host);try{await Promise.all([...host.querySelectorAll('img')].map(im=>im.decode?.().catch(()=>{})||Promise.resolve()));let b=host.getBoundingClientRect();if(!b.width||!b.height)return;let scale=Math.min(3,Math.sqrt(15000000/(b.width*b.height)),16000/b.height),c=document.createElement('canvas');c.width=Math.ceil(b.width*scale);c.height=Math.ceil(b.height*scale);let ctx=c.getContext('2d');ctx.scale(scale,scale);ctx.fillStyle='#fff';ctx.fillRect(0,0,b.width,b.height);function box(el){let z=el.getBoundingClientRect();return [z.left-b.left,z.top-b.top,z.width,z.height]}let pdfLines=[];for(let el of host.querySelectorAll('.l-record,.l-head,.l-sheet,.l-cell,.l-cell small,.l-cell span,.l-sheet h2,.l-sheet h3,.l-sheet p,.l-position th,.l-position td,.l-photos img,.l-diagram-pair img,.l-custom-thumb')){let [x,y,w,h]=box(el),s=getComputedStyle(el);if(!w||!h||s.display==='none')continue;if(s.backgroundColor!=='rgba(0, 0, 0, 0)'){ctx.fillStyle=s.backgroundColor;ctx.fillRect(x,y,w,h)}if(el.matches('.l-record,.l-cell,.l-position th,.l-position td')){if(format==='pdf'){if(el.matches('.l-cell,.l-position th,.l-position td')&&!el.closest('.l-internal-diagram'))pdfLines.push([x,y,w,h])}else{ctx.strokeStyle=s.borderTopColor;ctx.lineWidth=.5;ctx.strokeRect(x,y,w,h)}}if(el.tagName==='IMG'){if(el.matches('.l-custom-thumb')){drawContainedThumb(ctx,el,x,y,w,h);continue}if(el.complete&&el.naturalWidth){if(el.matches('.l-diagram-pair img')){let pad=1,iw=w-2*pad,ih=h-2*pad;ctx.drawImage(el,x+pad,y+pad,iw,ih);ctx.strokeStyle='#a9bec1';ctx.lineWidth=.65;ctx.strokeRect(x+pad/2,y+pad/2,w-pad,h-pad)}else ctx.drawImage(el,x,y,w,h)}continue}if(el.hasAttribute('data-sheet-text')||el.matches('.l-compact-text,.l-compact-separator')){drawSheetText(ctx,el,b);continue}if(el.closest('.l-compact-table')&&el.matches('.l-cell small,.l-cell span'))continue;if(el.matches('.l-cell small,.l-cell span,.l-head,.l-sheet h2,.l-sheet h3,.l-sheet p,.l-position th,.l-position td')){let str=el.matches('.l-head')?[...el.querySelectorAll('span:not(.grow)')].map(x=>x.textContent).join(' '):el.textContent;ctx.font=s.fontWeight+' '+s.fontSize+' '+s.fontFamily;ctx.fillStyle=s.color;ctx.textBaseline='middle';let center=el.matches('.l-cell small,.l-cell span,.l-sheet h2,.l-position th,.l-position td');ctx.textAlign=center?'center':'left';let lines=str.split('\n'),lh=parseFloat(s.lineHeight)||parseFloat(s.fontSize)*1.2;lines.forEach((line,i)=>ctx.fillText(line,center?x+w/2:x+4,y+h/2+(i-(lines.length-1)/2)*lh,Math.max(1,w-4)))}}if(format==='pdf'){ctx.strokeStyle='#becdd0';ctx.lineWidth=.45;ctx.beginPath();for(let [x,y,w,h] of pdfLines){ctx.rect(x,y,w,h)}ctx.stroke()}for(let el of host.querySelectorAll('.l-cross')){let [x,y,w,h]=box(el);ctx.strokeStyle='rgba(204,51,51,.38)';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+w,y+h);ctx.moveTo(x+w,y);ctx.lineTo(x,y+h);ctx.stroke()}if(format==='pdf'){const isSingle=!!original.querySelector('.l-sheet');let jpeg=isSingle?await new Promise(resolve=>c.toBlob(resolve,'image/jpeg',.96)):null;if(isSingle&&!jpeg)throw Error('PDF image encoding');const pdfBlob=isSingle?assembleDataPDF([{jpeg,w:c.width,h:c.height}],595.28,841.89,24,true):await dataCanvasPDF(c,[...host.querySelectorAll('.l-item')].map(el=>Math.min(c.height,Math.ceil((el.getBoundingClientRect().bottom-b.top)*scale))));await shareGeneratedFile(pdfBlob,original.querySelector('.l-sheet')?'撮影データ.pdf':'撮影データ一覧.pdf')}else{let blob=await new Promise(resolve=>c.toBlob(resolve,'image/png'));if(!blob)throw Error('export');await shareGeneratedFile(blob,'撮影データ一覧.png')}}finally{host.remove()}}
 let diagramLastTap=null,diagramCycle=null,diagramBlankTap=null;
 function diagramTapChoice(stack,selected,last,cycle,x,y,t){let near=p=>p&&Math.hypot(p.x-x,p.y-y)<=24&&p.stack===stack.join('|'),double=near(last)&&t-last.t<=380,keep=near(cycle)&&stack.includes(selected),base=double&&stack.includes(last.base)?last.base:keep?selected:stack[0],id=double?stack[(stack.indexOf(base)+1)%stack.length]:base;return {id,last:double?null:{x,y,t,stack:stack.join('|'),base:id},cycle:double?{x,y,stack:stack.join('|')}:keep?cycle:null}}
@@ -1670,7 +1798,7 @@ for(let e of media){let name=folderSafe(fileNames.get(e.id)||e.blob.name||e.id+(
 let photosHTML=photos=>(photos||[]).map(p=>mediaPaths.has(p.id)?'<p><a href="../'+esc(mediaPaths.get(p.id).split('/').map(encodeURIComponent).join('/'))+'">'+esc(p.name||'添付画像')+'</a></p>':'').join('');
 let factor=read('cine-factor-settings')||{},fp=read('cine-factor-photos-v2')||{},fm=read('cine-factor-memo-photos-v8')||[],factorBody='<h2>基準 A</h2>'+folderTable(factor.a)+'<h2>比較 B</h2>'+folderTable(factor.b)+'<h2>備考</h2><p>'+esc(factor.memo||'')+'</p>';for(let [key,pic] of Object.entries(fp.pics||{})){let b=await dataURL(pic);if(b){let name='比較写真_'+folderSafe(key)+'.'+(b.type==='image/png'?'png':'jpg');add('01_ファクター/'+name,b);factorBody+='<h2>'+esc(key==='a'?'基準 A':'比較 B')+'</h2><img src="'+encodeURIComponent(name)+'">'}}for(let [i,pic] of fm.entries()){let b=await dataURL(pic);if(b)add('01_ファクター/備考写真_'+(i+1)+'.jpg',b)}add('01_ファクター/露出比較.html',folderHTML('撮影ファクター',factorBody));
 let frame=document.querySelector('#factor iframe');try{if(typeof frame?.contentWindow?.createReport==='function'){let b=await frame.contentWindow.createReport();add('01_ファクター/露出比較.png',b)}}catch(e){add('01_ファクター/画像出力について.txt','比較画像を生成できませんでした。HTMLと個別写真をご確認ください。')}
-let current={...state.data,'案件名':editProjectName(),'撮影日':editShootDate()};add('02_撮影データ/入力中のデータ.html',folderHTML('撮影データ',folderTable(current)+photosHTML(state.dataPhotos)));let rows=(state.records||[]).map(r=>({...r.data,'案件名':r.data['案件名']??state.project,'撮影日':r.data['撮影日']??state.date,'除外':r.marked?'はい':'いいえ'}));add('03_撮影一覧/撮影一覧.csv',folderCSV(rows));add('03_撮影一覧/撮影一覧.html',folderHTML('撮影一覧',rows.map((d,i)=>'<section><h2>'+esc(d['Cut#']||'Cut')+' / Take '+esc(d.Take||'')+'</h2>'+folderTable(d)+photosHTML(state.records[i].photos)+(state.records[i].customCapture?.id?'<h3>カスタマイズ一覧 CAPTURE</h3>'+photosHTML([state.records[i].customCapture]):'')+'</section>').join('')));
+let current={...state.data,'案件名':editProjectName(),'撮影日':editShootDate()};add('02_撮影データ/入力中のデータ.html',folderHTML('撮影データ',folderTable(current)+photosHTML(state.dataPhotos)));let rows=(state.records||[]).map(r=>({...r.data,'案件名':r.data['案件名']??state.project,'撮影日':r.data['撮影日']??state.date,'除外':r.marked?'はい':'いいえ'}));add('03_撮影一覧/撮影一覧.csv',folderCSV(rows));add('03_撮影一覧/撮影一覧.html',folderHTML('撮影一覧',rows.map((d,i)=>'<section><h2>'+esc(d['Cut#']||'Cut')+' / Take '+esc(d.Take||'')+'</h2>'+folderTable(d)+photosHTML(state.records[i].photos)+(Object.hasOwn(state.records[i],'customMemo')?'<h3>カスタマイズ一覧 MEMO</h3><p>'+esc(state.records[i].customMemo)+'</p>':'')+(state.records[i].customCapture?.id?'<h3>カスタマイズ一覧 CAPTURE</h3>'+photosHTML([state.records[i].customCapture]):'')+'</section>').join('')));
 for(let [i,t] of diagramTabs().entries()){let name=(i+1)+'_'+folderSafe(t.name);add('04_撮影配置図/'+name+'.svg',folderDiagram(t))}
 add('05_資料・添付/資料一覧.html',folderHTML('資料一覧',(state.files||[]).map(f=>'<p><a href="'+esc(encodeURIComponent((mediaPaths.get(f.id)||'').split('/').pop()))+'">'+esc(f.name)+'</a></p>').join('')));add('05_資料・添付/書き込み・ページ構成.json',JSON.stringify({annotations:state.annotations,files:state.files},null,2));add('00_ご利用案内.txt','Noggy Assist プロジェクト閲覧用フォルダ\n案件名：'+(state.project||projectName())+'\n撮影日：'+(state.date||'')+'\n\nHTML・CSV・SVG・写真・原本資料を収録しています。\n資料の書き込みとページ構成はJSONに収録され、原本PDFには焼き込まれていません。\n全ページの編集を再開するには、別途 .noggy 形式で保存してください。\n');projectProgress('ZIPファイルを作成しています…');return makeProjectZIP(files)}
 $('exportFolder').onclick=async()=>{if(projectBusy)return;projectLock(true);projectProgress('閲覧用のフォルダを作成しています…');try{let blob=await createProjectFolder(),name=projectName()+'_'+new Date().toLocaleDateString('sv-SE')+'.zip',file=new File([blob],name,{type:blob.type});if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file],title:name});projectProgress('共有メニューを閉じました。保存先を確認してください。')}catch(e){if(e.name==='AbortError'){projectProgress('保存操作をキャンセルしました');return}download(blob,name);projectProgress('ZIPのダウンロードを開始しました')}}else{download(blob,name);projectProgress('ZIPのダウンロードを開始しました。ファイルアプリで展開できます。')}}catch(e){projectProgress('保存失敗：'+(e.message||'端末の空き容量を確認してください'))}finally{projectLock(false)}};
