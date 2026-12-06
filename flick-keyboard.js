@@ -33,14 +33,14 @@ function open(target){
   function refresh(){preview.value=value;try{preview.setSelectionRange(pos,pos)}catch{};if(pos===value.length)preview.scrollTop=preview.scrollHeight;modeButtons.forEach(b=>{b.classList.toggle('nf-active',b.dataset.mode===mode);b.setAttribute('aria-pressed',String(b.dataset.mode===mode))});renderCandidates()}
   function remember(){history.push({value,pos,readingStart});if(history.length>100)history.shift()}
   function undo(){const previous=history.pop();if(!previous)return;({value,pos,readingStart}=previous);refresh()}
-  function replace(a,b,str){const next=value.slice(0,a)+str+value.slice(b);if(next.length>max)return false;if(next!==value)remember();value=next;pos=a+str.length;refresh();return true}
-  function insert(c){if(!c)return;const isKana=/^[ぁ-ゖァ-ヶー]+$/.test(c);if(!isKana)readingStart=pos+c.length;replace(pos,pos,c)}
-  function remove(){if(pos===0)return;const prev=Array.from(value.slice(0,pos)).at(-1)||'';readingStart=Math.min(readingStart,pos-prev.length);replace(pos-prev.length,pos,'')}
+  function replace(a,b,str,nextReadingStart=readingStart){const next=value.slice(0,a)+str+value.slice(b);if(next.length>max)return false;if(next!==value)remember();value=next;pos=a+str.length;readingStart=Math.min(pos,nextReadingStart);refresh();return true}
+  function insert(c){if(!c)return;const isKana=/^[ぁ-ゖァ-ヶー]+$/.test(c);replace(pos,pos,c,isKana?readingStart:pos+c.length)}
+  function remove(){if(pos===0)return;const prev=Array.from(value.slice(0,pos)).at(-1)||'';replace(pos-prev.length,pos,'',Math.min(readingStart,pos-prev.length))}
   function move(dir){const ch=dir<0?Array.from(value.slice(0,pos)).at(-1):Array.from(value.slice(pos))[0];if(ch)pos+=dir*ch.length;readingStart=pos;refresh()}
   function alter(){if(mode==='latin'){upper=!upper;renderKeys();refresh();return}const ch=Array.from(value.slice(0,pos)).at(-1);if(ch)replace(pos-ch.length,pos,variant(ch))}
   function segment(){const raw=value.slice(readingStart,pos);return /^[ぁ-ゖァ-ヶー]+$/.test(raw)?raw:''}
-  function renderCandidates(){candidates.replaceChildren();const raw=segment();if(!raw){candidates.append(el('small','','かなを入力すると変換候補が表示されます'));return}for(const c of convert(raw)){candidates.append(btn(c,()=>{const start=readingStart;readingStart=start+c.length;replace(start,pos,c)}))}}
-  function convertOrSpace(){const r=segment(),list=convert(r);if(r&&list[0]&&list[0]!==r){const start=readingStart;readingStart=start+list[0].length;replace(start,pos,list[0])}else insert(' ')}
+  function renderCandidates(){candidates.replaceChildren();const raw=segment();if(!raw){candidates.append(el('small','','かなを入力すると変換候補が表示されます'));return}for(const c of convert(raw)){candidates.append(btn(c,()=>{const start=readingStart;replace(start,pos,c,start+c.length)}))}}
+  function convertOrSpace(){const r=segment(),list=convert(r);if(r&&list[0]&&list[0]!==r){const start=readingStart;replace(start,pos,list[0],start+list[0].length)}else insert(' ')}
   function changeMode(id){mode=id;readingStart=pos;renderKeys();refresh()}
   function flick(chars){
     const b=btn(' ',()=>{},'nf-key');b.replaceChildren();b.setAttribute('aria-label',chars[0]+'：'+chars.slice(1).join(' '));const middle=el('span','nf-center',chars[0]);b.append(middle);['left','top','right','bottom'].forEach((dir,i)=>b.append(el('small','nf-'+dir,chars[i+1]||'')));
