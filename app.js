@@ -88,6 +88,39 @@ function lightCard(n){let k=n+'比率',v=String(dval(k)),num=ratioNumber(v),delt
 return '<div class="d-box d-light">'+dlabel(n,n,'<span class="d-stop" data-stop="'+esc(n)+'">'+esc(ds)+'</span>')+'<button type="button" class="d-ratio-button" data-ratio-open="'+esc(n)+'"><span>'+esc(v?dManualLabel(k,v):'')+'</span><span>⌄</span></button>'+menu+(manualEditing.has(k)?dManualEditor(k,'比率を入力'):'')+(extremes.includes(n)?'':'<div class="d-grid two">'+dplain(n+' K','色温度',dselect(n+' K',dataOptions['色温度 K'],x=>x+'K'))+dplain(n+' Tint','Tint')+'</div>')+'</div>'}
 function dataGroups(){let g={'色温度 K':['色温度 K','Tint'],'シャッター':['シャッター','シャッター方式'],'レンズ名':['レンズ名','レンズ種別','レンズ登録ID'],'mm数':['mm数','END mm数/Z値','mm数/Z値','mm数 mode'],'距離':['距離','END 距離','距離単位','距離 mode']};for(let k of ['Kh cm','Lh cm','Tilt °','Roll °'])g[k]=[k,'END '+k,k+' mode'];g['感度 ISO/EI']=['感度 ISO/EI','Base ISO'];for(let n of allLights)g[n]=extremes.includes(n)?[n+'比率']:[n+'比率',n+' K',n+' Tint'];return g}
 function migrateKeep(){let g=dataGroups();for(let [k,ks] of Object.entries(g))if(state.keep[k]===undefined&&ks.some(x=>state.keep[x]))state.keep[k]=true}
+
+const keepPresetKey='noggy.data.keep-presets.v1';
+function keepPresetRows(){try{const rows=JSON.parse(localStorage.getItem(keepPresetKey)||'[]');return Array.isArray(rows)?rows.filter(x=>x&&typeof x.id==='string'&&typeof x.name==='string'&&x.name.trim()&&Array.isArray(x.keys)&&x.keys.every(k=>typeof k==='string')).slice(0,100):[]}catch{return []}}
+function writeKeepPresets(rows){try{localStorage.setItem(keepPresetKey,JSON.stringify(rows));return true}catch{alert('プリセットを保存できませんでした。端末の空き容量を確認してください。');return false}}
+function keepBoxes(){return Array.from($('data').querySelectorAll('input[data-dkeep]'))}
+function checkedKeepKeys(){return [...new Set(keepBoxes().filter(e=>e.checked).map(e=>e.dataset.dkeep))]}
+function applyKeepKeys(keys){
+ const boxes=keepBoxes(),valid=new Set(boxes.map(e=>e.dataset.dkeep)),next={},groups=dataGroups(),previous=state.keep;
+ for(const k of new Set(keys)){if(!valid.has(k))continue;next[k]=true;for(const child of groups[k]||[])next[child]=true}
+ state.keep=next;
+ if(!save()){state.keep=previous;alert('チェック状態を保存できませんでした。');return false}
+ for(const box of boxes)box.checked=!!next[box.dataset.dkeep];
+ return true
+}
+function clearKeepChecks(){if(applyKeepKeys([]))$('status').textContent='チェックをすべて解除しました'}
+function openKeepPresets(){
+ if(document.getElementById('keepPresetDialog'))return;
+ const d=document.createElement('dialog');d.id='keepPresetDialog';d.className='project-dialog d-keep-dialog';d.setAttribute('aria-labelledby','keepPresetTitle');
+ d.innerHTML='<h2 id="keepPresetTitle">チェックプリセット</h2><p>リセット時に保持する項目のチェック状態を登録・呼び出しできます。撮影データの値は変更しません。</p><div class="d-keep-current" id="keepPresetCurrent"></div><label class="field">プリセット名<input id="keepPresetName" lang="ja" inputmode="text" data-noggy-japanese="1" maxlength="60" placeholder="例：カメラ基本設定"></label><button type="button" class="primary" id="keepPresetAdd">現在のチェック状態を登録</button><div id="keepPresetRows"></div><p id="keepPresetStatus" class="note" role="status" aria-live="polite"></p><button type="button" id="keepPresetClose">閉じる</button>';
+ const q=id=>d.querySelector('#'+id),name=q('keepPresetName'),msg=q('keepPresetStatus'),list=q('keepPresetRows');
+ function draw(){q('keepPresetCurrent').textContent='現在のチェック：'+checkedKeepKeys().length+'項目';list.replaceChildren();const rows=keepPresetRows();if(!rows.length){const p=document.createElement('p');p.className='note';p.textContent='登録済みのチェックプリセットはありません。';list.append(p);return}
+ for(const row of rows){const item=document.createElement('div');item.className='d-keep-preset-row';const info=document.createElement('div'),title=document.createElement('strong'),detail=document.createElement('small');title.textContent=row.name;detail.textContent=row.keys.length+'項目';info.append(title,detail);
+ const actions=document.createElement('div');actions.className='d-keep-preset-actions';
+ const make=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;actions.append(b)};
+ make('適用',()=>{const fresh=keepPresetRows().find(x=>x.id===row.id);if(fresh&&applyKeepKeys(fresh.keys)){d.close();$('status').textContent='プリセット「'+fresh.name+'」を適用しました'}});
+ make('更新',()=>{if(!confirm('「'+row.name+'」を現在のチェック状態で上書きしますか？'))return;const rows=keepPresetRows();if(writeKeepPresets(rows.map(x=>x.id===row.id?{...x,keys:checkedKeepKeys()}:x))){draw();msg.textContent='プリセットを更新しました。'}});
+ make('削除',()=>{if(!confirm('「'+row.name+'」を削除しますか？ 撮影データは変更されません。'))return;if(writeKeepPresets(keepPresetRows().filter(x=>x.id!==row.id))){draw();msg.textContent='プリセットを削除しました。'}});
+ item.append(info,actions);list.append(item)
+ }}
+ q('keepPresetAdd').onclick=()=>{const value=name.value.trim();if(!value){msg.textContent='プリセット名を入力してください。';return}const rows=keepPresetRows();if(rows.some(x=>x.name===value)){msg.textContent='同じ名前があります。既存のプリセットを更新してください。';return}if(rows.length>=100){msg.textContent='登録できるプリセットは100件までです。';return}if(writeKeepPresets([...rows,{id:uid(),name:value,keys:checkedKeepKeys()}])){name.value='';draw();msg.textContent='プリセットを登録しました。'}};
+ q('keepPresetClose').onclick=()=>d.close();d.onclose=()=>d.remove();document.body.append(d);draw();d.showModal()
+}
+
 const dataProjectCSS=document.createElement('style');dataProjectCSS.textContent=`
 #data{background:#f3f7f7;padding:12px 12px 20px}
 #data .d-title.d-project-title{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;margin:0 0 10px}
@@ -100,6 +133,7 @@ const dataProjectCSS=document.createElement('style');dataProjectCSS.textContent=
 #data .d-reedit-banner button{flex:none;min-height:32px;padding:5px 8px;background:#fff;border:1px solid #cbdedd;border-radius:7px;font-size:11px;color:#286f70}
 @media print{#data .d-reedit-banner{display:none!important}}
 #data .d-title .d-title-actions{grid-row:1;grid-column:2;display:flex;justify-content:flex-end;gap:4px}
+#data #clearDataChecks[hidden]{display:none!important}
 #data .d-title .d-title-actions button{min-height:29px;padding:4px 7px;font-size:10px;border:1px solid #d8e3e4;border-radius:8px;background:#fff}
 #data .d-title .d-project-info{grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:minmax(0,1fr) minmax(112px, .65fr);gap:8px;min-width:0;background:#fff;border:1px solid #dce6e7;border-radius:10px;padding:7px 9px}
 #data .d-project-info label{display:flex;flex-direction:column;align-items:stretch;gap:3px;font-size:10px;font-weight:650;color:#597078;min-width:0}
@@ -131,6 +165,17 @@ const dataProjectCSS=document.createElement('style');dataProjectCSS.textContent=
 #data .d-memo textarea{background:white}
 @media(min-width:750px){#data{padding:24px 30px}#data .d-title .d-project-info{grid-template-columns:minmax(0,1fr) minmax(130px,.45fr)}}
 @media print{#data .d-title-actions{display:none!important}#data{background:white}}
+
+.d-keep-dialog{width:min(94vw,520px);max-height:88dvh;overflow:auto}
+.d-keep-dialog .d-keep-current{background:#e4f1ee;color:#286f70;border:1px solid #cbdedd;border-radius:8px;padding:9px;font-size:12px;font-weight:650}
+.d-keep-dialog #keepPresetRows{display:grid;gap:6px;max-height:36dvh;overflow-y:auto;overscroll-behavior:contain}
+.d-keep-dialog .d-keep-preset-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;border:1px solid #d7e3e4;border-radius:9px;padding:8px;background:white}
+.d-keep-dialog .d-keep-preset-row>div:first-child{display:grid;gap:3px;flex:1;min-width:80px;overflow-wrap:anywhere}
+.d-keep-dialog .d-keep-preset-row small{color:#73878b;font-size:11px}
+.d-keep-dialog .d-keep-preset-actions{display:flex;gap:5px;flex:none}
+.d-keep-dialog .d-keep-preset-actions button{width:auto;min-height:34px;padding:5px 9px;font-size:12px}
+.d-keep-dialog .d-keep-preset-actions button:first-child{background:#47878b;color:#fff;border-color:#47878b}
+@media screen and (max-width:420px){#data .d-title .d-title-actions{flex-wrap:wrap;gap:3px;max-width:180px}html body>main>section.page#data .d-title .d-title-actions button{font-size:10px;padding:4px 6px;min-height:30px}}
 `;document.head.append(dataProjectCSS);
 // Structured lens registrations coexist with legacy name-only presets.
 const lensKey='レンズ仕様',lensIdKey='レンズ登録ID';
@@ -175,7 +220,7 @@ const heading=n=>'<h2 class="d-heading">'+n+'</h2>';
 let focalChoices=state.presets['mm数']||[];
 if(lens?.type==='Zoom')focalChoices=[...new Set([String(lens.min),String(lens.max),...focalChoices.filter(v=>positiveFocal(v)&&Number(v)>=Number(lens.min)&&Number(v)<=Number(lens.max)).map(String)])].sort((a,b)=>Number(a)-Number(b));
 let mmInput=k=>z||!focalChoices.length?din(k):dselect(k,focalChoices,x=>dManualLabel(k,x));
-p.innerHTML='<div class="d-title d-project-title"><div class="d-title-name"><h1>撮影データ</h1><small>CAMERA DATA</small></div><div class="d-project-info"><label>案件名<input id="dProjectName" class="d-input" lang="ja" inputmode="text" data-noggy-japanese="1" aria-label="案件名" placeholder="案件名" value="'+esc(editProjectName())+'"></label><label>撮影日<input id="dShootDate" class="d-input" aria-label="撮影日" type="date" value="'+esc(editShootDate())+'"></label></div><div class="d-title-actions"><button id="resetData">↶ リセット</button><button id="presets">☷ '+(presetOpen?'閉じる':'編集')+'</button></div></div>'+reeditBanner()+presetPanel+
+p.innerHTML='<div class="d-title d-project-title"><div class="d-title-name"><h1>撮影データ</h1><small>CAMERA DATA</small></div><div class="d-project-info"><label>案件名<input id="dProjectName" class="d-input" lang="ja" inputmode="text" data-noggy-japanese="1" aria-label="案件名" placeholder="案件名" value="'+esc(editProjectName())+'"></label><label>撮影日<input id="dShootDate" class="d-input" aria-label="撮影日" type="date" value="'+esc(editShootDate())+'"></label></div><div class="d-title-actions"><button id="resetData">↶ リセット</button><button id="keepPresets">プリセット</button><button id="presets">☷ '+(presetOpen?'閉じる':'編集')+'</button></div></div>'+reeditBanner()+presetPanel+
 '<div class="d-box d-grid three">'+['Cut#','Take','バミリNo.'].map(k=>dfield(k)).join('')+'</div>'+
 '<div class="d-land-section d-land-setting">'+heading('CAMERA / カメラ')+'<div class="d-grid three">'+['カメラ名','センサーサイズ','Recフォーマット'].map(k=>dfield(k,k,dselect(k,cameraChoices(k)))).join('')+'</div>'+
 '<div class="d-box d-stops"><div class="d-grid three">'+dfield('Total Stop')+['High','Low'].map(k=>'<div class="d-field"><div class="d-sub">'+k+'</div><output id="d'+k+'">−</output></div>').join('')+'</div><div class="d-grid two" style="margin-top:10px">'+['白飛びまで','黒潰れまで'].map((k,i)=>'<div class="d-field"><div class="d-sub">'+k+'</div><div style="background:white;border-radius:9px;text-align:center;padding:4px"><output id="dRemain'+(i?'L':'H')+'">−</output><small style="font-size:10px;color:#626b6b;display:block"></small></div></div>').join('')+'</div><small id="dStopWarning" hidden style="color:#c03939">最明部・最暗部の測光値を確認してください。</small></div><hr>'+
@@ -194,7 +239,7 @@ dfield('ND','ND',dselect('ND',dataOptions.ND,x=>x+'（ND'+2**Math.round(Number(x
 '</div><div class="d-field d-memo">'+dlabel('備考','MEMO / 備考')+'<textarea class="d-input" data-dfield="備考" lang="ja" inputmode="text" data-noggy-japanese="1" placeholder="使用機材：&#10;カメラワーク：&#10;移動距離：&#10;その他：">'+esc(dval('備考'))+'</textarea></div>'+
 '<div class="d-field d-land-capture">'+dlabel('添付画像')+'<div id="dPhotos" class="d-grid two"></div><input id="dPhotoInput" type="file" accept="image/*" multiple hidden><button class="d-photo-add" id="dPhotoAdd">▧ 画像を選択</button></div>'+
 '<div class="d-grid three d-actions"><button id="transfer">'+(state.reedit?'上書き転記':'転記')+'</button><button id="saveData">画像保存</button><button id="saveDataPDF">PDF保存</button></div>'+dataSideMarkup();
-p.scrollTop=y;bindDataSide(p);
+p.scrollTop=y;bindDataSide(p);$('keepPresets').onclick=openKeepPresets;$('clearDataChecks').onclick=clearKeepChecks;
 function fitNumeric(el){if(!dNumeric(el.dataset.dfield))return;el.style.fontSize='';let size=parseFloat(getComputedStyle(el).fontSize)||16;const canvas=fitNumeric.canvas||(fitNumeric.canvas=document.createElement('canvas'));let ctx=canvas.getContext('2d'),style=getComputedStyle(el),available=el.clientWidth-parseFloat(style.paddingLeft||0)-parseFloat(style.paddingRight||0)-2;let value=el.value||el.placeholder||'';if(available<=0)return;ctx.font=style.fontWeight+' '+size+'px '+style.fontFamily;let w=ctx.measureText(value).width;if(w>available)el.style.fontSize=Math.max(11,Math.floor(size*available/w))+'px'}
 const fitAll=()=>p.querySelectorAll('input[data-dfield]').forEach(fitNumeric);p._fitNumbers=fitAll;requestAnimationFrame(fitAll);if(p._numberResize)p._numberResize.disconnect();if(typeof ResizeObserver!=='undefined'){p._numberResize=new ResizeObserver(fitAll);p._numberResize.observe(p)}
 p.querySelectorAll('[data-dfield]').forEach(e=>e.oninput=()=>{let raw=e.value;if(dSigned(e.dataset.dfield)){let b=e.closest('.d-number-wrap')?.querySelector('[data-sign]');raw=raw.trim().replace(/^−/,'-').replace(/^＋/,'+');if(/^[+-]/.test(raw)&&b){b.textContent=raw[0];b.setAttribute('aria-pressed',String(raw[0]==='-'));raw=raw.slice(1)}if(e.value!==raw){let pos=e.selectionStart,diff=raw.length-e.value.length;e.value=raw;if(pos!==null)e.setSelectionRange(Math.max(0,pos+diff),Math.max(0,pos+diff))}raw=raw?(b?.textContent==='-'?'-':'+')+raw:''}state.data[e.dataset.dfield]=dStoreInput(e.dataset.dfield,raw);if(manualEditing.has(e.dataset.dfield)){let k=e.dataset.dfield,v=String(dval(k));let sel=Array.from(p.querySelectorAll('[data-dselect]')).find(x=>x.dataset.dselect===k);if(sel){let option=Array.from(sel.options).find(x=>x.value==='__manual__');if(option)option.textContent=v?dManualLabel(k,v):'手入力'}if(k.endsWith('比率')){let n=k.slice(0,-2),button=Array.from(p.querySelectorAll('[data-ratio-open]')).find(x=>x.dataset.ratioOpen===n);if(button)button.firstElementChild.textContent=v?dManualLabel(k,v):'−'}}if(isFeetField(e.dataset.dfield)){e.setCustomValidity(feetValid(raw)||/^\d+[.,'′]$/.test(raw)?'':'インチは0〜11で入力してください');}if(e.tagName==='INPUT')fitNumeric(e);if(['感度 ISO/EI','FPS','シャッター','絞り T/F','ND','フィルター 1','フィルター 2','カメラ名'].includes(e.dataset.dfield)){clearMeasurements();for(let n of extremes){let b=p.querySelector('[data-ratio-open="'+n+'"] span');if(b)b.textContent='−';let a=p.querySelector('[data-stop="'+n+'"]');if(a)a.textContent='';let f=p.querySelector('[data-dfield="'+n+'比率"]');if(f)f.value=''}}save();updateStops();let n=allLights.find(n=>n+'比率'===e.dataset.dfield);if(n){let r=ratioNumber(e.value),d=Math.log2(r);p.querySelector('[data-stop="'+n+'"]').textContent=r>0?(d>0?'+':'')+Number(d.toFixed(2))+'段':''}});
@@ -238,7 +283,7 @@ $('saveDataPDF').onclick=async()=>{if(dval('距離単位','Feet')!=='cm'&&['距�
 $('dPhotoAdd').onclick=()=>$('dPhotoInput').click();$('dPhotoInput').onchange=async e=>{let files=[...e.target.files];try{for(let f of files){let id=uid();await mediaOp('readwrite',s=>s.put(f,id));(state.dataPhotos??=[]).push({id,name:f.name});save()}renderData()}catch(err){alert('画像の保存に失敗しました。端末の空き容量を確認してください。')}};
 updateStops();renderDataPhotos();
 }
-function dataSideMarkup(){const icons={transfer:'<path d="M4 12h15m-6-6 6 6-6 6"/><path d="M4 4v16"/>',png:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8" cy="8" r="1.5"/><path d="m3 17 6-6 4 4 3-3 5 5"/>',pdf:'<path d="M5 3h9l5 5v13H5zM14 3v5h5M8 15h8M8 18h5"/>',reset:'<path d="M4 11a8 8 0 1 1 2 6M4 4v7h7"/>'};const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+icons[k]+'</svg>';return '<div class="d-side no-print" id="dataSide"><button class="d-side-toggle" id="dataSideToggle" aria-expanded="false" aria-controls="dataSideMenu" aria-label="操作メニューを開く"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg><span>操作</span></button><div class="d-side-menu" id="dataSideMenu" hidden><div class="d-side-caption">撮影データ<button id="dataSideClose" aria-label="閉じる">×</button></div>'+[['transfer','transfer',state.reedit?'上書き転記':'転記'],['png','saveData','画像保存'],['pdf','saveDataPDF','PDF保存'],['reset','resetData','リセット']].map(([k,target,label])=>'<button type="button" data-side-action="'+target+'" class="'+(k==='reset'?'d-side-reset':'')+'">'+icon(k)+'<span>'+label+'</span></button>').join('')+'</div></div>'}
+function dataSideMarkup(){const icons={transfer:'<path d="M4 12h15m-6-6 6 6-6 6"/><path d="M4 4v16"/>',png:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8" cy="8" r="1.5"/><path d="m3 17 6-6 4 4 3-3 5 5"/>',pdf:'<path d="M5 3h9l5 5v13H5zM14 3v5h5M8 15h8M8 18h5"/>',reset:'<path d="M4 11a8 8 0 1 1 2 6M4 4v7h7"/>',uncheck:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12h8"/>'};const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+icons[k]+'</svg>';return '<div class="d-side no-print" id="dataSide"><button id="clearDataChecks" type="button" hidden aria-hidden="true"></button><button class="d-side-toggle" id="dataSideToggle" aria-expanded="false" aria-controls="dataSideMenu" aria-label="操作メニューを開く"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg><span>操作</span></button><div class="d-side-menu" id="dataSideMenu" hidden><div class="d-side-caption">撮影データ<button id="dataSideClose" aria-label="閉じる">×</button></div>'+[['transfer','transfer',state.reedit?'上書き転記':'転記'],['png','saveData','画像保存'],['pdf','saveDataPDF','PDF保存'],['reset','resetData','リセット'],['uncheck','clearDataChecks','チェック全解除']].map(([k,target,label])=>'<button type="button" data-side-action="'+target+'" class="'+(k==='reset'?'d-side-reset':'')+'">'+icon(k)+'<span>'+label+'</span></button>').join('')+'</div></div>'}
 function bindDataSide(p){bindMovableSide(p,'data')}
 function bindMovableSide(p,key){const side=$(key+'Side'),toggle=$(key+'SideToggle'),menu=$(key+'SideMenu'),close=$(key+'SideClose');let drag=null,suppress=false,stored;try{stored=JSON.parse(localStorage.getItem('cine-assist-side-'+key)||'null')}catch(e){}let location=stored&&Number.isFinite(stored.x)&&Number.isFinite(stored.y)?{x:Math.max(0,Math.min(1,stored.x)),y:Math.max(0,Math.min(1,stored.y))}:{x:1,y:.45};
 const clamp=(v,a,b)=>Math.max(a,Math.min(Math.max(a,b),v));
