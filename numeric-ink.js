@@ -407,7 +407,7 @@ binding=bindInkSurface(c,p,()=>ink);let row=el('div','display:flex;gap:6px;flex-
 
 // Native text entry is separate from numeric ink and from freehand drawing.
 // lang/inputmode request a normal text keyboard; iOS owns the actual IME.
-const ipadInputGate=/iPad/i.test(navigator.userAgent)||(/Mac/i.test(navigator.platform||navigator.userAgent)&&navigator.maxTouchPoints>1);
+const touchInputGate=navigator.maxTouchPoints>0;
 function textControl(el){
   if(!el?.matches)return false;
   const writable=!el.disabled&&(!el.readOnly||el.dataset.noggyIdle==='1');
@@ -418,13 +418,13 @@ function textControl(el){
 function textTarget(el){const direct=el?.closest?.('input,textarea,[contenteditable="true"],[contenteditable="plaintext-only"]');if(textControl(direct))return direct;const control=el?.closest?.('label')?.control;return textControl(control)?control:null}
 function configureText(el){if(!textControl(el))return;el.lang='ja';if(el.type==='text'||el.type==='search'||el.tagName==='TEXTAREA'||el.isContentEditable)el.setAttribute('inputmode','text')}
 function idleInput(el){
-  if(!ipadInputGate||!el?.matches?.('input,textarea')||el.disabled||el.readOnly&&el.dataset.noggyIdle!=='1')return;
+  if(!touchInputGate||!el?.matches?.('input,textarea')||el.disabled||el.readOnly&&el.dataset.noggyIdle!=='1')return;
   if(!textControl(el)&&!eligible(el))return;
   if(el===document.activeElement&&textControl(el))return;
   el.dataset.noggyIdle='1';el.readOnly=true;
 }
 function configureTextTree(root){if(root?.nodeType!==1||root.namespaceURI==='http://www.w3.org/2000/svg')return;for(const el of [root,...root.querySelectorAll('input,textarea,[contenteditable="true"],[contenteditable="plaintext-only"]')]){configureText(el);idleInput(el)}}
-let textBlurAt=-Infinity;const penTextTargets=new Map(),blockedDrawing=new Set();
+let textBlurAt=-Infinity;const inputTaps=new Map(),blockedDrawing=new Set(),contacts=new Set();
 function textEditing(){const el=document.activeElement;return (textControl(el)&&!el.readOnly)||!!document.querySelector('dialog[data-noggy-text-dialog][open]')}
 function drawingLocked(){return textEditing()||performance.now()-textBlurAt<350}
 function focusText(el){if(textControl(el)&&el.isConnected){configureText(el);if(el.dataset.noggyIdle==='1'){el.readOnly=false}try{el.focus({preventScroll:true})}catch{el.focus()}}}
@@ -434,28 +434,97 @@ const textObserver=new MutationObserver(records=>{for(const rec of records)for(c
 textObserver.observe(document.documentElement,{childList:true,subtree:true});
 document.addEventListener('focusin',e=>{if(textControl(e.target)){configureText(e.target);if(e.target.dataset.noggyIdle==='1')e.target.readOnly=false}},true);
 document.addEventListener('focusout',e=>{if(textControl(e.target)){textBlurAt=performance.now();if(e.target.dataset.noggyIdle==='1')e.target.readOnly=true}},true);
+// Do not open any handwriting panel or native text keyboard on pointerdown.
+// A short, single-contact tap is confirmed only at pointerup. Native scrolling
+// is never cancelled by touchmove, and a cancelled gesture cannot reopen via click.
+const TAP_MOVE=12,TAP_TIME=450;
+function inputTapTarget(node){
+  const t=node?.closest?.('input,select')||node?.closest?.('label')?.control;
+  if(touchInputGate&&(eligible(t)||numericSelect(t)))return {el:t,kind:'number'};
+  const field=textTarget(node);
+  if(field)return {el:field,kind:'text'};
+  if(touchInputGate&&t instanceof HTMLSelectElement&&!t.disabled)return {el:t,kind:'select'};
+  return null;
+}
+function isInputTap(t,e){return !t.cancelled&&Math.hypot(e.clientX-t.x,e.clientY-t.y)<=TAP_MOVE&&performance.now()-t.time<=TAP_TIME}
+function cancelInputTaps(){for(const t of inputTaps.values())t.cancelled=true}
+document.addEventListener('scroll',cancelInputTaps,{capture:true,passive:true});
+window.addEventListener('scroll',cancelInputTaps,{passive:true});
 document.addEventListener('pointerdown',e=>{
-  const el=textTarget(e.target);
-  if(el){configureText(el);if((e.pointerType==='pen'||el.dataset.noggyIdle==='1')&&document.activeElement!==el){penTextTargets.set(e.pointerId,{el,x:e.clientX,y:e.clientY});if(e.cancelable)e.preventDefault()}return}
+  if(committing||panel?.contains(e.target)||e.pointerType==='mouse'&&e.button!==0)return;
+  contacts.add(e.pointerId);
+  if(contacts.size>1){cancelInputTaps();return}
+  const candidate=inputTapTarget(e.target);
+  if(candidate){
+    const {el,kind}=candidate;
+    if(kind==='text'){
+      configureText(el);
+      if(document.activeElement===el&&!el.readOnly)return;
+      if(!touchInputGate&&e.pointerType!=='pen')return;
+    }
+    inputTaps.set(e.pointerId,{el,kind,x:e.clientX,y:e.clientY,time:performance.now(),cancelled:false});
+    // Let the browser pan normally; prevent only the early focus/compatibility mouse event.
+    if(kind!=='select'&&e.cancelable)e.preventDefault();
+    return;
+  }
   if(e.target.closest?.('[data-noggy-drawing]')&&drawingLocked()){
     blockedDrawing.add(e.pointerId);if(e.cancelable)e.preventDefault();e.stopImmediatePropagation();
     if(textControl(document.activeElement)&&!document.querySelector('dialog[data-noggy-text-dialog][open]'))document.activeElement.blur();
   }
 },true);
-document.addEventListener('pointermove',e=>{const pending=penTextTargets.get(e.pointerId);if(pending&&Math.hypot(e.clientX-pending.x,e.clientY-pending.y)>10)penTextTargets.delete(e.pointerId);if(blockedDrawing.has(e.pointerId)){if(e.cancelable)e.preventDefault();e.stopImmediatePropagation()}},true);
+document.addEventListener('pointermove',e=>{
+  const t=inputTaps.get(e.pointerId);
+  if(t&&!isInputTap(t,e))t.cancelled=true;
+  if(blockedDrawing.has(e.pointerId)){if(e.cancelable)e.preventDefault();e.stopImmediatePropagation()}
+},true);
+let lastSelectTap=null;
 document.addEventListener('pointerup',e=>{
-  const pending=penTextTargets.get(e.pointerId);penTextTargets.delete(e.pointerId);
-  if(pending&&Math.hypot(e.clientX-pending.x,e.clientY-pending.y)<=10)focusText(pending.el);
+  const t=inputTaps.get(e.pointerId);inputTaps.delete(e.pointerId);contacts.delete(e.pointerId);
+  if(t){
+    const hit=document.elementFromPoint?.(e.clientX,e.clientY);
+    const same=!hit||inputTapTarget(hit)?.el===t.el;
+    const valid=same&&isInputTap(t,e)&&t.el.isConnected;
+    if(t.kind==='select'){lastSelectTap={el:t.el,valid,time:performance.now()};if(!valid&&e.cancelable)e.preventDefault()}
+    else if(valid){
+      if(e.cancelable)e.preventDefault();
+      if(t.kind==='number'){if(!panel&&!committing)open(t.el)}
+      else focusText(t.el);
+    }
+  }
   if(blockedDrawing.delete(e.pointerId)){if(e.cancelable)e.preventDefault();e.stopImmediatePropagation()}
 },true);
-document.addEventListener('pointercancel',e=>{penTextTargets.delete(e.pointerId);blockedDrawing.delete(e.pointerId)},true);
-document.addEventListener('click',e=>{const el=textTarget(e.target);if(el&&document.activeElement!==el)focusText(el)},true);
+document.addEventListener('pointercancel',e=>{
+  const t=inputTaps.get(e.pointerId);if(t?.kind==='select')lastSelectTap={el:t.el,valid:false,time:performance.now()};
+  inputTaps.delete(e.pointerId);contacts.delete(e.pointerId);blockedDrawing.delete(e.pointerId);
+},true);
+document.addEventListener('click',e=>{
+  if(committing||panel?.contains(e.target))return;
+  const candidate=inputTapTarget(e.target);if(!candidate)return;
+  const {el,kind}=candidate;
+  // Pointer clicks cannot be a second activation route after a scroll.
+  // Keyboard/screen-reader clicks (detail 0, no pointerType) remain available.
+  const keyboard=e.detail===0&&!e.pointerType;
+  if(kind==='number'){
+    e.preventDefault();e.stopImmediatePropagation();
+    if(keyboard&&!panel)open(el);
+  }else if(kind==='text'&&(touchInputGate||e.pointerType==='pen')){
+    if(document.activeElement!==el||el.readOnly){
+      e.preventDefault();e.stopImmediatePropagation();if(keyboard)focusText(el);
+    }
+  }else if(kind==='select'&&!keyboard&&lastSelectTap?.el===el&&performance.now()-lastSelectTap.time<800&&!lastSelectTap.valid){
+    e.preventDefault();e.stopImmediatePropagation();
+  }
+},true);
 document.addEventListener('click',e=>{const el=document.activeElement;if(textControl(el)&&!textTarget(e.target)&&!document.querySelector('dialog[data-noggy-text-dialog][open]')&&!panel?.contains(e.target))el.blur()},false);
-window.addEventListener('blur',()=>{penTextTargets.clear();blockedDrawing.clear()});
-
+window.addEventListener('blur',()=>{inputTaps.clear();contacts.clear();blockedDrawing.clear();lastSelectTap=null});
 document.getElementById('openInkTraining')?.addEventListener('click',training);
-document.addEventListener('pointerdown',e=>{if(committing||panel?.contains(e.target)||navigator.maxTouchPoints===0)return;let t=e.target.closest('input,select');if(!eligible(t)&&!numericSelect(t))return;e.preventDefault();e.stopImmediatePropagation();open(t)},true);
-document.addEventListener('click',e=>{if(panel?.contains(e.target)||navigator.maxTouchPoints===0)return;let t=e.target.closest('input,select');if(eligible(t)||numericSelect(t)){e.preventDefault();e.stopImmediatePropagation();if(!panel)open(t)}},true);
-document.addEventListener('focusin',e=>{if(!committing&&!panel&&navigator.maxTouchPoints>0&&eligible(e.target)){let t=e.target;let mode=t.getAttribute('inputmode');t.setAttribute('inputmode','none');t.blur();if(mode===null)t.removeAttribute('inputmode');else t.setAttribute('inputmode',mode);open(t)}},true);
+document.addEventListener('focusin',e=>{
+  if(committing||panel||!touchInputGate||!eligible(e.target))return;
+  const t=e.target;
+  // Native focus must not bypass the tap decision during an ongoing contact.
+  const pending=[...inputTaps.values()].some(x=>x.el===t);
+  const mode=t.getAttribute('inputmode');t.setAttribute('inputmode','none');t.blur();if(mode===null)t.removeAttribute('inputmode');else t.setAttribute('inputmode',mode);
+  if(!pending&&!contacts.size)open(t);
+},true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&panel)close()},true);window.addEventListener('pagehide',close);
 })();
