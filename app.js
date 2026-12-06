@@ -594,7 +594,14 @@ function customParts(){
 }
 function customListMode(){return state.listView==='custom'}
 function customField(id){return customListFields.find(f=>f[0]===id)}
-function customLayout(keys){const count=Math.max(1,keys.length);return {font:Math.max(8,Math.min(14,16-count*.48)),label:Math.max(7,Math.min(10,11-count*.2)),pad:Math.max(0,Math.min(4,5-count*.35)),tracks:keys.map(k=>'minmax(0,'+customField(k)[3]+'fr)').join(' ')}}
+// Reserve more room for free-form notes even when every memo is empty.
+ // Widths depend only on the selected columns, never on per-cut memo contents.
+const customMemoWidths={cut:.72,take:.65,time:.85,mark:.78,camera:1.25,codec:1.25,pos0:1.45,exposure:1.02,setting:3.0,position:3.7,filter:1.25,memo:2.15,photo:1.16};
+function customColumnWeight(key,hasMemo){const standard=customField(key)[3];return hasMemo?(customMemoWidths[key]??standard*.92):standard}
+function customLayout(keys){
+ const count=Math.max(1,keys.length),hasMemo=keys.includes('memo');
+ return {font:Math.max(8,Math.min(14,16-count*.48)),label:Math.max(7,Math.min(10,11-count*.2)),pad:Math.max(0,Math.min(4,5-count*.35)),tracks:keys.map(k=>'minmax(0,'+customColumnWeight(k,hasMemo)+'fr)').join(' ')}
+}
 const customBlank=v=>String(displayBlank(v)??'').trim();
 function customMotion(d,key,unit){const start=customBlank(lPosVal(d,key,unit)),end=customBlank(lPosVal(d,key,unit,true));const move=key==='mm数'&&d['レンズ種別']==='単玉'?false:d[key+' mode']!=='FIX'&&(d[key+' mode']==='MOVE'||!!end);return {start,end:move?end:'',move}}
 function customLensValues(d){
@@ -848,7 +855,8 @@ function fitCustomAlignedGroup(areas,kind){
  }
  if(!plan.rows.length){for(const e of entries){e.inner.style.width=width+'px';e.inner.style.height=height+'px';e.area._customAlignedSignature=signature}return}
  const rows=plan.rows.length,cols=plan.columns.length;
- const base=Math.min(11.5,limit);
+ const memoRoom=!!first.closest('.l-custom-table')?.querySelector('[data-custom-column="memo"]');
+ const base=Math.min(memoRoom?11:11.5,limit);
  const hasResolution=kind==='setting'&&ids.includes('resolution');
  // First measure at a comfortable size; compare a single-line and a split
  // Resolution. Keep one common mode for all cuts to stabilize the text baselines.
@@ -916,11 +924,12 @@ function fitCustomArea(area){
  if(kind==='lens'){fitCustomLens(area,inner,width,height,limit);return}
  if(kind==='filter'){
   inner.style.width=width+'px';inner.style.maxWidth=width+'px';inner.style.height=height+'px';
-  let size=Math.min(13,limit);inner.style.fontSize=size+'px';
+  let size=Math.min(table?.querySelector('[data-custom-column="memo"]')?12:13,limit);inner.style.fontSize=size+'px';
   for(let i=0;i<5;i++){const spans=[...inner.querySelectorAll('.l-compact-text')],w=Math.max(1,...spans.map(x=>x.getBoundingClientRect().width)),h=Math.max(1,...spans.map(x=>x.getBoundingClientRect().height));const ratio=Math.min(1,(width-.3)/w,(height/2-.3)/h);if(ratio>=.999)break;size=Math.max(1,size*ratio);inner.style.fontSize=size+'px'}
   area.title=[...inner.querySelectorAll('.l-custom-filter-row')].map(x=>x.textContent).join('\n');return
  }
- const base=Math.min(kind==='setting'||kind==='position'?12:14,limit),blocks=kind==='position'?[...inner.querySelectorAll('[data-position-block]')]:[],settings=kind==='setting'?[...inner.querySelectorAll('[data-setting-id]')]:[];
+ const memoRoom=!!table?.querySelector('[data-custom-column="memo"]');
+ const base=Math.min(kind==='setting'||kind==='position'?12:memoRoom&&kind==='exposure'?12.5:memoRoom&&kind==='text'?13:14,limit),blocks=kind==='position'?[...inner.querySelectorAll('[data-position-block]')]:[],settings=kind==='setting'?[...inner.querySelectorAll('[data-setting-id]')]:[];
  const plans=kind==='position'?customPositionPlans(blocks.map(x=>Number(x.dataset.lines)||1)):[];
  function position(plan){inner.replaceChildren(...plan.map(([start,end])=>{const col=document.createElement('div');col.className='l-custom-position-col';for(const b of blocks.slice(start,end))col.append(b);return col}))}
  function setting(mode){const rows=[];const res=settings.find(x=>x.dataset.settingId==='resolution'),other=settings.filter(x=>x!==res);if(res)rows.push([res]);if(mode==='stack'){for(const x of other)rows.push([x])}else{for(let i=0;i<other.length;i+=2)rows.push(other.slice(i,i+2))}inner.replaceChildren(...rows.map(items=>{const row=document.createElement('div');row.className='l-custom-setting-row';row.append(...items);return row}));inner.classList.toggle('l-custom-resolution-split',mode==='split')}
