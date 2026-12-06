@@ -267,6 +267,7 @@ listCSS.textContent+='#list .l-export-options{display:grid;grid-template-columns
 `;listCSS.textContent+=`
 #list .l-compact-table .l-cells{grid-template-columns:minmax(0,14fr) minmax(0,17fr) minmax(0,22fr) minmax(0,47fr)}
 
+#list .l-record{touch-action:manipulation}
 #list .l-compact-table .l-cells{width:100%}
 #list .l-compact-table .l-cell{height:60px;box-sizing:border-box;grid-template-rows:15px minmax(0,1fr);overflow:hidden;min-width:0}
 #list .l-compact-table .l-cell small{height:15px;padding:0;box-sizing:border-box;overflow:hidden;line-height:1.1}
@@ -408,6 +409,60 @@ function applyListExportOptions(host){
 function listOrder(){let a=state.records.filter(r=>[r.data['Cut#'],r.data.Take,r.data.Clip,r.data['バミリNo.']].join(' ').toLowerCase().includes(filter.toLowerCase())&&(recordFilter==='all'||(recordFilter==='marked'?r.marked:recordFilter==='unmarked'?!r.marked:Number(recordFilter)===Number(r.color||0))));const cmp=(a,b)=>String(a.data['Cut#']||'').localeCompare(String(b.data['Cut#']||''),undefined,{numeric:true})||String(a.data.Take||'').localeCompare(String(b.data.Take||''),undefined,{numeric:true});if(sort==='asc')a.sort(cmp);if(sort==='desc')a.sort((a,b)=>-cmp(a,b));if(sort==='old'||sort==='reverse')a.sort((a,b)=>{let x=a.createdAt??a.order??state.records.indexOf(a),y=b.createdAt??b.order??state.records.indexOf(b);return sort==='old'?x-y:y-x});return a}
 function lCard(r,detail=false){let c=listColors[detail?0:Number(r.color||0)]||listColors[0],id=esc(r.id),checked=selectedRecords.has(r.id);return '<div class="l-item" data-item="'+id+'">'+(manage&&!detail?'<input class="l-select-record" type="checkbox" aria-label="削除対象" data-select-record="'+id+'" '+(checked?'checked':'')+'>':'')+'<article class="l-record '+(manage&&checked?'l-selected':'')+'" data-record="'+id+'" style="--bg:'+c[1]+';--hd:'+c[2]+';--ct:'+c[3]+';--ln:'+c[4]+'"><div class="l-head">'+(!manage?'<input type="checkbox" aria-label="除外マーク" data-mark="'+id+'" '+(r.marked?'checked':'')+'>':'')+(detail?'<span class="l-cut-title">'+esc(lVal(r.data,'Cut#'))+'</span>':'')+'<span class="grow"></span>'+(!detail&&!manage?'<button aria-label="背景色" data-palette="'+id+'">'+lIcon('palette')+'</button>':'')+'</div>'+(!detail&&palette===r.id&&!manage?'<div class="l-palette">'+listColors.map((c,i)=>'<button aria-label="'+c[0]+'" data-color="'+i+'" data-color-id="'+id+'" style="background:'+c[2]+';border-color:'+c[4]+'">'+(Number(r.color||0)===i?'✓':'')+'</button>').join('')+'</div>':'')+(detail?lSheet(r):compactListMarkup(r))+'</article>'+(manage&&!detail?'<button class="l-grip" aria-label="長押しで並べ替え" data-grip="'+id+'">'+lIcon('grip')+'</button>':'')+'</div>'}
 function openListRecord(id){listScroll=$('list').scrollTop;single=id;palette='';manage=false;selectedRecords.clear();renderList(0)}
+function closeListRecord(){if(single){single='';renderList(listScroll)}}
+function listDoubleTapMatch(first,next){
+  return !!first&&first.id===next.id&&first.type===next.type&&next.time-first.time>=0&&next.time-first.time<=380&&Math.hypot(next.x-first.x,next.y-first.y)<=32;
+}
+// Pointer gestures, rather than synthetic click/dblclick, work with both
+// Apple Pencil and fingers even when the browser suppresses double-tap zoom.
+function bindListDoubleTap(host,record){
+  let pending=null,last=null;
+  const ignored='button,input,select,textarea,a,label,video,audio,dialog,[contenteditable="true"],.l-palette,.l-format-editing,.l-format-toolbar,.d-side,.l-grip';
+  const target=e=>{
+    if(manage||host.hidden||!host.isConnected||host.querySelector('.l-sheet.l-format-editing'))return null;
+    const el=e.target;if(!el?.closest||el.closest(ignored))return null;
+    const card=el.closest('[data-record]');
+    return card&&host.contains(card)?card:null;
+  };
+  const reset=()=>{pending=null;last=null};
+  function down(e){
+    if(pending&&pending.pointer!==e.pointerId){reset();return}
+    if(e.isPrimary===false||e.button!==0){reset();return}
+    const card=target(e);if(!card){reset();return}
+    pending={pointer:e.pointerId,id:card.dataset.record,type:e.pointerType||'mouse',x:e.clientX,y:e.clientY,time:performance.now()};
+  }
+  function move(e){if(pending?.pointer===e.pointerId&&Math.hypot(e.clientX-pending.x,e.clientY-pending.y)>12)reset()}
+  function up(e){
+    if(pending?.pointer!==e.pointerId)return;
+    const start=pending;pending=null;
+    const card=target(e),time=performance.now();
+    if(!card||card.dataset.record!==start.id||time-start.time>450||Math.hypot(e.clientX-start.x,e.clientY-start.y)>12){last=null;return}
+    const hit=document.elementFromPoint(e.clientX,e.clientY);
+    if(!hit||!card.contains(hit)||hit.closest(ignored)){last=null;return}
+    const next={id:start.id,type:start.type,x:e.clientX,y:e.clientY,time};
+    if(!listDoubleTapMatch(last,next)){last=next;return}
+    last=null;
+    if(e.cancelable)e.preventDefault();
+    e.stopPropagation();
+    // Do not let the compatibility click from this completed gesture act on
+    // controls in the screen that replaces the tapped record.
+    let timer;
+    const clear=()=>{clearTimeout(timer);document.removeEventListener('click',swallow,true);document.removeEventListener('pointerdown',clear,true)};
+    const swallow=click=>{if(Math.hypot(click.clientX-next.x,click.clientY-next.y)<=32){click.preventDefault();click.stopImmediatePropagation()}clear()};
+    document.addEventListener('click',swallow,true);
+    document.addEventListener('pointerdown',clear,true);
+    timer=setTimeout(clear,450);
+    if(record)closeListRecord();else openListRecord(next.id);
+  }
+  const cancel=e=>{if(!pending||pending.pointer===e.pointerId)reset()};
+  document.addEventListener('pointerdown',down,true);
+  document.addEventListener('pointermove',move,true);
+  document.addEventListener('pointerup',up,true);
+  document.addEventListener('pointercancel',cancel,true);
+  host.addEventListener('scroll',reset,{capture:true,passive:true});
+  window.addEventListener('blur',reset);
+  host._doubleTapDispose=()=>{document.removeEventListener('pointerdown',down,true);document.removeEventListener('pointermove',move,true);document.removeEventListener('pointerup',up,true);document.removeEventListener('pointercancel',cancel,true);host.removeEventListener('scroll',reset,true);window.removeEventListener('blur',reset);reset();host._doubleTapDispose=null};
+}
 function listSideMarkup(r){const icon=k=>k==='single'||k==='list'?lIcon(k):'<svg viewBox="0 0 24 24" aria-hidden="true">'+({edit:'<path d="m4 16 12-12 4 4-12 12H4zM13 7l4 4"/>',png:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8" cy="8" r="1.5"/><path d="m3 17 6-6 4 4 3-3 5 5"/>',pdf:'<path d="M5 3h9l5 5v13H5zM14 3v5h5M8 15h8M8 18h5"/>',fold:'<path d="m7 8 5-5 5 5m-10 8 5 5 5-5"/>'}[k]||'')+'</svg>';let actions=[['list','modeList','一覧',!r],['single','modeSingle','単独',!!r]];if(r)actions.push(['edit','listFormatEdit','編集',false]);if(!r){actions.push(['edit','manage',manage?'編集完了':'編集',manage]);if(manage){actions.push(['edit','selectAll','全選択／解除',false],['edit','unselect','選択解除',false],['edit','deleteRecords','削除',false])}}if(!manage)actions.push(['png','listPNG','画像保存',false],['pdf','listPDF','PDF保存',false]);return '<div class="d-side no-print" id="listSide"><button class="d-side-toggle" id="listSideToggle" aria-expanded="false" aria-controls="listSideMenu" aria-label="操作メニューを開く"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg><span>操作</span></button><div class="d-side-menu" id="listSideMenu" hidden><div class="d-side-caption">撮影データ一覧<button id="listSideClose" aria-label="閉じる">×</button></div>'+actions.map(([k,target,label,active])=>'<button type="button" data-side-action="'+target+'" class="'+(active?'l-side-current':'')+(target==='deleteRecords'?' d-side-reset':'')+'">'+icon(k)+'<span>'+label+'</span></button>').join('')+'</div></div>'}
 function bindListSide(p){bindMovableSide(p,'list')}
 
@@ -543,16 +598,17 @@ function drawSheetText(ctx,el,root){
   }
 }
 
-function renderList(scroll){let host=$('list');host._formatDispose?.();host._compactDispose?.();host._compactDispose=null;let previous=typeof scroll==='number'?scroll:host.scrollTop,a=listOrder(),r=state.records.find(x=>x.id===single);if(!r)single='';let navRecords=a.some(x=>x.id===single)?a:state.records,idx=navRecords.findIndex(x=>x.id===single);listPhotoURLs.forEach(URL.revokeObjectURL);listPhotoURLs=[];let seq=++listPhotoVersion;listPhotosReady=Promise.resolve();
+function renderList(scroll){let host=$('list');host._formatDispose?.();host._doubleTapDispose?.();host._compactDispose?.();host._compactDispose=null;let previous=typeof scroll==='number'?scroll:host.scrollTop,a=listOrder(),r=state.records.find(x=>x.id===single);if(!r)single='';let navRecords=a.some(x=>x.id===single)?a:state.records,idx=navRecords.findIndex(x=>x.id===single);listPhotoURLs.forEach(URL.revokeObjectURL);listPhotoURLs=[];let seq=++listPhotoVersion;listPhotosReady=Promise.resolve();
 host.innerHTML='<div class="l-title l-controls"><div class="grow"><h1>撮影データ一覧</h1><div class="l-sub">CAMERA DATA LIST</div></div><button id="modeSingle" class="l-mode '+(r?'active':'')+'">'+lIcon('single')+'単独</button><button id="modeList" class="l-mode '+(!r?'active':'')+'">'+lIcon('list')+'一覧</button></div><div class="l-grid"><input class="l-input" id="projectName" aria-label="作品名" placeholder="作品名" value="'+esc(state.project)+'"><input class="l-input" aria-label="撮影日" type="date" id="date" value="'+esc(state.date)+'"></div>'+
 (r?'<div class="l-row l-controls"><select class="l-select grow" id="recordNav">'+navRecords.map(x=>'<option value="'+esc(x.id)+'" '+(x.id===single?'selected':'')+'>'+esc(lVal(x.data,'Cut#')+' / Take '+lVal(x.data,'Take'))+'</option>').join('')+'</select><button class="l-control" id="prevRecord" '+(idx<=0?'disabled':'')+'>〈</button><span class="l-count">'+(idx+1)+'/'+navRecords.length+'</span><button class="l-control" id="nextRecord" '+(idx>=navRecords.length-1?'disabled':'')+'>〉</button></div>':'<div class="l-row l-controls"><input class="l-input grow" id="search" placeholder="Cut# / Take / バミリNo." value="'+esc(filter)+'"><button class="l-control '+(manage?'primary':'')+'" id="manage">'+(manage?'完了':'編集')+'</button></div><div class="l-grid l-controls"><select class="l-select" id="sort"><option value="free">手動順</option><option value="asc">Cut# 昇順</option><option value="desc">Cut# 降順</option><option value="old">転記順</option><option value="reverse">転記順（逆順）</option></select><select class="l-select" id="recordFilter"><option value="all">すべて表示</option><option value="unmarked">マークなし</option><option value="marked">マークあり</option>'+listColors.map((c,i)=>'<option value="'+i+'">'+c[0]+'のみ</option>').join('')+'</select></div>'+
 (manage?'<div class="l-manage"><div class="l-row"><label><input type="checkbox" id="selectAll" '+(a.length&&a.every(x=>selectedRecords.has(x.id))?'checked':'')+'>全選択</label><span class="grow">'+selectedRecords.size+'件選択中</span><button class="l-control" id="unselect">選択解除</button><button class="l-control danger" id="deleteRecords" '+(!selectedRecords.size?'disabled':'')+'>削除</button></div><span>長押しで並べ替え（手動順）</span></div>':'<div class="l-count">'+a.length+'/'+state.records.length+'件表示中</div>'))+
 '<div id="listRecords">'+(r?lCard(r,true):a.map(x=>lCard(x)).join('')||'<p>該当する撮影データはありません。</p>')+'</div>'+(!manage?(r?listExportChoices():'')+(r?'<button id="listFormatEdit" hidden type="button">編集</button>':'')+'<div class="l-export"><button id="listPNG">画像保存</button><button id="listPDF">PDF保存</button></div>':'')+listSideMarkup(r);bindListSide(host);
 $('projectName').oninput=e=>{state.project=e.target.value;save()};$('date').oninput=e=>{state.date=e.target.value;save()};
-$('modeSingle').onclick=()=>{if(!r&&a.length)openListRecord(a[0].id)};$('modeList').onclick=()=>{if(r){single='';renderList(listScroll)}};
+$('modeSingle').onclick=()=>{if(!r&&a.length)openListRecord(a[0].id)};$('modeList').onclick=()=>{if(r)closeListRecord()};
 if(r){$('recordNav').onchange=e=>{single=e.target.value;renderList(0)};$('prevRecord').onclick=()=>{if(idx>0){single=navRecords[idx-1].id;renderList(0)}};$('nextRecord').onclick=()=>{if(idx<navRecords.length-1){single=navRecords[idx+1].id;renderList(0)}};listPhotosReady=(async()=>{let h=$('listPhotos');for(let p of r.photos||[]){try{let blob=await mediaOp('readonly',s=>s.get(p.id));if(seq!==listPhotoVersion||!h.isConnected)return;if(!blob)continue;let url=URL.createObjectURL(blob);listPhotoURLs.push(url);let im=document.createElement('img');im.loading='lazy';im.decoding='async';im.src=url;im.alt=p.name||'添付画像';h.append(im)}catch(e){console.warn(e)}}if(seq===listPhotoVersion&&!h.children.length)h.textContent='−'})()}
 else{$('search').oninput=e=>{filter=e.target.value;selectedRecords.clear();let pos=e.target.selectionStart;renderList(previous);$('search').focus();$('search').setSelectionRange(pos,pos)};$('sort').value=sort;$('sort').onchange=e=>{sort=e.target.value;renderList()};$('recordFilter').value=recordFilter;$('recordFilter').onchange=e=>{recordFilter=e.target.value;selectedRecords.clear();renderList()};$('manage').onclick=()=>{manage=!manage;palette='';selectedRecords.clear();renderList()};if(manage){$('selectAll').onchange=e=>{selectedRecords=new Set(e.target.checked?a.map(x=>x.id):[]);renderList()};$('unselect').onclick=()=>{selectedRecords.clear();renderList()};$('deleteRecords').onclick=()=>{let targets=state.records.filter(x=>selectedRecords.has(x.id));let box=document.createElement('dialog');box.className='l-delete';box.innerHTML='<h2>'+targets.length+'件の撮影データを削除</h2>'+targets.map(x=>'<p>'+esc(lVal(x.data,'Cut#')+' / Take '+lVal(x.data,'Take')+' / '+lVal(x.data,'Clip'))+'</p>').join('')+'<p>撮影データ・備考・添付画像の関連付けを削除します。元に戻せません。</p><label><input type="checkbox">削除するデータと件数を確認しました。</label><div class="l-row"><button data-cancel>キャンセル</button><button class="danger" data-confirm disabled>完全に削除</button></div>';host.append(box);box.querySelector('input').onchange=e=>box.querySelector('[data-confirm]').disabled=!e.target.checked;box.querySelector('[data-cancel]').onclick=()=>box.close();box.querySelector('[data-confirm]').onclick=()=>{state.records=state.records.filter(x=>!selectedRecords.has(x.id));selectedRecords.clear();save();box.close();renderList()};box.onclose=()=>box.remove();box.showModal()}}}
-host.querySelectorAll('[data-record]').forEach(el=>el.onclick=e=>{if(e.target.closest('button,input,.l-palette')||r)return;if(manage){let id=el.dataset.record;selectedRecords.has(id)?selectedRecords.delete(id):selectedRecords.add(id);renderList()}else openListRecord(el.dataset.record)});
+host.querySelectorAll('[data-record]').forEach(el=>el.onclick=e=>{if(e.target.closest('button,input,.l-palette')||r||!manage)return;let id=el.dataset.record;selectedRecords.has(id)?selectedRecords.delete(id):selectedRecords.add(id);renderList()});
+bindListDoubleTap(host,r);
 for(let k of ['mark','palette','select-record'])host.querySelectorAll('[data-'+k+']').forEach(el=>el.onclick=e=>{e.stopPropagation();let id=el.getAttribute('data-'+k),x=state.records.find(v=>v.id===id);if(!x)return;if(k==='mark')x.marked=el.checked;if(k==='palette')palette=palette===id?'':id;if(k==='select-record')el.checked?selectedRecords.add(id):selectedRecords.delete(id);save();renderList()});
 host.querySelectorAll('[data-color]').forEach(el=>el.onclick=e=>{e.stopPropagation();let x=state.records.find(v=>v.id===el.dataset.colorId);if(x)x.color=Number(el.dataset.color);palette='';save();renderList()});
 host.querySelectorAll('[data-grip]').forEach(el=>{let drag=null,timer;const clear=()=>{clearTimeout(timer);host.querySelectorAll('.drag-over,.dragging').forEach(x=>x.classList.remove('drag-over','dragging'))};el.onpointerdown=e=>{if(sort!=='free'){alert('並び順を「手動順」に変更してください');return}e.preventDefault();el.setPointerCapture(e.pointerId);drag={id:el.dataset.grip,active:false,target:null,after:false};timer=setTimeout(()=>{if(drag){drag.active=true;el.closest('.l-item').classList.add('dragging')}},300)};el.onpointermove=e=>{if(!drag?.active)return;let target=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-item]');host.querySelectorAll('.drag-over').forEach(x=>x.classList.remove('drag-over'));if(target&&target.dataset.item!==drag.id){target.classList.add('drag-over');drag.target=target.dataset.item;let b=target.getBoundingClientRect();drag.after=e.clientY>b.top+b.height/2}else drag.target=null;let b=host.getBoundingClientRect();if(e.clientY<b.top+45)host.scrollTop-=12;else if(e.clientY>b.bottom-45)host.scrollTop+=12};el.onpointerup=()=>{let d=drag;drag=null;clear();if(d?.active&&d.target){let a=state.records;a.forEach((x,i)=>{if(x.order===undefined)x.order=i});let x=a.find(x=>x.id===d.id);a.splice(a.indexOf(x),1);let i=a.findIndex(x=>x.id===d.target);a.splice(i+(d.after?1:0),0,x);save();renderList()}};el.onpointercancel=()=>{drag=null;clear()}});
