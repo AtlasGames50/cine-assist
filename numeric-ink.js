@@ -417,7 +417,7 @@ function textControl(el){
 }
 function textTarget(el){const direct=el?.closest?.('input,textarea,[contenteditable="true"],[contenteditable="plaintext-only"]');if(textControl(direct))return direct;const control=el?.closest?.('label')?.control;return textControl(control)?control:null}
 function configureText(el){if(!textControl(el))return;el.lang='ja';if(el.type==='text'||el.type==='search'||el.tagName==='TEXTAREA'||el.isContentEditable)el.setAttribute('inputmode','text')}
-function configureTextTree(root){if(root?.nodeType!==1)return;if(textControl(root))configureText(root);for(const el of root.querySelectorAll('input,textarea,[contenteditable="true"],[contenteditable="plaintext-only"]'))configureText(el)}
+function configureTextTree(root){if(root?.nodeType!==1||root.namespaceURI==='http://www.w3.org/2000/svg')return;if(textControl(root))configureText(root);for(const el of root.querySelectorAll('input,textarea,[contenteditable="true"],[contenteditable="plaintext-only"]'))configureText(el)}
 let textBlurAt=-Infinity;const penTextTargets=new Map(),blockedDrawing=new Set();
 function textEditing(){return textControl(document.activeElement)||!!document.querySelector('dialog[data-noggy-text-dialog][open]')}
 function drawingLocked(){return textEditing()||performance.now()-textBlurAt<350}
@@ -439,7 +439,7 @@ document.addEventListener('pointerdown',e=>{
 document.addEventListener('pointermove',e=>{if(blockedDrawing.has(e.pointerId)){if(e.cancelable)e.preventDefault();e.stopImmediatePropagation()}},true);
 document.addEventListener('pointerup',e=>{
   const el=penTextTargets.get(e.pointerId);penTextTargets.delete(e.pointerId);
-  if(el&&document.activeElement!==el)focusText(el);
+  if(el)focusText(el);
   if(blockedDrawing.delete(e.pointerId)){if(e.cancelable)e.preventDefault();e.stopImmediatePropagation()}
 },true);
 document.addEventListener('pointercancel',e=>{penTextTargets.delete(e.pointerId);blockedDrawing.delete(e.pointerId)},true);
