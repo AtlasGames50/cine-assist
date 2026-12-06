@@ -448,34 +448,35 @@ const touchInputGate=navigator.maxTouchPoints>0;
 function textControl(el){
   if(!el?.matches)return false;
   const writable=!el.disabled&&(!el.readOnly||el.dataset.noggyIdle==='1');
+  if(el.dataset?.noggyJapanese==='1'&&el.matches('input,textarea'))return writable;
   if(el.matches('textarea'))return writable;
   if(el.matches('[contenteditable="true"],[contenteditable="plaintext-only"]'))return true;
   return el.matches('input')&&writable&&['text','search','url','email','password'].includes(el.type)&&!['numeric','decimal','tel','none'].includes(el.inputMode);
 }
 function textTarget(el){const direct=el?.closest?.('input,textarea,[contenteditable="true"],[contenteditable="plaintext-only"]');if(textControl(direct))return direct;const control=el?.closest?.('label')?.control;return textControl(control)?control:null}
-function configureText(el){if(!textControl(el))return;el.lang='ja';if(el.type==='text'||el.type==='search'||el.tagName==='TEXTAREA'||el.isContentEditable)el.setAttribute('inputmode','text')}
+function configureText(el){if(!textControl(el))return;el.lang='ja';if(nativeJapaneseText(el)&&window.NoggyFlick&&el.dataset.noggyNative!=='1'){el.setAttribute('inputmode','none');return}if(el.type==='text'||el.type==='search'||el.tagName==='TEXTAREA'||el.isContentEditable)el.setAttribute('inputmode','text')}
 // Explicit Japanese text controls must remain ordinary editable native controls.
 // Read-only toggling can make iPadOS retain a reduced keyboard instead of opening the IME.
 function nativeJapaneseText(el){return textControl(el)&&el.dataset?.noggyJapanese==='1'}
 function idleInput(el){
   if(!touchInputGate||!el?.matches?.('input,textarea')||el.disabled||el.readOnly&&el.dataset.noggyIdle!=='1')return;
   if(!textControl(el)&&!eligible(el))return;
-  if(nativeJapaneseText(el)){if(el.dataset.noggyIdle==='1'){el.readOnly=false;delete el.dataset.noggyIdle}return}
+  if(nativeJapaneseText(el)){if(window.NoggyFlick&&el.dataset.noggyNative!=='1'){el.dataset.noggyIdle='1';el.readOnly=true;el.setAttribute('inputmode','none')}else if(el.dataset.noggyIdle==='1'){el.readOnly=false;delete el.dataset.noggyIdle}return}
   if(el===document.activeElement&&textControl(el))return;
   el.dataset.noggyIdle='1';el.readOnly=true;
 }
 function configureTextTree(root){if(root?.nodeType!==1||root.namespaceURI==='http://www.w3.org/2000/svg')return;for(const el of [root,...root.querySelectorAll('input,textarea,[contenteditable="true"],[contenteditable="plaintext-only"]')]){configureText(el);idleInput(el)}}
 let textBlurAt=-Infinity;const inputTaps=new Map(),blockedDrawing=new Set(),contacts=new Set();
-function textEditing(){const el=document.activeElement;return (textControl(el)&&!el.readOnly)||!!document.querySelector('dialog[data-noggy-text-dialog][open]')}
+function textEditing(){const el=document.activeElement;return !!window.NoggyFlick?.isOpen()||(textControl(el)&&!el.readOnly)||!!document.querySelector('dialog[data-noggy-text-dialog][open]')}
 function drawingLocked(){return textEditing()||performance.now()-textBlurAt<350}
 let explicitTextFocus=null,lastTextTap=null;
-function focusText(el,explicit=false){if(!textControl(el)||!el.isConnected)return false;configureText(el);if(el.dataset.noggyIdle==='1')el.readOnly=false;if(explicit)explicitTextFocus={el,time:performance.now()};if(nativeJapaneseText(el)){if(el.dataset.noggyIdle==='1')delete el.dataset.noggyIdle;if(document.activeElement!==el)el.focus();return true}try{el.focus({preventScroll:true})}catch{el.focus()}return true}
+function focusText(el,explicit=false){if(!textControl(el)||!el.isConnected)return false;if(nativeJapaneseText(el)&&el.dataset.noggyNative!=='1'&&window.NoggyFlick?.open(el))return true;configureText(el);if(el.dataset.noggyIdle==='1')el.readOnly=false;if(explicit)explicitTextFocus={el,time:performance.now()};if(nativeJapaneseText(el)){if(el.dataset.noggyIdle==='1')delete el.dataset.noggyIdle;if(document.activeElement!==el)el.focus();return true}try{el.focus({preventScroll:true})}catch{el.focus()}return true}
 window.NoggyTextInput={isTextControl:textControl,isTextEditing:textEditing,drawingLocked,focus:focusText};
 configureTextTree(document.documentElement);
 const textObserver=new MutationObserver(records=>{for(const rec of records)for(const node of rec.addedNodes)configureTextTree(node)});
 textObserver.observe(document.documentElement,{childList:true,subtree:true});
-document.addEventListener('focusin',e=>{if(textControl(e.target)){const el=e.target;if(el.dataset.noggyIdle==='1'&&el.readOnly&&[...inputTaps.values()].some(t=>t.el===el)){el.blur();return}configureText(el);if(el.dataset.noggyIdle==='1')el.readOnly=false}},true);
-document.addEventListener('focusout',e=>{if(textControl(e.target)){textBlurAt=performance.now();if(e.target.dataset.noggyIdle==='1')e.target.readOnly=true}},true);
+document.addEventListener('focusin',e=>{if(textControl(e.target)){const el=e.target;if(el.dataset.noggyIdle==='1'&&el.readOnly&&[...inputTaps.values()].some(t=>t.el===el)){el.blur();return}configureText(el);if(nativeJapaneseText(el)&&window.NoggyFlick&&el.dataset.noggyNative!=='1')return;if(el.dataset.noggyIdle==='1')el.readOnly=false}},true);
+document.addEventListener('focusout',e=>{if(textControl(e.target)){textBlurAt=performance.now();if(e.target.dataset.noggyNative==='1'){delete e.target.dataset.noggyNative;if(window.NoggyFlick){e.target.dataset.noggyIdle='1';e.target.readOnly=true;e.target.inputMode='none'}}else if(e.target.dataset.noggyIdle==='1')e.target.readOnly=true}},true);
 // Do not open any handwriting panel or native text keyboard on pointerdown.
 // A short, single-contact tap is confirmed only at pointerup. Native scrolling
 // is never cancelled by touchmove, and a cancelled gesture cannot reopen via click.
@@ -493,7 +494,7 @@ function cancelInputTaps(){for(const t of inputTaps.values())t.cancelled=true}
 document.addEventListener('scroll',cancelInputTaps,{capture:true,passive:true});
 window.addEventListener('scroll',cancelInputTaps,{passive:true});
 document.addEventListener('pointerdown',e=>{
-  if(committing||panel?.contains(e.target)||e.pointerType==='mouse'&&e.button!==0)return;
+  if(committing||panel?.contains(e.target)||e.target.closest?.('[data-noggy-flick]')||e.pointerType==='mouse'&&e.button!==0)return;
   contacts.add(e.pointerId);lastTextTap=null;
   if(contacts.size>1){cancelInputTaps();return}
   const candidate=inputTapTarget(e.target);
@@ -506,7 +507,7 @@ document.addEventListener('pointerdown',e=>{
     }
     inputTaps.set(e.pointerId,{el,kind,x:e.clientX,y:e.clientY,time:performance.now(),cancelled:false});
     // Let the browser pan normally; prevent only the early focus/compatibility mouse event.
-    if(kind!=='select'&&!(kind==='text'&&nativeJapaneseText(el))&&e.cancelable)e.preventDefault();
+    if(kind!=='select'&&!(kind==='text'&&nativeJapaneseText(el)&&(!window.NoggyFlick||el.dataset.noggyNative==='1'))&&e.cancelable)e.preventDefault();
     return;
   }
   if(e.target.closest?.('[data-noggy-drawing]')&&drawingLocked()){
@@ -527,7 +528,7 @@ document.addEventListener('pointerup',e=>{
     const same=!hit||inputTapTarget(hit)?.el===t.el;
     const valid=same&&isInputTap(t,e)&&t.el.isConnected;
     if(t.kind==='select'){lastSelectTap={el:t.el,valid,time:performance.now()};if(!valid&&e.cancelable)e.preventDefault()}
-    else if(t.kind==='text'){lastTextTap={el:t.el,valid,time:performance.now(),pointerType:e.pointerType,x:e.clientX,y:e.clientY};if(valid&&(!nativeJapaneseText(t.el)||e.pointerType==='pen'))focusText(t.el);if(!valid&&nativeJapaneseText(t.el)&&e.cancelable)e.preventDefault()}
+    else if(t.kind==='text'){lastTextTap={el:t.el,valid,time:performance.now(),pointerType:e.pointerType,x:e.clientX,y:e.clientY};if(valid&&(!nativeJapaneseText(t.el)||e.pointerType==='pen'||window.NoggyFlick&&t.el.dataset.noggyNative!=='1'))focusText(t.el);if(!valid&&nativeJapaneseText(t.el)&&e.cancelable)e.preventDefault()}
     else if(valid){
       if(e.cancelable)e.preventDefault();
       if(t.kind==='number'){if(!panel&&!committing)open(t.el)}
@@ -544,12 +545,13 @@ document.addEventListener('pointercancel',e=>{
 // native tap on these editable fields or issue a delayed blur/refocus sequence.
 document.addEventListener('touchend',e=>{
   const tap=lastTextTap,touch=e.changedTouches?.[0];
+  if(window.NoggyFlick&&tap?.el?.dataset.noggyNative!=='1')return;
   if(!tap?.valid||tap.pointerType!=='touch'||!nativeJapaneseText(tap.el)||!touch||e.touches?.length||performance.now()-tap.time>300)return;
   if(Math.hypot(touch.clientX-tap.x,touch.clientY-tap.y)>TAP_MOVE||textTarget(e.target)!==tap.el)return;
   focusText(tap.el);
 },{capture:true,passive:true});
 document.addEventListener('click',e=>{
-  if(committing||panel?.contains(e.target))return;
+  if(committing||panel?.contains(e.target)||e.target.closest?.('[data-noggy-flick]'))return;
   const candidate=inputTapTarget(e.target);if(!candidate)return;
   const {el,kind}=candidate;
   // Pointer clicks cannot be a second activation route after a scroll.
@@ -563,7 +565,7 @@ document.addEventListener('click',e=>{
     const confirmed=recent&&lastTextTap.valid;
     if(nativeJapaneseText(el)){
       if(recent&&!confirmed&&!keyboard){e.preventDefault();e.stopImmediatePropagation();lastTextTap=null;return}
-      if(keyboard||confirmed||document.activeElement===el){focusText(el);lastTextTap=null;return}
+      if(keyboard||confirmed||document.activeElement===el){if(window.NoggyFlick&&el.dataset.noggyNative!=='1')e.preventDefault();focusText(el);lastTextTap=null;return}
       // No tracked pointer (accessibility or Safari native event): allow its default action.
       return;
     }
