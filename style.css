@@ -293,3 +293,6 @@ html[data-noggy-landscape="1"]{--na-title-size:18px;--na-heading-height:34px;--n
 html[data-noggy-landscape="1"] body>main>section.page:is(#diagram,#files) :is(.diagram-header,.file-header){margin:0}
 html[data-noggy-landscape="1"] body>main>section.page:is(#data,#list,#diagram,#files) :is(.d-title-name,.l-title>.grow,.diagram-header>.grow,.note-title)>h1{font-size:var(--na-title-size)}
 }
+
+/* Keep empty text fields visually blank without removing accessible labels or keyboard captions. */
+@media screen{input::placeholder,textarea::placeholder{color:transparent!important;opacity:0!important}}
