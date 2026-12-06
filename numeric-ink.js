@@ -357,6 +357,7 @@ function preferredInkChoice(t){
     // Factor stores shutter speed as denominator, Data stores the full fraction.
     const speed=opts.some(o=>/^1\/[0-9.]+$/.test(o.value)||/^1\/[0-9.]+$/.test(o.textContent.trim()));
     if(speed)return {value:key?'1/50':'50',align:'start',denominator:50};
+    return {value:'172.8',align:'center'};
   }
   return null;
 }
