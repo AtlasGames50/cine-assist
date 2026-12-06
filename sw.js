@@ -1,4 +1,4 @@
-const CACHE='cine-assist-dev-195';
+const CACHE='cine-assist-dev-196';
 const ASSETS=['./','./index.html','./style.css','./app.js','./numeric-ink.js','./flick-keyboard.js','./joyo-dictionary.js','./names-surnames.js','./names-given-a.js','./names-given-b.js','./manual.html','./manifest.json','./noggy-logo.svg','./noggy-icon-180-v3.png','./noggy-icon-192-v3.png','./noggy-icon-512-v3.png','./factor/index.html','./factor/icon-192.png','./factor/icon-512.png','./factor/manifest.json'];
 const PDF=['https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.mjs','https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.mjs'];
 const url=u=>new URL(u,self.registration.scope).href;
@@ -9,7 +9,7 @@ self.addEventListener('install',e=>e.waitUntil((async()=>{
 })()));
 // Do not force activation while a previous version is in use.
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
- const keys=(await caches.keys()).filter(k=>k.startsWith('cine-assist-dev-')&&k!==CACHE).sort((a,b)=>Number(b.split('-').pop())-Number(a.split('-').pop()));
+ const keys=(await caches.keys()).filter(k=>/^cine-assist-dev-\d+$/.test(k)&&Number(k.split('-').pop())<Number(CACHE.split('-').pop())).sort((a,b)=>Number(b.split('-').pop())-Number(a.split('-').pop()));
  let retained=false;
  for(const k of keys){const c=await caches.open(k);const complete=(await Promise.all(ASSETS.filter(a=>!a.includes('noggy-')).map(a=>c.match(url(a))))).every(Boolean);if(complete&&!retained){retained=true;continue}await caches.delete(k)}
  await self.clients.claim();
@@ -32,7 +32,7 @@ self.addEventListener('fetch',e=>{
  try{const response=await fetch(req);if(pdf&&response.ok){try{await c.put(req,response.clone())}catch(err){}}return response}catch(err){
  if(pdf)return Response.error();
  // Only use complete previous releases as a last-resort fallback.
- const keys=(await caches.keys()).filter(k=>k.startsWith('cine-assist-dev-')&&k!==CACHE).sort((a,b)=>Number(b.split('-').pop())-Number(a.split('-').pop()));
+ const keys=(await caches.keys()).filter(k=>/^cine-assist-dev-\d+$/.test(k)&&Number(k.split('-').pop())<Number(CACHE.split('-').pop())).sort((a,b)=>Number(b.split('-').pop())-Number(a.split('-').pop()));
  for(const k of keys){const old=await caches.open(k);if(!(await Promise.all(ASSETS.filter(a=>!a.includes('noggy-')).map(a=>old.match(url(a))))).every(Boolean))continue;const fallback=await old.match(req);if(fallback)return fallback}
  return Response.error();
  }
