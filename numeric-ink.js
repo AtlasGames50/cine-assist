@@ -184,75 +184,117 @@ function el(tag,style,txt){let e=document.createElement(tag);e.style.cssText=sty
 function button(txt,fn){let b=el('button','min-height:38px;border:1px solid #b8ced0;border-radius:7px;background:#fff;color:#17343e;font:inherit;padding:5px;cursor:pointer',txt);b.type='button';b.onclick=fn;return b}
 function bindInkSurface(c,ctx,getStrokes,onStart=()=>{}){
   const win=c.ownerDocument.defaultView;
-  let current=null,lastPen=-Infinity;
+  let current=null;
   c.dataset.inkSurface='1';
+  c.style.touchAction='none';
   c.style.webkitUserSelect='none';
   c.style.webkitTouchCallout='none';
   c.style.overscrollBehavior='contain';
-  const now=()=>win.performance.now();
   const prevent=e=>{if(e.cancelable)e.preventDefault()};
   const point=(e,r)=>[(e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height];
-  function reset(){
-    const old=current;current=null;delete c.dataset.inkActive;
-    if(old)try{if(c.hasPointerCapture(old.id))c.releasePointerCapture(old.id)}catch{}
+  const rect=()=>{const r=c.getBoundingClientRect();return r.width&&r.height?r:null};
+  function release(old){
+    if(old?.source==='pointer')try{if(c.hasPointerCapture(old.id))c.releasePointerCapture(old.id)}catch{}
   }
-  function drawDot(p){
-    ctx.fillStyle='#37898b';ctx.beginPath();ctx.arc(...p,2,0,Math.PI*2);ctx.fill();
+  function reset(){
+    const old=current;current=null;delete c.dataset.inkActive;release(old);
+  }
+  function dot(p){ctx.fillStyle='#37898b';ctx.beginPath();ctx.arc(...p,2,0,Math.PI*2);ctx.fill()}
+  function begin(e,id,type,source){
+    const r=rect();if(!r)return;
+    const p=point(e,r);if(!p.every(Number.isFinite))return;
+    reset();onStart();const stroke=[p];getStrokes().push(stroke);
+    current={id,type,source,stroke,last:p};c.dataset.inkActive='1';dot(p);
   }
   function append(e,final=false){
     if(!current)return;
-    const r=c.getBoundingClientRect();if(!r.width||!r.height)return;
-    let events=[];
-    try{events=e.getCoalescedEvents?.()||[]}catch{}
+    const r=rect();if(!r)return;
+    let events=[];try{events=e.getCoalescedEvents?.()||[]}catch{}
     const a=current.stroke;
+    ctx.strokeStyle='#37898b';ctx.lineWidth=3;ctx.lineCap='round';ctx.lineJoin='round';
     for(const sample of [...events,e]){
-      const p=point(sample,r),q=a.at(-1);
-      if(!p.every(Number.isFinite)||Math.hypot(p[0]-q[0],p[1]-q[1])<(final?1:2))continue;
-      ctx.strokeStyle='#37898b';ctx.lineWidth=3;ctx.lineCap='round';ctx.lineJoin='round';
-      ctx.beginPath();ctx.moveTo(...q);ctx.lineTo(...p);ctx.stroke();
-      // Bound recognition memory without ever stopping visible drawing.
-      if(a.length>=500){const tail=a.at(-1);const reduced=a.filter((_,i)=>i%2===0);if(reduced.at(-1)!==tail)reduced.push(tail);a.splice(0,a.length,...reduced)}
+      const p=point(sample,r),q=current.last;
+      if(!p.every(Number.isFinite)||Math.hypot(p[0]-q[0],p[1]-q[1])<(final?0.01:0.5))continue;
+      ctx.beginPath();ctx.moveTo(...q);ctx.lineTo(...p);ctx.stroke();current.last=p;
+      // Render fine movements immediately; keep recognition samples independent.
+      const last=a.at(-1);
+      if(Math.hypot(p[0]-last[0],p[1]-last[1])<(final?0.01:2))continue;
+      if(a.length>=500){const tail=a.at(-1),reduced=a.filter((_,i)=>i%2===0);if(reduced.at(-1)!==tail)reduced.push(tail);a.splice(0,a.length,...reduced)}
       a.push(p);
     }
+    if(final&&Math.hypot(current.last[0]-a.at(-1)[0],current.last[1]-a.at(-1)[1])>0)a.push(current.last);
   }
   function down(e){
     if(e.pointerType==='mouse'&&e.button!==0)return;
-    if(e.pointerType==='touch'&&(current?.type==='pen'||now()-lastPen<650)){prevent(e);return}
-    if(current&&e.pointerType!=='pen'&&current.type!=='mouse'){prevent(e);return}
-    if(e.pointerType==='pen')lastPen=now();
-    const r=c.getBoundingClientRect();if(!r.width||!r.height)return;
-    const p=point(e,r);if(!p.every(Number.isFinite))return;
-    prevent(e);e.stopPropagation();reset();
-    onStart();
-    const stroke=[p];getStrokes().push(stroke);
-    current={id:e.pointerId,type:e.pointerType,stroke};c.dataset.inkActive='1';
-    drawDot(p);try{c.setPointerCapture(e.pointerId)}catch{}
+    prevent(e);e.stopPropagation();
+    // Never reject the next stroke just because a pen was used recently.
+    if(current?.source==='touch'&&e.pointerType!=='pen')return;
+    if(current?.type==='pen'&&e.pointerType==='touch')return;
+    begin(e,e.pointerId,e.pointerType,'pointer');
+    if(current)try{c.setPointerCapture(e.pointerId)}catch{}
   }
   function move(e){
-    if(!current||e.pointerId!==current.id)return;
-    if(e.pointerType==='pen')lastPen=now();
+    if(current?.source!=='pointer'||e.pointerId!==current.id)return;
     if(e.pointerType==='mouse'&&e.buttons===0){reset();return}
     prevent(e);append(e);
   }
   function end(e){
-    if(!current||e.pointerId!==current.id)return;
-    if(current.type==='pen')lastPen=now();
+    if(current?.source!=='pointer'||e.pointerId!==current.id)return;
     if(e.type==='pointerup'){prevent(e);append(e,true)}
     reset();
   }
   function lost(e){
-    // A lost capture is not an end of contact: window handlers still receive it.
-    // The next pen down can recover even if the OS never sent a matching up.
-    if(current?.id===e.pointerId&&current.type==='pen')lastPen=now();
+    // Capture can disappear without the physical contact ending.
+    // Window pointer listeners or the native Touch stream can keep drawing.
+  }
+  const touchType=t=>t.touchType==='stylus'?'pen':'touch';
+  const touchList=e=>Array.from(e.changedTouches||[]);
+  function touchStart(e){
+    prevent(e);e.stopPropagation();
+    const list=touchList(e);
+    const t=list.find(t=>touchType(t)==='pen')||list[0];if(!t)return;
+    const type=touchType(t);
+    if(current?.source==='touch'){
+      if(current.id===t.identifier)return;
+      const stillDown=Array.from(e.touches||[]).some(q=>q.identifier===current.id);
+      if(stillDown&&(current.type==='pen'||type!=='pen'))return;
+    }
+    if(current?.source==='pointer'){
+      if(current.type==='pen'&&type!=='pen')return;
+      // Safari can send both pointerdown and touchstart for one contact.
+      // Adopt that existing stroke rather than adding a duplicate dot.
+      const r=rect(),p=r&&point(t,r),q=current.last;
+      if(p&&Math.hypot(p[0]-q[0],p[1]-q[1])<=12&&(current.type===type||type==='pen')){
+        const old=current;current={...old,id:t.identifier,type,source:'touch'};release(old);return;
+      }
+    }
+    begin(t,t.identifier,type,'touch');
+  }
+  function touchMove(e){
+    if(current?.source!=='touch')return;
+    const t=touchList(e).find(t=>t.identifier===current.id);if(!t)return;
+    prevent(e);append(t);
+  }
+  function touchEnd(e){
+    if(current?.source!=='touch')return;
+    const t=touchList(e).find(t=>t.identifier===current.id);if(!t)return;
+    if(e.type==='touchend'){prevent(e);append(t,true)}
+    reset();
   }
   function blur(){reset()}
+  function visibility(){if(c.ownerDocument.hidden)reset()}
   c.addEventListener('pointerdown',down,{passive:false});
   c.addEventListener('lostpointercapture',lost);
+  c.addEventListener('touchstart',touchStart,{passive:false});
   win.addEventListener('pointermove',move,{capture:true,passive:false});
   win.addEventListener('pointerup',end,{capture:true,passive:false});
   win.addEventListener('pointercancel',end,true);
+  win.addEventListener('touchmove',touchMove,{capture:true,passive:false});
+  win.addEventListener('touchend',touchEnd,{capture:true,passive:false});
+  win.addEventListener('touchcancel',touchEnd,true);
   win.addEventListener('blur',blur);
-  return {reset,dispose(){reset();c.removeEventListener('pointerdown',down);c.removeEventListener('lostpointercapture',lost);win.removeEventListener('pointermove',move,true);win.removeEventListener('pointerup',end,true);win.removeEventListener('pointercancel',end,true);win.removeEventListener('blur',blur)}};
+  c.ownerDocument.addEventListener('visibilitychange',visibility);
+  return {reset,dispose(){reset();c.removeEventListener('pointerdown',down);c.removeEventListener('lostpointercapture',lost);c.removeEventListener('touchstart',touchStart);win.removeEventListener('pointermove',move,true);win.removeEventListener('pointerup',end,true);win.removeEventListener('pointercancel',end,true);win.removeEventListener('touchmove',touchMove,true);win.removeEventListener('touchend',touchEnd,true);win.removeEventListener('touchcancel',touchEnd,true);win.removeEventListener('blur',blur);c.ownerDocument.removeEventListener('visibilitychange',visibility)}};
 }
 function open(t){close();target=t;let select=t instanceof HTMLSelectElement;value=select?'':t.value;panel=el('div','position:fixed;inset:0;z-index:2147483646;background:#0004;display:flex;align-items:center;justify-content:center;padding:8px;box-sizing:border-box');panel.onclick=e=>{if(e.target===panel)close()};let card=el('section','background:#f5f9fa;color:#17343e;border:1px solid #9dbdbf;border-radius:14px;padding:12px;width:min(760px,100%);max-height:90dvh;overflow:auto;box-sizing:border-box;box-shadow:0 8px 30px #0003;font:14px system-ui');card.setAttribute('role','dialog');card.setAttribute('aria-label','数値入力');let head=el('div','display:flex;align-items:center;justify-content:space-between;margin-bottom:8px');head.append(el('strong','',t.getAttribute('aria-label')||'数値入力'),button('閉じる',close));card.append(head);let body=el('div','display:grid;grid-template-columns:minmax(0,1fr) minmax(105px,35%);gap:10px;align-items:start');if(innerWidth<450)body.style.gridTemplateColumns='1fr';let left=el('div','min-width:0;display:grid;gap:6px');left.append(el('strong','','手書き入力（横書き）'));canvas=el('canvas','width:100%;height:clamp(100px,22vh,170px);display:block;touch-action:none;user-select:none;background:#fff;border:1px solid #a9c8ca;border-radius:8px;box-sizing:border-box');left.append(canvas);display=el('div','font-size:26px;min-height:34px;overflow-wrap:anywhere;color:#237e84;font-variant-numeric:tabular-nums',value||'—');left.append(el('span','','入力値'),display);error=el('div','color:#a33;min-height:16px');left.append(error);let edit=el('div','display:grid;gap:5px;border-top:1px solid #d2e1e2;padding-top:6px');edit.append(el('span','font-weight:600','修正値（数字入力）'));let correction=el('div','font-size:22px;min-height:30px;border:1px solid #a9c8ca;border-radius:7px;padding:4px 8px;background:white;color:#237e84',value||'—');correction.dataset.inkCorrection='1';edit.append(correction);let keys=el('div','display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px');for(let k of ['7','8','9','−','⌫','4','5','6','＋','全消去','1','2','3','0','.','/'])keys.append(button(k,()=>{let base=corrected?value:'';if(k==='⌫'&&!corrected)base=value;corrected=true;show(k==='全消去'?'':k==='⌫'?base.slice(0,-1):base+({'−':'-','＋':'+'}[k]||k))}));edit.append(keys);left.append(edit);let actions=el('div','display:grid;grid-template-columns:repeat(3,1fr);gap:6px');actions.append(button('クリア',()=>{wipe();corrected=false;lastGroups=[];lastResult='';show('')}),button('認識',()=>{if(strokes.length)recognize()}),button('確定',()=>{if(strokes.length&&!corrected)recognize();commit(value)}));actions.lastChild.style.background='#37898b';actions.lastChild.style.color='white';left.append(actions);left.append(button('修正した筆跡を学習',()=>{if(!strokes.length){error.textContent='学習する筆跡を書いてください';return}if(!value.length||!numericOption(value)||!Array.from(value).every(c=>alphabet.includes(c))){error.textContent='正しい数値を入力してください';return}if(!confirm('入力値 '+value+' と筆跡を登録しますか？'))return;try{addSequence(value,strokes);if(value.length===1)addSample(value,strokes);else {const aligned=decodeInk(strokes,profile(),value);if(aligned)Array.from(value).forEach((c,i)=>addSample(c,aligned.groups[i]))}corrected=true;error.textContent='学習しました'}catch{error.textContent='保存できませんでした'}}));let right=el('div','min-width:0;display:grid;gap:5px');if(select){right.append(el('strong','','候補一覧'));let list=el('div','display:grid;gap:3px;max-height:42dvh;overflow:auto;touch-action:pan-y');for(let o of t.options){let b=button(o.textContent,()=>commit(o.value,true));b.disabled=o.disabled;if(o.selected)b.style.background='#dceeee';list.append(b)}right.append(list)}else{right.style.display='none';body.style.gridTemplateColumns='1fr'}body.append(left,right);card.append(body);panel.append(card);document.body.append(panel);let r=canvas.getBoundingClientRect();canvas.width=Math.max(1,Math.round(r.width));canvas.height=Math.max(1,Math.round(r.height));ctx=canvas.getContext('2d');canvas._inkBinding=bindInkSurface(canvas,ctx,()=>strokes,()=>{clearTimeout(timer);corrected=false;show('');lastGroups=[];lastResult=''})}
 function viewSamples(){let overlay=el('div','position:fixed;inset:0;z-index:2147483647;background:#0006;display:grid;place-items:center;padding:10px');let card=el('section','background:#f5f9fa;color:#17343e;width:min(720px,100%);max-height:90dvh;overflow:auto;border-radius:12px;padding:12px;box-sizing:border-box');overlay.append(card);document.body.append(overlay);let head=el('div','display:flex;justify-content:space-between;align-items:center');head.append(el('strong','','学習データ一覧'),button('閉じる',()=>overlay.remove()));card.append(head);let filter=el('select','margin:8px 0;min-height:36px');for(let k of ['すべて','複数桁',...alphabet]){let o=el('option','',k);o.value=k;filter.append(o)}card.append(filter);let list=el('div','display:grid;grid-template-columns:repeat(auto-fill,minmax(115px,1fr));gap:8px');card.append(list);function render(){list.replaceChildren();let d=profile(),items=[];for(let [k,a] of Object.entries(d.samples))a.forEach((f,i)=>items.push({k,f,i,seq:false}));(d.sequences||[]).forEach((t,i)=>items.push({k:t.v,f:t.f,i,seq:true}));for(let t of items.filter(t=>filter.value==='すべて'||filter.value==='複数桁'&&t.k.length>1||filter.value===t.k)){let tile=el('div','border:1px solid #b8ced0;border-radius:8px;background:white;padding:6px;display:grid;gap:4px');tile.append(el('strong','',t.k));let c=el('canvas','width:100%;height:65px');c.width=120;c.height=65;let p=c.getContext('2d');p.fillStyle='#37898b';for(let [x,y] of t.f){p.beginPath();p.arc(60+x*55,32+y*55,1.6,0,7);p.fill()}tile.append(c,button('削除',()=>{if(!confirm('この筆跡を削除しますか？'))return;let d=profile();if(t.seq)d.sequences.splice(t.i,1);else d.samples[t.k].splice(t.i,1);store(d);render()}));list.append(tile)}if(!list.children.length)list.append(el('span','','登録なし'))}filter.onchange=render;render()}
