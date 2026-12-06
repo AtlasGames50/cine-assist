@@ -25,7 +25,7 @@ function score(a,b){
   }
   return directed(a,b)+directed(b,a);
 }
-const numericOption=v=>/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:\/\d+(?:\.\d+)?)?$/.test(v);const numericSelect=e=>e instanceof HTMLSelectElement&&!e.disabled&&(['mm数','END mm数/Z値'].includes(e.dataset.dselect)||(Array.from(e.options).some(o=>numericOption(o.value))&&Array.from(e.options).every(o=>numericOption(o.value)||['','__clear__','__manual__','__current_manual__','manual'].includes(o.value))));const eligible=e=>e instanceof HTMLInputElement&&!e.disabled&&(!e.readOnly||e.dataset.noggyIdle==='1')&&(e.type==='number'||['numeric','decimal'].includes(e.inputMode));
+const numericOption=v=>/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:\/\d+(?:\.\d+)?)?$/.test(v);const numericSelect=e=>e instanceof HTMLSelectElement&&!e.disabled&&!e.hasAttribute('data-cut-hour')&&!e.hasAttribute('data-cut-minute')&&(['mm数','END mm数/Z値'].includes(e.dataset.dselect)||(Array.from(e.options).some(o=>numericOption(o.value))&&Array.from(e.options).every(o=>numericOption(o.value)||['','__clear__','__manual__','__current_manual__','manual'].includes(o.value))));const eligible=e=>e instanceof HTMLInputElement&&!e.disabled&&(!e.readOnly||e.dataset.noggyIdle==='1')&&(e.type==='number'||['numeric','decimal'].includes(e.inputMode));
 
 let panel=null,target=null,canvas=null,ctx=null,strokes=[],active=null,timer=0,value='',display=null,error=null,committing=false;
 function close(){stopRecognition(true);inkReady=false;canvas?._inkBinding?.dispose();lastGroups=[];lastResult='';corrected=false;clearTimeout(timer);panel?.remove();panel=null;target=null;canvas=null;ctx=null;strokes=[];active=null}
