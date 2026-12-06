@@ -53,10 +53,9 @@ function open(target){
   function saved(){try{const x=JSON.parse(localStorage.getItem(savedKey)||'[]');return Array.isArray(x)?x.filter(v=>typeof v==='string'):[]}catch{return []}}
   function showSymbols(which,force=false){if(!force&&!symbolPanel.hidden&&symbolPanel.dataset.kind===which){symbolPanel.hidden=true;return}symbolPanel.dataset.kind=which;symbolPanel.hidden=false;symbolPanel.replaceChildren();
     if(which==='saved'){const items=saved();symbolPanel.append(el('small','','登録文字'));for(const v of items){symbolPanel.append(btn(v,()=>{insert(v);symbolPanel.hidden=true}),btn('×',()=>{try{localStorage.setItem(savedKey,JSON.stringify(saved().filter(x=>x!==v)));showSymbols('saved',true)}catch{}}))}symbolPanel.append(btn('入力中の文字を登録',()=>{const v=(segment()||value).trim();if(!v)return;try{localStorage.setItem(savedKey,JSON.stringify([...new Set([v,...saved()])].slice(0,100)));showSymbols('saved',true)}catch{}}))}
-    else for(const v of ['😀','😊','😂','👍','🙏','✨','⭐','❤️','☀️','🌙','☁️','☔','🎬','🎥','📷','💡','✅','⚠️','❌','🔴','🟢','🔵'])symbolPanel.append(btn(v,()=>{insert(v);symbolPanel.hidden=true}))
   }
   function currentVariants(){const ch=Array.from(value.slice(0,pos)).at(-1)||'',h=hira(ch),group=variants.find(g=>g.includes(h));if(pos<=readingStart||!group)return ['☻','','','',''];const adapt=x=>x?(h===ch?x:kata(x)):'';return ['゛゜小',adapt(Array.from(group).find(x=>'がぎぐげござじずぜぞだぢづでどばびぶべぼゔ'.includes(x))),adapt(Array.from(group).find(x=>'ぱぴぷぺぽ'.includes(x))),adapt(Array.from(group).find(x=>'ぁぃぅぇぉっゃゅょゎ'.includes(x))),adapt(group[0])]}
-  function syncKeys(){if(variantKey){const chars=currentVariants();variantKey.querySelector('.nf-center').textContent=chars[0];variantKey.setAttribute('aria-label',chars[0]==='☻'?'登録文字':'濁点・半濁点・小文字')}if(spaceKey)spaceKey.textContent=segment()?'次候補':'空白';if(returnKey)returnKey.textContent=segment()?'確定':'↩'}
+  function syncKeys(){if(variantKey){const chars=currentVariants();variantKey.querySelector('.nf-center').textContent=chars[0];variantKey.setAttribute('aria-label',chars[0]==='☻'?'登録文字':'濁点・半濁点・小文字')}if(spaceKey)spaceKey.textContent=segment()?'次候補':'空白';if(returnKey)returnKey.textContent=segment()?'確定':multiline?'改行':'完了'}
   function flick(chars,label=chars[0],hint='',extra='',handler=null){
     const b=btn(' ',()=>{},'nf-key '+extra);b.replaceChildren();b.setAttribute('aria-label',label+'：'+chars.filter(Boolean).join(' '));const middle=el('span','nf-center',label);b.append(middle);if(hint)middle.append(el('small','nf-hint',hint));
     let overlay=null;function clear(){overlay?.remove();overlay=null;b.classList.remove('nf-active');grid.classList.remove('nf-flicking')}
@@ -73,7 +72,7 @@ function open(target){
     const keys=data.map(row=>mode==='latin'?flick(row,row.filter(Boolean).join(''),'','nf-latin'):mode==='number'?flick(row,row[0],row.slice(1).filter(Boolean).join(' '),'nf-number'):flick(row,row[0]+(row[0]==='わ'?'̲':'')));
     const tool=(txt,fn,cls='')=>btn(txt,fn,'nf-key nf-tool '+cls);
     const side=(label,fn,active=false)=>tool(label,fn,'nf-side'+(active?' nf-mode-current':''));
-    returnKey=tool('↩',confirmOrReturn,'nf-return');
+    returnKey=tool(multiline?'改行':'完了',confirmOrReturn,'nf-return');
     spaceKey=side('空白',convertOrSpace);
     let lowerLeft,lowerMiddle;
     if(mode==='number'){lowerLeft=flick(brackets,'()[]','','nf-latin');lowerMiddle=keys[9]}
@@ -81,7 +80,8 @@ function open(target){
     else{
       variantKey=flick(['☻'],'☻','','nf-side',{chars:currentVariants,apply:ch=>{if(ch==='☻')showSymbols('saved');else if(ch==='゛゜小')alter();else{const prev=Array.from(value.slice(0,pos)).at(-1);if(prev){candidateIndex=-1;replace(pos-prev.length,pos,ch)}}}});lowerLeft=variantKey;lowerMiddle=keys[9]
     }
-    grid.append(side('☆123',()=>changeMode('number'),mode==='number'),keys[0],keys[1],keys[2],side('⌫',remove),side('ABC',()=>changeMode('latin'),mode==='latin'),keys[3],keys[4],keys[5],spaceKey,side('あいう',()=>changeMode('kana'),mode==='kana'||mode==='kata'),keys[6],keys[7],keys[8],returnKey,side('☺',()=>showSymbols('emoji')),lowerLeft,lowerMiddle,keys[10]);syncKeys()
+    const closeKey=tool('×',()=>finish('commit'),'nf-close');closeKey.setAttribute('aria-label','入力内容を保持してキーボードを閉じる');
+    grid.append(side('☆123',()=>changeMode('number'),mode==='number'),keys[0],keys[1],keys[2],side('⌫',remove),side('ABC',()=>changeMode('latin'),mode==='latin'),keys[3],keys[4],keys[5],spaceKey,side('あいう',()=>changeMode('kana'),mode==='kana'||mode==='kata'),keys[6],keys[7],keys[8],returnKey,closeKey,lowerLeft,lowerMiddle,keys[10]);syncKeys()
   }
   function finish(action){if(done)return;done=true;session=null;try{dialog.close()}catch{}dialog.remove();
     if(!target.isConnected)return;
