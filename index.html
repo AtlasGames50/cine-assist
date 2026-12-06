@@ -202,7 +202,7 @@ run.onclick=async()=>{if(busy)return;lock(true);progress.textContent='作業内�
  try{
   // Yield a paint before cleanup, avoiding a frozen-looking modal.
   await new Promise(resolve=>setTimeout(resolve,40));
-  const result=window.NoggyCleanTransient();
+  const result=await window.NoggyCleanTransient();
   progress.textContent='古いキャッシュを確認しています。';
   const cache=await cleanCaches();
   const summary='画像プレビュー '+result.photos+'件 / PDFプレビュー '+result.pdfPreviews+'件\n古いキャッシュ '+(cache.ok?cache.deleted+'件':'確認できませんでした');
