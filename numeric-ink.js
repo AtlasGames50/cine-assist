@@ -9,8 +9,22 @@ templates['8'].push('8,0 4,2 1,5 3,8 7,10 9,8 8,5 4,3 2,1 6,0','9,0 3,4 0,8 3,10
 templates['4'].push('8,0 1,6 10,6|8,1 8,10');
 const box=s=>{let p=s.flat(),x=p.map(p=>p[0]),y=p.map(p=>p[1]);return [Math.min(...x),Math.min(...y),Math.max(...x),Math.max(...y)]};
 function features(s){let [x,y,X,Y]=box(s),w=X-x,h=Y-y,m=Math.max(w,h,1),p=[];for(let a of s){if(a.length===1)p.push(a[0]);for(let i=1;i<a.length;i++){let u=a[i-1],v=a[i],n=Math.max(1,Math.ceil(Math.hypot(v[0]-u[0],v[1]-u[1])/m*24));for(let j=0;j<=n;j++)p.push([u[0]+(v[0]-u[0])*j/n,u[1]+(v[1]-u[1])*j/n])}}return p.map(q=>[(q[0]-x-w/2)/m,(q[1]-y-h/2)/m])}
-const bank=Object.entries(templates).flatMap(([c,ss])=>ss.filter(Boolean).map(s=>[c,features(s.split('|').map(a=>a.split(' ').map(p=>p.split(',').map(Number))))]));
-function score(a,b){const d=(p,q)=>p.reduce((s,v)=>s+Math.min(...q.map(w=>(v[0]-w[0])**2+(v[1]-w[1])**2)),0)/p.length;return d(a,b)+d(b,a)}
+function score(a,b){
+  function directed(from,to){
+    let sum=0;
+    for(const [x,y] of from){
+      let nearest=Infinity;
+      for(const [u,v] of to){
+        const d=(x-u)**2+(y-v)**2;
+        if(d<nearest)nearest=d;
+        if(nearest===0)break;
+      }
+      sum+=nearest;
+    }
+    return sum/from.length;
+  }
+  return directed(a,b)+directed(b,a);
+}
 const numericOption=v=>/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:\/\d+(?:\.\d+)?)?$/.test(v);const numericSelect=e=>e instanceof HTMLSelectElement&&!e.disabled&&Array.from(e.options).some(o=>numericOption(o.value))&&Array.from(e.options).every(o=>numericOption(o.value)||['','__clear__','__manual__','__current_manual__','manual'].includes(o.value));const eligible=e=>e instanceof HTMLInputElement&&!e.disabled&&!e.readOnly&&(e.type==='number'||['numeric','decimal'].includes(e.inputMode));
 
 let panel=null,target=null,canvas=null,ctx=null,strokes=[],active=null,timer=0,value='',display=null,error=null,committing=false;
@@ -24,20 +38,120 @@ const profileKey='noggy-ink-profile-v1',alphabet='0123456789.+-';let lastGroups=
 function profile(){try{let p=JSON.parse(localStorage.getItem(profileKey)||'{"enabled":true,"samples":{}}');delete p.samples['/'];return p}catch{return {enabled:true,samples:{}}}}
 function sequenceSample(g){let f=features(g);return f.filter((_,i)=>i%Math.max(1,Math.ceil(f.length/160))===0)}
 function addSequence(v,g){let p=profile();(p.sequences??=[]).push({v,f:sequenceSample(g)});p.sequences=p.sequences.slice(-200);store(p)}
-function sequenceMatch(g){let p=profile();if(!p.enabled||!p.sequences?.length)return null;let f=sequenceSample(g),b=box(g),ratio=(b[2]-b[0])/Math.max(1,b[3]-b[1]);let rank=p.sequences.filter(t=>typeof t.v==='string'&&Array.isArray(t.f)&&t.f.length).map(t=>[t.v,score(f,t.f)]).sort((a,b)=>a[1]-b[1]);return rank[0]&&rank[0][1]<.009?rank[0][0]:null}
+function sequenceMatch(g){let p=profile();if(!p.enabled||!p.sequences?.length)return null;let f=sequenceSample(g);let rank=p.sequences.filter(t=>typeof t.v==='string'&&Array.isArray(t.f)&&t.f.length).map(t=>[t.v,score(f,t.f)]).sort((a,b)=>a[1]-b[1]);let first=rank[0],other=rank.find(t=>t[0]!==first[0]);return first&&first[1]<.0007&&(!other||first[1]<other[1]*.6)?first[0]:null}
 function store(p){localStorage.setItem(profileKey,JSON.stringify(p))}
 function sample(g){return features(g).filter((_,i,a)=>i%Math.max(1,Math.ceil(a.length/64))===0)}
 function addSample(c,g){let p=profile();(p.samples[c]??=[]).push(sample(g));if(p.samples[c].length>100)p.samples[c].shift();store(p)}
 function personal(g){let p=profile();if(!p.enabled)return null;let f=sample(g),rank=Object.entries(p.samples).filter(([c,a])=>alphabet.includes(c)&&a.length).map(([c,a])=>[c,Math.min(...a.map(t=>score(f,t)))]).sort((a,b)=>a[1]-b[1]);return rank[0]&&rank[0][1]<.045?rank[0][0]:null}
-function recognize(){if(!panel||!strokes.length)return;corrected=false;
-const ordered=strokes.slice().sort((a,b)=>box([a])[0]-box([b])[0]);const sizes=ordered.map(a=>{let b=box([a]);return b[3]-b[1]}).filter(h=>h>12).sort((a,b)=>a-b);const H=sizes[Math.floor(sizes.length/2)]||30;const B=box(strokes);const data=profile();
-function classify(g){let b=box(g),w=b[2]-b[0],h=b[3]-b[1],f=sample(g);let r={};for(let [c,t] of bank){let d=score(f,t);r[c]=Math.min(r[c]??Infinity,d)}if(data.enabled)for(let [c,a] of Object.entries(data.samples)){if(!alphabet.includes(c)||!a.length)continue;let d=Math.min(...a.map(t=>score(f,t)));r[c]=Math.min(r[c]??Infinity,d*.72)}if(g.length===1&&Math.max(w,h)<H*.22&&b[3]>B[1]+H*.55)return [['.',.001]];delete r['.'];if(h>H*.32||w<H*.16)delete r['-'];if(g.length<2||h<H*.25||w<H*.2)delete r['+'];if(h<H*.35)for(let c of '0123456789')r[c]=(r[c]??1)+.07;if(w>H*1.1)for(let c of '0123456789')r[c]=(r[c]??1)+.12;return Object.entries(r).sort((a,b)=>a[1]-b[1]).slice(0,4)}
-let dp=Array.from({length:ordered.length+1},()=>[]);dp[0]=[{v:'',cost:0,groups:[]}];for(let i=0;i<ordered.length;i++){for(let n=1;n<=Math.min(4,ordered.length-i);n++){let g=ordered.slice(i,i+n),b=box(g);if(n>1){let valid=true;for(let j=1;j<n;j++){let a=box(g.slice(0,j)),z=box([g[j]]);if(z[0]>a[2]+H*.08||Math.min(a[3],z[3])-Math.max(a[1],z[1])< -H*.1)valid=false}if(!valid)continue}let rank=classify(g);for(let prev of dp[i])for(let [c,d] of rank){if((c==='+'||c==='-')&&prev.v.length||c==='.'&&prev.v.includes('.'))continue;let cost=prev.cost+d+.012;if(i+n<ordered.length){let z=box([ordered[i+n]]);if(z[0]<b[2]-H*.08)cost+=.035}dp[i+n].push({v:prev.v+c,cost,groups:[...prev.groups,g]})}dp[i+n].sort((a,b)=>a.cost-b.cost);dp[i+n]=dp[i+n].slice(0,16)}}let best=dp.at(-1).find(a=>numericOption(a.v))||dp.at(-1)[0];lastGroups=best?.groups||[];let result=best?.v||'';let seq=sequenceMatch(strokes);if(seq&&(!result||seq.length===result.length))result=seq;lastResult=result;show(result)}
-function applyInput(t,v){if(t.type==='number'&&/^1\/\d+(\.\d+)?$/.test(v)&&/shv$/.test(t.id))v=v.slice(2);let prev=t.value;t.value=v;if(v&&t.value===''||!t.validity.valid){t.value=prev;return false}t.dispatchEvent(new Event('input',{bubbles:true}));return true}
+// Compare pen paths as well as their point clouds. Keep the aspect ratio as
+// a separate feature so a narrow 6 has the same turns as a wider 6.
+function penShape(group) {
+  const [x,y,X,Y]=box(group), h=Math.max(1,Y-y), w=Math.max(1,X-x);
+  const paths=group.map(stroke=>{
+    const points=stroke.map(([u,v])=>[(u-x)/Math.max(w,.26*h),(v-y)/Math.max(h,.26*w)]);
+    const distance=[0];
+    for(let i=1;i<points.length;i++)distance.push(distance[i-1]+Math.hypot(points[i][0]-points[i-1][0],points[i][1]-points[i-1][1]));
+    let j=1;
+    return Array.from({length:20},(_,i)=>{
+      const pos=distance.at(-1)*i/19;
+      while(j<points.length-1&&distance[j]<pos)j++;
+      if(!distance[j])return points[0];
+      const t=(pos-distance[j-1])/(distance[j]-distance[j-1]||1);
+      return points[j-1].map((v,k)=>v+t*(points[j][k]-v));
+    });
+  });
+  return {paths,ratio:w/h,cloud:paths.flat()};
+}
+templates['5'].push('0,0 8,0|0,0 0,5 4,4 7,5 8,7 7,9 4,10 1,9');
+templates['7'].push('0,0 8,0 3,10|2,5 7,5');
+templates['1'].push('4,0 2,10','3,0 4,10','1,2 3,0 2,10','0,2 2,0 3,10');
+const pathBank=Object.entries(templates).flatMap(([c,forms])=>forms.filter(Boolean).map(form=>[
+  c,penShape(form.split('|').map(s=>s.split(' ').map(p=>p.split(',').map(Number))))
+]));
+function pathDistance(a,b) {
+  const delta=(u,v)=>(u[0]-v[0])**2+(u[1]-v[1])**2;
+  function compare(p,q){
+    let forward=0,reverse=0;
+    for(let i=0;i<p.length;i++){forward+=delta(p[i],q[i]);reverse+=delta(p[i],q[p.length-1-i])}
+    return Math.min(forward,reverse)/p.length;
+  }
+  const cloud=score(a.cloud,b.cloud);
+  let order=cloud+.075;
+  if(a.paths.length===b.paths.length){
+    order=a.paths.reduce((sum,p)=>sum+Math.min(...b.paths.map(q=>compare(p,q))),0)/a.paths.length;
+  }
+  return .50*cloud+.30*order+.006*Math.min(4,Math.log(Math.max(.08,a.ratio)/Math.max(.08,b.ratio))**2);
+}
+function decodeInk(ink,data,label='') {
+  const parts=ink.map(s=>({s,b:box([s])})).sort((a,b)=>a.b[0]-b.b[0]);
+  const heights=parts.map(p=>p.b[3]-p.b[1]).sort((a,b)=>b-a);
+  const H=Math.max(2,heights[Math.floor((heights.length-1)*.25)]);
+  const bottoms=parts.filter(p=>p.b[3]-p.b[1]>=H*.65).map(p=>p.b[3]).sort((a,b)=>a-b);
+  const baseline=bottoms[Math.floor(bottoms.length/2)]??box(ink)[3];
+  const dots=parts.map(({b})=>ink.length>1&&Math.max(b[2]-b[0],b[3]-b[1])<.26*H&&b[3]>baseline-.38*H);
+  const dp=Array.from({length:parts.length+1},()=>new Map());
+  dp[0].set('',{v:'',cost:0,groups:[]});
+  for(let i=0;i<parts.length;i++){
+    if(!dp[i].size)continue;
+    for(let n=1;n<=Math.min(4,parts.length-i);n++){
+      const segment=parts.slice(i,i+n),group=segment.map(p=>p.s),b=box(group);
+      const w=b[2]-b[0],h=b[3]-b[1];
+      if(n>1){
+        if(dots.slice(i,i+n).some(Boolean))break;
+        const prev=box(group.slice(0,-1)),next=segment.at(-1).b;
+        if(next[0]>prev[2]+.08*H)break;
+        // Two complete upright strokes side by side usually belong to separate digits.
+        if(next[0]>=prev[2]-.045*H && next[3]-next[1]>.64*H && prev[3]-prev[1]>.64*H)break;
+      }
+      let ranks={};
+      if(dots[i])ranks['.']=0;
+      else if(n===1&&w>.19*H&&h<Math.min(.34*H,.45*w)&&i===0&&parts.length>1)ranks['-']=0;
+      else{
+        const shape=penShape(group),f=sample(group);
+        for(const [c,t] of pathBank){
+          if(c==='-'||c==='+'&&(i!==0||n!==2))continue;
+          ranks[c]=Math.min(ranks[c]??Infinity,pathDistance(shape,t));
+        }
+        if(data.enabled)for(const [c,examples] of Object.entries(data.samples)){
+          if(!examples.length||!Object.hasOwn(ranks,c))continue;
+          const d=Math.min(...examples.map(t=>score(f,t)));
+          if(d<.009)ranks[c]=Math.min(ranks[c],.84*d);
+        }
+      }
+      const nearGap=segment.slice(1).filter((p,j)=>p.b[0]>=Math.max(...segment.slice(0,j+1).map(q=>q.b[2]))-.015*H).length;
+      for(const prev of dp[i].values())for(const [c,d] of Object.entries(ranks)){
+        if(label&&label[prev.v.length]!==c)continue;
+        if(c==='.'&&prev.v.includes('.'))continue;
+        const v=prev.v+c;
+        const overlap=i+n<parts.length?Math.max(0,(b[2]-parts[i+n].b[0])/H-.04):0;
+        const cost=prev.cost+d+.034*nearGap+.003+Math.min(.12,overlap*.22);
+        // Only grammar state affects future costs. Forced alignment also tracks label position.
+        const key=(v.includes('.')?'dot':'int')+(label?v.length:'');
+        const dest=dp[i+n];
+        if(!dest.has(key)||cost<dest.get(key).cost)dest.set(key,{v,cost,groups:[...prev.groups,group]});
+      }
+    }
+  }
+  return [...dp.at(-1).values()].filter(p=>label?p.v===label:numericOption(p.v)).sort((a,b)=>a.cost-b.cost)[0];
+}
+function recognize(){
+  if(!panel||!strokes.length)return;
+  corrected=false;
+  const data=profile(), best=decodeInk(strokes,data);
+  lastGroups=best?.groups||[];
+  lastResult=best?.v||'';
+  const seq=sequenceMatch(strokes);
+  if(seq&&seq!==lastResult){
+    const aligned=decodeInk(strokes,data,seq);
+    lastResult=seq;lastGroups=aligned?.groups||[];
+  }
+  show(lastResult);
+}
+function applyInput(t,v){if(t.type==='number'&&/^1\/\d+(\.\d+)?$/.test(v)&&/shv$/.test(t.id))v=v.slice(2);if(t.type==='number'&&v.startsWith('+'))v=v.slice(1);let prev=t.value;t.value=v;if(v&&t.value===''||!t.validity.valid){t.value=prev;return false}t.dispatchEvent(new Event('input',{bubbles:true}));return true}
 function commit(v,option=false){let t=target;if(!t?.isConnected){close();return}if(!option&&v&&!numericOption(v)){error.textContent='数値を確認してください';return}committing=true;try{if(t instanceof HTMLSelectElement){let opts=Array.from(t.options),match=opts.find(o=>o.value===v)||(!option&&v&&!v.includes('/')?opts.find(o=>numericOption(o.value)&&Number(o.value)===Number(v)):null),manual=opts.find(o=>['manual','__manual__'].includes(o.value));if(!match&&!manual){error.textContent='候補にない数値です';return}let key=t.dataset.dselect,id=t.id;t.value=(match||manual).value;t.dispatchEvent(new Event('change',{bubbles:true}));if(!match){let input=key?Array.from(document.querySelectorAll('[data-dfield]')).find(e=>e.dataset.dfield===key):document.getElementById(id.replace(/p$/,'v'));if(input&&!applyInput(input,v)){error.textContent='入力範囲を確認してください';return}}if(option&&match===manual){close();let input=key?Array.from(document.querySelectorAll('[data-dfield]')).find(e=>e.dataset.dfield===key):document.getElementById(id.replace(/p$/,'v'));if(input)open(input);return}}else if(!applyInput(t,v)){error.textContent='入力範囲を確認してください';return}close()}finally{committing=false}}
 function el(tag,style,txt){let e=document.createElement(tag);e.style.cssText=style||'';if(txt!==undefined)e.textContent=txt;return e}
 function button(txt,fn){let b=el('button','min-height:38px;border:1px solid #b8ced0;border-radius:7px;background:#fff;color:#17343e;font:inherit;padding:5px;cursor:pointer',txt);b.type='button';b.onclick=fn;return b}
-function open(t){close();target=t;let select=t instanceof HTMLSelectElement;value=select?'':t.value;panel=el('div','position:fixed;inset:0;z-index:2147483646;background:#0004;display:flex;align-items:center;justify-content:center;padding:8px;box-sizing:border-box');panel.onclick=e=>{if(e.target===panel)close()};let card=el('section','background:#f5f9fa;color:#17343e;border:1px solid #9dbdbf;border-radius:14px;padding:12px;width:min(760px,100%);max-height:90dvh;overflow:auto;box-sizing:border-box;box-shadow:0 8px 30px #0003;font:14px system-ui');card.setAttribute('role','dialog');card.setAttribute('aria-label','数値入力');let head=el('div','display:flex;align-items:center;justify-content:space-between;margin-bottom:8px');head.append(el('strong','',t.getAttribute('aria-label')||'数値入力'),button('閉じる',close));card.append(head);let body=el('div','display:grid;grid-template-columns:minmax(0,1fr) minmax(105px,35%);gap:10px;align-items:start');if(innerWidth<450)body.style.gridTemplateColumns='1fr';let left=el('div','min-width:0;display:grid;gap:6px');left.append(el('strong','','手書き入力（横書き）'));canvas=el('canvas','width:100%;height:clamp(100px,22vh,170px);display:block;touch-action:none;user-select:none;background:#fff;border:1px solid #a9c8ca;border-radius:8px;box-sizing:border-box');left.append(canvas);display=el('div','font-size:26px;min-height:34px;overflow-wrap:anywhere;color:#237e84;font-variant-numeric:tabular-nums',value||'—');left.append(el('span','','入力値'),display);error=el('div','color:#a33;min-height:16px');left.append(error);let edit=el('div','display:grid;gap:5px;border-top:1px solid #d2e1e2;padding-top:6px');edit.append(el('span','font-weight:600','修正値（数字入力）'));let correction=el('div','font-size:22px;min-height:30px;border:1px solid #a9c8ca;border-radius:7px;padding:4px 8px;background:white;color:#237e84',value||'—');correction.dataset.inkCorrection='1';edit.append(correction);let keys=el('div','display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px');for(let k of ['7','8','9','−','⌫','4','5','6','＋','全消去','1','2','3','0','.','/'])keys.append(button(k,()=>{let base=corrected?value:'';if(k==='⌫'&&!corrected)base=value;corrected=true;show(k==='全消去'?'':k==='⌫'?base.slice(0,-1):base+({'−':'-','＋':'+'}[k]||k))}));edit.append(keys);left.append(edit);let actions=el('div','display:grid;grid-template-columns:repeat(3,1fr);gap:6px');actions.append(button('クリア',()=>{wipe();corrected=false;lastGroups=[];lastResult='';show('')}),button('認識',()=>{if(strokes.length)recognize()}),button('確定',()=>{if(strokes.length&&!corrected)recognize();commit(value)}));actions.lastChild.style.background='#37898b';actions.lastChild.style.color='white';left.append(actions);left.append(button('修正した筆跡を学習',()=>{if(!strokes.length){error.textContent='学習する筆跡を書いてください';return}if(!value.length||!numericOption(value)||!Array.from(value).every(c=>alphabet.includes(c))){error.textContent='正しい数値を入力してください';return}if(!confirm('入力値 '+value+' と筆跡を登録しますか？'))return;try{addSequence(value,strokes);if(value.length===1)addSample(value,strokes);else if(value.length===lastGroups.length&&lastResult.length===lastGroups.length)Array.from(value).forEach((c,i)=>addSample(c,lastGroups[i]));corrected=true;error.textContent='学習しました'}catch{error.textContent='保存できませんでした'}}));let right=el('div','min-width:0;display:grid;gap:5px');if(select){right.append(el('strong','','候補一覧'));let list=el('div','display:grid;gap:3px;max-height:42dvh;overflow:auto;touch-action:pan-y');for(let o of t.options){let b=button(o.textContent,()=>commit(o.value,true));b.disabled=o.disabled;if(o.selected)b.style.background='#dceeee';list.append(b)}right.append(list)}else{right.style.display='none';body.style.gridTemplateColumns='1fr'}body.append(left,right);card.append(body);panel.append(card);document.body.append(panel);let r=canvas.getBoundingClientRect();canvas.width=Math.max(1,Math.round(r.width));canvas.height=Math.max(1,Math.round(r.height));ctx=canvas.getContext('2d');function draw(){ctx.clearRect(0,0,canvas.width,canvas.height);ctx.strokeStyle='#37898b';ctx.fillStyle='#37898b';ctx.lineWidth=3;ctx.lineCap='round';ctx.lineJoin='round';for(let s of strokes){ctx.beginPath();ctx.moveTo(...s[0]);for(let p of s.slice(1))ctx.lineTo(...p);ctx.stroke();if(s.length===1){ctx.beginPath();ctx.arc(...s[0],2,0,7);ctx.fill()}}}function point(e){let r=canvas.getBoundingClientRect();return [(e.clientX-r.left)*canvas.width/r.width,(e.clientY-r.top)*canvas.height/r.height]}canvas.onpointerdown=e=>{if(active!==null)return;e.preventDefault();e.stopPropagation();clearTimeout(timer);corrected=false;active=e.pointerId;strokes.push([point(e)]);try{canvas.setPointerCapture(e.pointerId)}catch{}draw()};canvas.onpointermove=e=>{if(active!==e.pointerId)return;e.preventDefault();let s=strokes.at(-1),p=point(e),q=s.at(-1);if(s.length<500&&Math.hypot(p[0]-q[0],p[1]-q[1])>=2){s.push(p);draw()}};canvas.onpointerup=e=>{if(active!==e.pointerId)return;e.preventDefault();active=null;/* recognition is explicit to avoid blocking pen input */};canvas.onlostpointercapture=()=>{active=null};canvas.onpointercancel=()=>{active=null;/* recognition is explicit to avoid blocking pen input */}}
+function open(t){close();target=t;let select=t instanceof HTMLSelectElement;value=select?'':t.value;panel=el('div','position:fixed;inset:0;z-index:2147483646;background:#0004;display:flex;align-items:center;justify-content:center;padding:8px;box-sizing:border-box');panel.onclick=e=>{if(e.target===panel)close()};let card=el('section','background:#f5f9fa;color:#17343e;border:1px solid #9dbdbf;border-radius:14px;padding:12px;width:min(760px,100%);max-height:90dvh;overflow:auto;box-sizing:border-box;box-shadow:0 8px 30px #0003;font:14px system-ui');card.setAttribute('role','dialog');card.setAttribute('aria-label','数値入力');let head=el('div','display:flex;align-items:center;justify-content:space-between;margin-bottom:8px');head.append(el('strong','',t.getAttribute('aria-label')||'数値入力'),button('閉じる',close));card.append(head);let body=el('div','display:grid;grid-template-columns:minmax(0,1fr) minmax(105px,35%);gap:10px;align-items:start');if(innerWidth<450)body.style.gridTemplateColumns='1fr';let left=el('div','min-width:0;display:grid;gap:6px');left.append(el('strong','','手書き入力（横書き）'));canvas=el('canvas','width:100%;height:clamp(100px,22vh,170px);display:block;touch-action:none;user-select:none;background:#fff;border:1px solid #a9c8ca;border-radius:8px;box-sizing:border-box');left.append(canvas);display=el('div','font-size:26px;min-height:34px;overflow-wrap:anywhere;color:#237e84;font-variant-numeric:tabular-nums',value||'—');left.append(el('span','','入力値'),display);error=el('div','color:#a33;min-height:16px');left.append(error);let edit=el('div','display:grid;gap:5px;border-top:1px solid #d2e1e2;padding-top:6px');edit.append(el('span','font-weight:600','修正値（数字入力）'));let correction=el('div','font-size:22px;min-height:30px;border:1px solid #a9c8ca;border-radius:7px;padding:4px 8px;background:white;color:#237e84',value||'—');correction.dataset.inkCorrection='1';edit.append(correction);let keys=el('div','display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px');for(let k of ['7','8','9','−','⌫','4','5','6','＋','全消去','1','2','3','0','.','/'])keys.append(button(k,()=>{let base=corrected?value:'';if(k==='⌫'&&!corrected)base=value;corrected=true;show(k==='全消去'?'':k==='⌫'?base.slice(0,-1):base+({'−':'-','＋':'+'}[k]||k))}));edit.append(keys);left.append(edit);let actions=el('div','display:grid;grid-template-columns:repeat(3,1fr);gap:6px');actions.append(button('クリア',()=>{wipe();corrected=false;lastGroups=[];lastResult='';show('')}),button('認識',()=>{if(strokes.length)recognize()}),button('確定',()=>{if(strokes.length&&!corrected)recognize();commit(value)}));actions.lastChild.style.background='#37898b';actions.lastChild.style.color='white';left.append(actions);left.append(button('修正した筆跡を学習',()=>{if(!strokes.length){error.textContent='学習する筆跡を書いてください';return}if(!value.length||!numericOption(value)||!Array.from(value).every(c=>alphabet.includes(c))){error.textContent='正しい数値を入力してください';return}if(!confirm('入力値 '+value+' と筆跡を登録しますか？'))return;try{addSequence(value,strokes);if(value.length===1)addSample(value,strokes);else {const aligned=decodeInk(strokes,profile(),value);if(aligned)Array.from(value).forEach((c,i)=>addSample(c,aligned.groups[i]))}corrected=true;error.textContent='学習しました'}catch{error.textContent='保存できませんでした'}}));let right=el('div','min-width:0;display:grid;gap:5px');if(select){right.append(el('strong','','候補一覧'));let list=el('div','display:grid;gap:3px;max-height:42dvh;overflow:auto;touch-action:pan-y');for(let o of t.options){let b=button(o.textContent,()=>commit(o.value,true));b.disabled=o.disabled;if(o.selected)b.style.background='#dceeee';list.append(b)}right.append(list)}else{right.style.display='none';body.style.gridTemplateColumns='1fr'}body.append(left,right);card.append(body);panel.append(card);document.body.append(panel);let r=canvas.getBoundingClientRect();canvas.width=Math.max(1,Math.round(r.width));canvas.height=Math.max(1,Math.round(r.height));ctx=canvas.getContext('2d');function draw(){ctx.clearRect(0,0,canvas.width,canvas.height);ctx.strokeStyle='#37898b';ctx.fillStyle='#37898b';ctx.lineWidth=3;ctx.lineCap='round';ctx.lineJoin='round';for(let s of strokes){ctx.beginPath();ctx.moveTo(...s[0]);for(let p of s.slice(1))ctx.lineTo(...p);ctx.stroke();if(s.length===1){ctx.beginPath();ctx.arc(...s[0],2,0,7);ctx.fill()}}}function point(e){let r=canvas.getBoundingClientRect();return [(e.clientX-r.left)*canvas.width/r.width,(e.clientY-r.top)*canvas.height/r.height]}canvas.onpointerdown=e=>{if(active!==null)return;e.preventDefault();e.stopPropagation();clearTimeout(timer);corrected=false;active=e.pointerId;strokes.push([point(e)]);try{canvas.setPointerCapture(e.pointerId)}catch{}draw()};canvas.onpointermove=e=>{if(active!==e.pointerId)return;e.preventDefault();let s=strokes.at(-1),p=point(e),q=s.at(-1);if(s.length<500&&Math.hypot(p[0]-q[0],p[1]-q[1])>=2){s.push(p);draw()}};canvas.onpointerup=e=>{if(active!==e.pointerId)return;e.preventDefault();const s=strokes.at(-1),p=point(e),q=s.at(-1);if(Math.hypot(p[0]-q[0],p[1]-q[1])>=1){s.push(p);draw()}active=null;/* recognition is explicit to avoid blocking pen input */};canvas.onlostpointercapture=()=>{active=null};canvas.onpointercancel=()=>{active=null;/* recognition is explicit to avoid blocking pen input */}}
 function viewSamples(){let overlay=el('div','position:fixed;inset:0;z-index:2147483647;background:#0006;display:grid;place-items:center;padding:10px');let card=el('section','background:#f5f9fa;color:#17343e;width:min(720px,100%);max-height:90dvh;overflow:auto;border-radius:12px;padding:12px;box-sizing:border-box');overlay.append(card);document.body.append(overlay);let head=el('div','display:flex;justify-content:space-between;align-items:center');head.append(el('strong','','学習データ一覧'),button('閉じる',()=>overlay.remove()));card.append(head);let filter=el('select','margin:8px 0;min-height:36px');for(let k of ['すべて','複数桁',...alphabet]){let o=el('option','',k);o.value=k;filter.append(o)}card.append(filter);let list=el('div','display:grid;grid-template-columns:repeat(auto-fill,minmax(115px,1fr));gap:8px');card.append(list);function render(){list.replaceChildren();let d=profile(),items=[];for(let [k,a] of Object.entries(d.samples))a.forEach((f,i)=>items.push({k,f,i,seq:false}));(d.sequences||[]).forEach((t,i)=>items.push({k:t.v,f:t.f,i,seq:true}));for(let t of items.filter(t=>filter.value==='すべて'||filter.value==='複数桁'&&t.k.length>1||filter.value===t.k)){let tile=el('div','border:1px solid #b8ced0;border-radius:8px;background:white;padding:6px;display:grid;gap:4px');tile.append(el('strong','',t.k));let c=el('canvas','width:100%;height:65px');c.width=120;c.height=65;let p=c.getContext('2d');p.fillStyle='#37898b';for(let [x,y] of t.f){p.beginPath();p.arc(60+x*55,32+y*55,1.6,0,7);p.fill()}tile.append(c,button('削除',()=>{if(!confirm('この筆跡を削除しますか？'))return;let d=profile();if(t.seq)d.sequences.splice(t.i,1);else d.samples[t.k].splice(t.i,1);store(d);render()}));list.append(tile)}if(!list.children.length)list.append(el('span','','登録なし'))}filter.onchange=render;render()}
 function training(){close();let overlay=el('div','position:fixed;inset:0;z-index:2147483647;background:#0005;display:grid;place-items:center;padding:10px');let card=el('section','background:#f5f9fa;color:#17343e;width:min(680px,100%);max-height:90dvh;overflow:auto;border-radius:14px;padding:14px;box-sizing:border-box;display:grid;gap:8px');overlay.append(card);document.body.append(overlay);let selected='0',ink=[],pid=null;let head=el('div','display:flex;justify-content:space-between;align-items:center');head.append(el('strong','','筆跡学習'),button('閉じる',()=>overlay.remove()));card.append(head);let grid=el('div','display:grid;grid-template-columns:repeat(7,1fr);gap:4px');card.append(grid);let prompt=el('strong','font-size:20px'),progress=el('div',''),msg=el('div','');card.append(prompt);let practice=el('div','display:flex;gap:4px;flex-wrap:wrap');for(let k of ['23.976','47.952','59.94','800','5600','-0.3','+10','-5','2.8','12800'])practice.append(button(k,()=>{selected=k;reset();refresh()}));card.append(practice);let c=el('canvas','width:100%;height:180px;touch-action:none;background:white;border:1px solid #a9c8ca;border-radius:8px');card.append(c,progress,msg);let r=c.getBoundingClientRect();c.width=Math.round(r.width);c.height=Math.round(r.height);let p=c.getContext('2d');function reset(){ink=[];pid=null;p.clearRect(0,0,c.width,c.height)}function refresh(){let data=profile();grid.replaceChildren();for(let k of alphabet){let b=button(k+' '+(data.samples[k]?.length||0)+'/10',()=>{selected=k;reset();refresh()});if(k===selected)b.style.background='#dceeee';grid.append(b)}prompt.textContent='「'+selected+'」を普段どおりに書いてください';progress.textContent='初期学習 '+Array.from(alphabet).reduce((n,k)=>n+Math.min(10,data.samples[k]?.length||0),0)+'/130';toggle.textContent='個人筆跡：'+(data.enabled?'ON':'OFF')}
 function pt(e){let r=c.getBoundingClientRect();return [(e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height]}c.onpointerdown=e=>{if(pid!==null)return;e.preventDefault();pid=e.pointerId;ink.push([pt(e)]);try{c.setPointerCapture(pid)}catch{};p.fillStyle='#37898b';let [x,y]=ink.at(-1)[0];p.beginPath();p.arc(x,y,2,0,7);p.fill()};c.onpointermove=e=>{if(pid!==e.pointerId)return;let a=ink.at(-1),q=pt(e),prev=a.at(-1);if(Math.hypot(q[0]-prev[0],q[1]-prev[1])<2)return;a.push(q);p.strokeStyle='#37898b';p.lineWidth=3;p.lineCap='round';p.beginPath();p.moveTo(...prev);p.lineTo(...q);p.stroke()};c.onpointerup=c.onpointercancel=c.onlostpointercapture=()=>{pid=null};let row=el('div','display:flex;gap:6px;flex-wrap:wrap');let toggle=button('',()=>{let d=profile();d.enabled=!d.enabled;store(d);refresh()});row.append(button('学習データ一覧',viewSamples),button('書き直す',reset),button('学習して次へ',()=>{if(!ink.length)return;try{if(selected.length>1)addSequence(selected,ink);else addSample(selected,ink);reset();if(selected.length===1&&profile().samples[selected].length>=10)selected=alphabet[(alphabet.indexOf(selected)+1)%alphabet.length];refresh();msg.textContent='保存しました'}catch{msg.textContent='保存できませんでした'}}),toggle,button('この文字をリセット',()=>{if(confirm('この文字の学習を削除しますか？')){let d=profile();delete d.samples[selected];store(d);refresh()}}),button('全リセット',()=>{if(confirm('全筆跡を削除しますか？')){store({enabled:true,samples:{}});refresh()}}),button('書き出し',()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(profile())],{type:'application/json'}));a.download='noggy-ink-profile.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}),button('読み込み',()=>{let f=document.createElement('input');f.type='file';f.accept='.json,application/json';f.onchange=async()=>{try{let d=JSON.parse(await f.files[0].text());if(d.samples)delete d.samples['/'];if(d.sequences&&(!Array.isArray(d.sequences)||d.sequences.length>200||d.sequences.some(t=>typeof t.v!=='string'||!numericOption(t.v)||!Array.isArray(t.f)||!t.f.length||t.f.length>160||t.f.some(q=>!Array.isArray(q)||q.length!==2||q.some(v=>!Number.isFinite(v)||Math.abs(v)>1)))))throw Error();if(typeof d.enabled!=='boolean'||!d.samples||Object.entries(d.samples).some(([k,a])=>!alphabet.includes(k)||!Array.isArray(a)||a.length>100||a.some(t=>!Array.isArray(t)||!t.length||t.length>64||t.some(q=>!Array.isArray(q)||q.length!==2||q.some(v=>!Number.isFinite(v)||Math.abs(v)>1)))))throw Error();if(confirm('学習データを置き換えますか？')){store(d);refresh()}}catch{msg.textContent='読み込みできませんでした'}};f.click()}));card.append(row);refresh()}
