@@ -283,9 +283,12 @@ listCSS.textContent+='#list .l-export-options{display:grid;grid-template-columns
 @media(max-width:480px){#list .l-compact-table .l-cells{grid-template-columns:minmax(0,13fr) minmax(0,15fr) minmax(0,22fr) minmax(0,50fr)}#list .l-compact-folded .l-cells{grid-template-columns:repeat(3,minmax(0,1fr))}#list .l-compact-table .l-compact-value{font-size:12px}#list .l-compact-table .l-compact-part{font-size:10px}}
 #list .l-compact-table.l-compact-has-exposure .l-cells{grid-template-columns:minmax(0,11fr) minmax(0,13fr) minmax(0,18fr) minmax(0,29fr) minmax(0,29fr)}
 #list .l-compact-table.l-compact-folded.l-compact-has-exposure .l-cells{grid-template-columns:minmax(0,17fr) minmax(0,20fr) minmax(0,25fr) minmax(0,38fr)}
-#list .l-compact-exposure-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));min-height:0;overflow:hidden}
-#list .l-compact-exposure-grid .l-compact-part{font-size:11px;font-weight:500}
-@media(max-width:480px){#list .l-compact-table.l-compact-has-exposure .l-cells{grid-template-columns:minmax(0,10fr) minmax(0,12fr) minmax(0,16fr) minmax(0,31fr) minmax(0,31fr)}#list .l-compact-table.l-compact-folded.l-compact-has-exposure .l-cells{grid-template-columns:minmax(0,17fr) minmax(0,20fr) minmax(0,25fr) minmax(0,38fr)}#list .l-compact-exposure-grid .l-compact-part{font-size:10px}}
+#list .l-compact-exposure-grid{display:grid;grid-template-rows:repeat(2,minmax(0,1fr));min-width:0;min-height:0;overflow:hidden;font-size:var(--exposure-size,10px)}
+#list .l-compact-exposure-line{display:flex;align-items:center;justify-content:center;min-height:0;min-width:0;overflow:hidden}
+#list .l-compact-exposure-ink{display:flex;align-items:center;justify-content:space-evenly;flex:none;width:max-content;max-width:none;gap:.45em;font-size:inherit;font-weight:500;line-height:1.15;white-space:nowrap}
+#list .l-compact-exposure-entry{display:flex;align-items:baseline;gap:.13em;flex:none;white-space:nowrap}
+#list .l-compact-exposure-entry .l-compact-text:first-child{color:#45646d;font-weight:600}
+@media(max-width:480px){#list .l-compact-table.l-compact-has-exposure .l-cells{grid-template-columns:minmax(0,10fr) minmax(0,12fr) minmax(0,16fr) minmax(0,31fr) minmax(0,31fr)}#list .l-compact-table.l-compact-folded.l-compact-has-exposure .l-cells{grid-template-columns:minmax(0,17fr) minmax(0,20fr) minmax(0,25fr) minmax(0,38fr)}#list .l-compact-exposure-grid{font-size:var(--exposure-size,10px)}}
 @media print{#list .l-record:has(.l-compact-table) .l-head{display:none!important}}
 `;document.head.append(listCSS);
 const lIcon=(kind)=>'<svg class="l-icon" viewBox="0 0 24 24" aria-hidden="true">'+({single:'<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 7h8M8 11h8M8 15h8"/>',list:'<rect x="2" y="3" width="20" height="5" rx="1"/><rect x="2" y="10" width="20" height="5" rx="1"/><rect x="2" y="17" width="20" height="5" rx="1"/><path d="M9 3v5m6-5v5M9 10v5m6-5v5M9 17v5m6-5v5"/>',palette:'<path d="M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 1-4c-1-1 0-3 2-3h2a3 3 0 0 0 3-3c0-5-4-8-9-8Z"/><circle cx="7" cy="10" r=".7"/><circle cx="10" cy="6" r=".7"/><circle cx="15" cy="7" r=".7"/><circle cx="18" cy="11" r=".7"/>',up:'<path d="m6 15 6-6 6 6"/>',down:'<path d="m6 9 6 6 6-6"/>',grip:'<path d="M9 5h.1M15 5h.1M9 12h.1M15 12h.1M9 19h.1M15 19h.1" stroke-width="4"/>'}[kind]||'')+'</svg>';
@@ -315,8 +318,15 @@ function compactExposureItems(r){
   const specs=[['FPS','FPS',lVal(d,'FPS'),17],['ISO','感度',lVal(d,'感度 ISO/EI'),19],['Sh','シャッター',lShutter(d),21],['WB','色温度 / Tint',lTint(d,'色温度 K','Tint'),23],['Sensor','センサーサイズ',lVal(d,'センサーサイズ'),13]];
   for(const [name,label,value,index] of specs)if(edited(label,value,index))items.push([name,value]);
   const filters=[['F1','フィルター 1',25],['F2','フィルター 2',27]].map(([name,label,index])=>[name,label,lVal(d,label),index]).filter(([name,label,value,index])=>edited(label,value,index));
-  if(filters.length)items.push(filters.length===1?[filters[0][0],filters[0][2]]:['Filter',filters.map(([name,label,value])=>name+' '+value).join(' / ')]);
+  for(const [name,label,value] of filters)items.push([name,value]);
   return items;
+}
+function compactExposureRows(items){return [items.slice(0,3),items.slice(3,7)]}
+function compactExposureFontSize(count){return count<=1?14:count===2?13:count===3?12:count<=5?11:10}
+function compactExposureMarkup(items){
+  if(!items.length)return '';
+  const rows=compactExposureRows(items);
+  return '<div class="l-cell l-compact-exposure"><small>'+compactFit('<span class="l-compact-text">EXPOSURE</span>')+'</small><div class="l-compact-exposure-grid" style="--exposure-size:'+compactExposureFontSize(items.length)+'px">'+rows.map(row=>'<div class="l-compact-exposure-line" data-exposure-count="'+row.length+'"><div class="l-compact-exposure-ink">'+row.map(([label,value])=>'<div class="l-compact-exposure-entry" title="'+esc(label+' '+value)+'"><span class="l-compact-text">'+esc(label)+'</span><span class="l-compact-text">'+esc(value)+'</span></div>').join('')+'</div></div>').join('')+'</div></div>';
 }
 function compactListMarkup(r){
   const d=r.data,field=compactField,part=(name,value,ids)=>compactFit(compactText(name,ids[0])+compactText(value,ids[1]),'l-compact-part');
@@ -325,12 +335,29 @@ function compactListMarkup(r){
   const aperture=lAperture(d),nd=lVal(d,'ND');
   const exposure='<div class="l-cell"><small>'+compactFit(compactText('絞り',field.aperture[0])+'<span class="l-compact-separator"> / </span>'+compactText('ND',field.nd[0]))+'</small>'+compactFit(compactText(aperture,field.aperture[1])+'<span class="l-compact-separator">/</span>'+compactText('ND',field.nd[0])+compactText(nd,field.nd[1]),'l-compact-value')+'</div>';
   const items=compactExposureItems(r);
-  const extra=items.length?'<div class="l-cell l-compact-exposure"><small>'+compactFit('<span class="l-compact-text">EXPOSURE</span>')+'</small><div class="l-compact-exposure-grid">'+items.map(([label,value])=>compactFit('<span class="l-compact-text" title="'+esc(label+' '+value)+'">'+esc(label)+'</span><span class="l-compact-text">'+esc(value)+'</span>','l-compact-part')).join('')+'</div></div>':'';
+  const extra=compactExposureMarkup(items);
   const positions='<div class="l-cell l-compact-position"><small>'+compactFit(compactText('POSITION',35))+'</small><div class="l-compact-position-lines"><div class="l-compact-position-line">'+position('Kh',1)+position('Tilt',3)+position('distance',5)+'</div><div class="l-compact-position-line">'+position('Lh',2)+position('Roll',4)+'<div></div></div></div></div>';
   return '<div class="l-table l-compact-table'+(r.fold?' l-compact-folded':'')+(items.length?' l-compact-has-exposure':'')+'"><div class="l-cells">'+cell('Cut#',lVal(d,'Cut#'),field.cut,true)+cell(d['mm数/Z値']==='Z値'?'Z値':'mm数',lPosVal(d,'mm数','mm'),field.mm)+exposure+extra+(r.fold?'':positions)+'</div>'+(r.marked?lCross():'')+'</div>';
 }
+function fitCompactExposure(host){
+  // Scale all entries in a row together according to the actual available width.
+  // Restore the count-based font size on every resize; never change row dimensions.
+  for(const line of host.querySelectorAll('.l-compact-exposure-line')){
+    const ink=line.firstElementChild;if(!ink||!line.clientWidth||!line.clientHeight)continue;
+    ink.style.fontSize='';
+    if(!Number(line.dataset.exposureCount))continue;
+    const base=parseFloat(getComputedStyle(ink).fontSize)||10;
+    for(let i=0;i<3;i++){
+      const rect=ink.getBoundingClientRect(),ratio=Math.min(1,(line.clientWidth-2)/Math.max(1,rect.width),(line.clientHeight-1)/Math.max(1,rect.height));
+      if(ratio>=.999)break;
+      const size=parseFloat(getComputedStyle(ink).fontSize)||base;
+      ink.style.fontSize=Math.max(1,size*ratio)+'px';
+    }
+  }
+}
 function fitCompactList(host){
   if(!host?.isConnected)return;
+  fitCompactExposure(host);
   for(const area of host.querySelectorAll('.l-compact-fit')){
     const inner=area.firstElementChild;if(!inner||!area.clientWidth||!area.clientHeight)continue;
     const fonts=[...inner.querySelectorAll('.l-compact-text,.l-compact-separator,.l-format-run')];
