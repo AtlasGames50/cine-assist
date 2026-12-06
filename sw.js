@@ -1,5 +1,5 @@
-const CACHE='cine-assist-dev-112';
-const ASSETS=['./','./index.html','./style.css','./app.js','./manual.html','./manifest.json','./noggy-logo.svg','./noggy-icon-180.png','./noggy-icon-192.png','./noggy-icon-512.png','./factor/index.html','./factor/icon-192.png','./factor/icon-512.png','./factor/manifest.json'];
+const CACHE='cine-assist-dev-113';
+const ASSETS=['./','./index.html','./style.css','./app.js','./manual.html','./manifest.json','./noggy-logo.svg','./noggy-icon-180-v2.png','./noggy-icon-192-v2.png','./noggy-icon-512-v2.png','./factor/index.html','./factor/icon-192.png','./factor/icon-512.png','./factor/manifest.json'];
 const PDF=['https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.mjs','https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.mjs'];
 const url=u=>new URL(u,self.registration.scope).href;
 self.addEventListener('install',e=>e.waitUntil((async()=>{
