@@ -9,17 +9,21 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
   // Block native Safari zoom, leaving pointer-based drawing, dragging and local pinch intact.
   var lastTap=null,start=null,multi=false;
   var prevent=function(e){if(e.cancelable)e.preventDefault()};
+  var inkTouch=function(e){return !!(e.target.closest?.('[data-ink-surface]')||Array.from(e.touches||[]).some(function(t){return t.target?.closest?.('[data-ink-surface]')})||document.querySelector('[data-ink-active]'))};
   ['gesturestart','gesturechange','gestureend'].forEach(function(type){document.addEventListener(type,prevent,{capture:true,passive:false})});
   document.addEventListener('touchstart',function(e){
+    if(inkTouch(e)){start=null;lastTap=null;multi=false;return}
     if(e.touches.length>1){multi=true;start=null;lastTap=null;prevent(e);return}
     multi=false;var t=e.touches[0];start=t?{x:t.clientX,y:t.clientY,time:Date.now()}:null;
   },{capture:true,passive:false});
   document.addEventListener('touchmove',function(e){
+    if(inkTouch(e)){start=null;lastTap=null;multi=false;return}
     if(e.touches.length>1){multi=true;start=null;lastTap=null;prevent(e);return}
     var t=e.touches[0];if(start&&t&&Math.hypot(t.clientX-start.x,t.clientY-start.y)>12){start=null;lastTap=null}
   },{capture:true,passive:false});
   document.addEventListener('touchcancel',function(){start=null;lastTap=null;multi=false},{capture:true,passive:true});
   document.addEventListener('touchend',function(e){
+    if(inkTouch(e)){start=null;lastTap=null;multi=false;return}
     if(multi){if(!e.touches.length)multi=false;start=null;lastTap=null;prevent(e);return}
     var t=e.changedTouches[0],now=Date.now(),target=e.target,valid=start&&t&&now-start.time<500&&Math.hypot(t.clientX-start.x,t.clientY-start.y)<=12;start=null;
     if(!valid){lastTap=null;return}
