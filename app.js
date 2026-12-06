@@ -315,7 +315,7 @@ function compactFieldEdited(record,index,text){
 function compactExposureItems(r){
   const d=r.data,items=[];
   function edited(label,value,index){return compactFieldEdited(r,index,label)||compactFieldEdited(r,index+1,value)}
-  const specs=[['FPS','FPS',lVal(d,'FPS'),17],['ISO','感度',lVal(d,'感度 ISO/EI'),19],['Sh','シャッター',lShutter(d),21],['WB','色温度 / Tint',lTint(d,'色温度 K','Tint'),23],['Sensor','センサーサイズ',lVal(d,'センサーサイズ'),13]];
+  const specs=[['FPS','FPS',lVal(d,'FPS'),17],['ISO','感度',lVal(d,'感度 ISO/EI'),19],['SS','シャッター',lShutter(d),21],['WB','色温度 / Tint',lTint(d,'色温度 K','Tint'),23],['Sensor','センサーサイズ',lVal(d,'センサーサイズ'),13]];
   for(const [name,label,value,index] of specs)if(edited(label,value,index))items.push([name,value]);
   const filters=[['F1','フィルター 1',25],['F2','フィルター 2',27]].map(([name,label,index])=>[name,label,lVal(d,label),index]).filter(([name,label,value,index])=>edited(label,value,index));
   for(const [name,label,value] of filters)items.push([name,value]);
