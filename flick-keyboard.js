@@ -92,7 +92,6 @@ for(const row of [
 'しょうてんきょり|焦点距離',
 'ひしゃたい|被写体',
 'ひしゃたいきょり|被写体距離',
-'ひしゃかいし|被写界深度',
 'ひしゃかいしんど|被写界深度',
 'ろしゅつけい|露出計',
 'ろしゅつほせい|露出補正',
@@ -294,7 +293,6 @@ for(const row of [
 'にゅうきん|入金',
 'しゅっきん|出金',
 'あれくさ|ALEXA|アレクサ',
-'あれくさみゅに|ALEXA Mini',
 'あれくさみに|ALEXA Mini',
 'あれくささんじゅうご|ALEXA 35',
 'べにす|VENICE|ベニス',
@@ -358,9 +356,82 @@ for(const row of [
 'てすとをおこなう|テストを行う',
 'じかんをかくにんする|時間を確認する',
 'きょうのさつえい|今日の撮影',
-'あしたのさつえい|明日の撮影'
+'あしたのさつえい|明日の撮影',
+'ふっています|降っています|振っています',
+'ふっている|降っている|振っている',
+'ふっていた|降っていた|振っていた',
+'あめがふっています|雨が降っています',
+'ゆきがふっています|雪が降っています',
+'しりょうをおくってください|資料を送ってください',
+'しゃしんをおくってください|写真を送ってください',
+'きょうはあめがふっています|今日は雨が降っています',
+'きょうははれています|今日は晴れています',
+'おくれています|遅れています',
+'むかっています|向かっています',
+'つきました|着きました',
+'とうちゃくしました|到着しました',
+'しゅっぱつしました|出発しました',
+'おわりました|終わりました',
+'おわっています|終わっています',
+'おくりました|送りました',
+'うけとりました|受け取りました',
+'うけとっています|受け取っています',
+'じゅんびしています|準備しています',
+'かくにんしています|確認しています',
+'さつえいしています|撮影しています',
+'きざいをつかっています|機材を使っています',
+'いまむかっています|今向かっています',
+'あとでれんらくします|後で連絡します',
+'すこしおくれます|少し遅れます',
+'いまのところ|今のところ',
+'もんだいありません|問題ありません',
+'もんだいないです|問題ないです',
+'りょうかいです|了解です',
+'おねがいできますか|お願いできますか',
+'そういうことです|そういうことです',
+'きょうのよてい|今日の予定',
+'あしたのよてい|明日の予定',
+'じゅんびができました|準備ができました',
+'じゅんびができています|準備ができています',
+'かくにんできました|確認できました',
+'かくにんできません|確認できません',
+'ていきてきに|定期的に',
+'かしこまりました|かしこまりました',
+'たいおうします|対応します',
+'たいおういたします|対応いたします',
+'しゅうせいしました|修正しました',
+'へんこうしました|変更しました',
+'こうしんしました|更新しました',
+'ほぞんしました|保存しました',
+'ひょうじされません|表示されません',
+'かくにんできない|確認できない',
+'りょうかいいたしました|了解いたしました',
+'しょうちいたしました|承知いたしました',
+'ほんじつ|本日',
+'あす|明日',
+'さくじつ|昨日',
+'ごじつ|後日',
+'らいしゅう|来週',
+'こんしゅう|今週',
+'せんしゅう|先週',
+'らいげつ|来月',
+'こんげつ|今月',
+'せんげつ|先月',
+'けんとうします|検討します',
+'ごけんとうください|ご検討ください',
+'へんしんおそくなりました|返信遅くなりました',
+'れんらくがおそくなりました|連絡が遅くなりました',
+'ごぶさたしております|ご無沙汰しております',
+'ひきつづきよろしくおねがいします|引き続きよろしくお願いします',
+'ごめいわくをおかけします|ご迷惑をおかけします',
+'よろしくおねがいもうしあげます|よろしくお願い申し上げます',
+'ごかくにんいただけますか|ご確認いただけますか',
+'おしえてください|教えてください',
+'おしえていただけますか|教えていただけますか',
+'おへんじおまちしております|お返事お待ちしております',
+'どうぞよろしくおねがいします|どうぞよろしくお願いします'
 ]){const [k,...v]=row.split('|');workWords[k]=[...new Set(v)]}
-const grammarWords=new Set(['は','が','を','に','へ','と','で','も','の','から','まで','より','です','ます','でした','ました','ません','ない','なく','する','した','して','される','された','します','しました','ください','してください','している','していた','しています','していますか','こと','もの','ため','ので','なら','けど','ですが','でしょう','でしょうか','ですか','ですので','ながら','だけ','ほど','でも','また','そして','について','として','による','によって','にて','では','には','からの','までの','という','および','または']);
+const grammarWords=new Set(['は','が','を','に','へ','と','で','も','の','から','まで','より','です','ます','でした','ました','ません','ない','なく','する','した','して','される','された','します','しました','ください','してください','している','していた','しています','していますか','ています','ている','ていた','ていました','って','っています','っている','っていた','っていました','ってください','てください','でいます','でいる','でいた','でいました','いたします','いたしました','ませんでした','なりました','なります','になりました','になっています','になります','こと','もの','ため','ので','なら','けど','ですが','でしょう','でしょうか','ですか','ですので','ながら','だけ','ほど','でも','また','そして','について','として','による','によって','にて','では','には','からの','までの','という','および','または']);
 function convert(reading){
  const r=hira(String(reading).normalize('NFKC'));if(!r||r.length>300)return [];
  const host=dictionaryHost(),parts=host.NoggyMozc||[],extended=window.NoggyJoyo,nameParts=window.NoggyNames||[],memo=new Map();
@@ -377,7 +448,7 @@ function convert(reading){
  const exact=words(r).map(x=>x[0]),options=[...exact,...surnames.slice(0,36),...given.slice(0,48)];
  // Multiple bounded sentence candidates, using weighted dictionary edges and
  // unconverted particles/inflections; never enumerate the full Cartesian product.
- if(r.length>=3&&r.length<=80){
+ if(r.length>=3&&r.length<=80&&!exact.length){
   const beam=Array.from({length:r.length+1},()=>[]);beam[r.length]=[{cost:0,text:'',changed:false}];
   for(let i=r.length-1;i>=0;i--){
    const possible=new Map(),push=(prefix,score,j,changed)=>{for(const tail of beam[j]){const text=prefix+tail.text,cost=score+tail.cost,old=possible.get(text);if(!old||cost<old.cost)possible.set(text,{text,cost,changed:changed||tail.changed})}};
@@ -412,7 +483,7 @@ function readingKey(s){return hira(String(s).normalize('NFKC')).trim()}
 function userWords(){const rows=readLocal(userDictKey,[]);return Array.isArray(rows)?rows.filter(x=>Array.isArray(x)&&x.length===2&&typeof x[0]==='string'&&typeof x[1]==='string'&&x[0]&&x[1]).slice(0,1000):[]}
 function recentRows(){const rows=readLocal(learnKey,[]);return Array.isArray(rows)?rows.filter(x=>Array.isArray(x)&&x.length===2&&typeof x[0]==='string'&&Array.isArray(x[1])).slice(0,1000):[]}
 function historyKey(mode,raw){return (mode==='kana'||mode==='kata'?'kana:'+readingKey(raw):mode+':'+raw)}
-function rankCandidates(mode,raw,list){const key=historyKey(mode,raw),registered=mode==='kana'||mode==='kata'?userWords().filter(x=>x[0]===readingKey(raw)).map(x=>x[1]):[];const all=[...new Set([...registered,...list])];const recent=keyboardSettings.learn?recentRows().find(x=>x[0]===key)?.[1]||[]:[];return [...new Set([...recent.filter(x=>all.includes(x)),...all])]}
+function rankCandidates(mode,raw,list){const key=historyKey(mode,raw),registered=mode==='kana'||mode==='kata'?userWords().filter(x=>x[0]===readingKey(raw)).map(x=>x[1]):[];const all=[...new Set([...registered,...list])];const recent=keyboardSettings.learn?recentRows().find(x=>x[0]===key)?.[1]||[]:[];return [...new Set([...recent.filter(x=>typeof x==='string'&&x.length<=300&&x.length>0).slice(0,8),...all])]}
 function learnCandidate(mode,raw,chosen){if(!keyboardSettings.learn||!raw||raw.length>300||chosen.length>300)return;const key=historyKey(mode,raw),rows=recentRows(),old=rows.find(x=>x[0]===key)?.[1]||[];writeLocal(learnKey,[[key,[...new Set([chosen,...old])].slice(0,8)],...rows.filter(x=>x[0]!==key)].slice(0,1000))}
 function rgb(hex){return [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16))}
 function luminance(hex){return rgb(hex).map(x=>{x/=255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4}).reduce((a,x,i)=>a+x*[.2126,.7152,.0722][i],0)}
