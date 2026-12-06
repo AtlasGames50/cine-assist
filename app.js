@@ -477,6 +477,19 @@ html body #list .l-custom-table .l-compact-value .l-compact-ink,html body #list 
 .l-custom-part-options legend{font-size:12px;color:#286f70;font-weight:650}
 .l-custom-part-options .l-custom-options{max-height:none;overflow:visible}
 #customMemoText{box-sizing:border-box;width:100%;min-height:100px;resize:vertical;font-size:16px;padding:8px;border:1px solid #cbdedd;border-radius:8px;background:#fff;color:#17343e}
+
+/* Custom list only: shared slot geometry, stable labels and restrained gaps. */
+#list .l-custom-fit[data-custom-fit="setting"],#list .l-custom-fit[data-custom-fit="position"]{padding-inline:clamp(2px,var(--custom-pad),3px)}
+#list .l-custom-fit[data-custom-fit="setting"] .l-custom-inner.l-custom-aligned,#list .l-custom-fit[data-custom-fit="position"] .l-custom-inner.l-custom-aligned{display:grid;justify-content:start;align-items:center;align-content:center;gap:0;letter-spacing:normal}
+#list .l-custom-aligned .l-custom-setting-item,#list .l-custom-aligned .l-custom-position-block{width:max-content;max-width:none;justify-self:start;align-self:center;gap:.24em}
+#list .l-custom-aligned .l-custom-setting-item:not([data-setting-id="resolution"])>.l-custom-label-ink{display:inline-block;min-width:2.2em;flex:none}
+#list .l-custom-aligned [data-position-block="pos1"]>.l-custom-label-ink,#list .l-custom-aligned [data-position-block="pos2"]>.l-custom-label-ink{display:inline-block;min-width:1.5em;flex:none}
+#list .l-custom-aligned [data-position-block="pos3"]>.l-custom-label-ink,#list .l-custom-aligned [data-position-block="pos4"]>.l-custom-label-ink{display:inline-block;min-width:2.15em;flex:none}
+#list .l-custom-aligned [data-position-block="pos5"]>.l-custom-label-ink{display:inline-block;min-width:2.1em;flex:none}
+#list .l-custom-fit .l-custom-aligned .l-compact-text:not(.l-custom-label-ink){font-weight:600}
+#list .l-custom-fit .l-custom-aligned .l-custom-label-ink{font-weight:600}
+#list .l-custom-fit .l-custom-aperture-ink{font-weight:700}
+#list .l-custom-fit .l-custom-nd-ink{font-weight:500}
 `;document.head.append(listCSS);
 const lIcon=(kind)=>'<svg class="l-icon" viewBox="0 0 24 24" aria-hidden="true">'+({single:'<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 7h8M8 11h8M8 15h8"/>',list:'<rect x="2" y="3" width="20" height="5" rx="1"/><rect x="2" y="10" width="20" height="5" rx="1"/><rect x="2" y="17" width="20" height="5" rx="1"/><path d="M9 3v5m6-5v5M9 10v5m6-5v5M9 17v5m6-5v5"/>',custom:'<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="white"/><circle cx="16" cy="12" r="2" fill="white"/><circle cx="10" cy="18" r="2" fill="white"/>',palette:'<path d="M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 1-4c-1-1 0-3 2-3h2a3 3 0 0 0 3-3c0-5-4-8-9-8Z"/><circle cx="7" cy="10" r=".7"/><circle cx="10" cy="6" r=".7"/><circle cx="15" cy="7" r=".7"/><circle cx="18" cy="11" r=".7"/>',up:'<path d="m6 15 6-6 6 6"/>',down:'<path d="m6 9 6 6 6-6"/>',grip:'<path d="M9 5h.1M15 5h.1M9 12h.1M15 12h.1M9 19h.1M15 19h.1" stroke-width="4"/>'}[kind]||'')+'</svg>';
 const lCross=()=>'<svg class="l-cross" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M1 1L99 99M99 1L1 99" stroke="#c33" stroke-width="3" vector-effect="non-scaling-stroke" opacity=".38" fill="none"/></svg>';
@@ -601,7 +614,7 @@ function customLensMarkup(d){
  else if(m.start)lines.push('<div class="l-custom-shortline">'+customInk(m.start)+'</div>');
  return customFit('lens',(m.name?'<div class="l-custom-lens-name" data-full-lens="'+esc(m.name)+'" title="'+esc(m.fullName)+'">'+customInk(m.name)+'</div>':'')+(lines.length?'<div class="l-custom-focal-values">'+lines.join('')+'</div>':''))
 }
-function customExposureMarkup(d){let t=customBlank(lAperture(d)),n=customBlank(lVal(d,'ND'));if(n&&!/^ND/i.test(n))n='ND'+n;return customFit('exposure','<div class="l-custom-exposure-pair">'+(t?customInk(t):'')+(t&&n?customInk('/','l-custom-slash'):'')+(n?customInk(n):'')+'</div>')}
+function customExposureMarkup(d){let t=customBlank(lAperture(d)),n=customBlank(lVal(d,'ND'));if(n&&!/^ND/i.test(n))n='ND'+n;return customFit('exposure','<div class="l-custom-exposure-pair">'+(t?customInk(t,'l-custom-aperture-ink'):'')+(t&&n?customInk('/','l-custom-slash'):'')+(n?customInk(n,'l-custom-nd-ink'):'')+'</div>')}
 function customSettingMarkup(d,keys){return customFit('setting',customSettingDefs.filter(x=>keys.includes(x[0])).map(([id,label,get])=>{const v=customBlank(get(d));return v?'<div class="l-custom-setting-item" data-setting-id="'+id+'">'+customLabel(label)+customInk(v)+'</div>':''}).join(''))}
 function customPositionMarkup(d,keys){return customFit('position',customPositionDefs.filter(x=>keys.includes(x[0])).map(([id,label,key,unit])=>{const m=customMotion(d,key,unit);if(!m.start&&!m.end)return '';const v=m.move?[m.start?'<div class="l-custom-shortline">'+customLabel('S')+customInk(m.start)+'</div>':'',m.end?'<div class="l-custom-shortline">'+customLabel('E')+customInk(m.end)+'</div>':''].join(''):customInk(m.start);return '<div class="l-custom-position-block" data-position-block="'+id+'" data-lines="'+(m.move&&m.start&&m.end?2:1)+'">'+customLabel(label)+'<div class="l-custom-position-values">'+v+'</div></div>'}).join(''))}
 function customMemoValue(r){return Object.hasOwn(r,'customMemo')?String(r.customMemo??''):customBlank(lVal(r.data,'備考'))}
@@ -785,6 +798,107 @@ function fitCustomLens(area,inner,width,height,limit){
  area.title=[name?.title||name?.dataset.fullLens||'',focal?.textContent||''].filter(Boolean).join('\n');
 }
 
+
+const customAlignedSlots={
+ setting:{resolution:[0,0],fps:[1,0],iso:[1,1],shutter:[2,0],wb:[2,1]},
+ position:{pos1:[0,0],pos2:[1,0],pos3:[0,1],pos4:[1,1],pos5:[0,2]}
+};
+function customAlignedPlan(kind,ids){
+ const slots=customAlignedSlots[kind],active=ids.filter(id=>Object.hasOwn(slots,id)),ordinary=active.filter(id=>kind!=='setting'||id!=='resolution');
+ const rows=[...new Set(active.map(id=>slots[id][0]))].sort((a,b)=>a-b);
+ const columns=[...new Set(ordinary.map(id=>slots[id][1]))].sort((a,b)=>a-b);
+ if(!columns.length)columns.push(0);
+ return {rows,columns,items:active.map(id=>({id,row:rows.indexOf(slots[id][0]),col:columns.indexOf(slots[id][1]),wide:kind==='setting'&&id==='resolution'}))};
+}
+function customInnerSize(area){
+ const s=getComputedStyle(area);
+ return {width:Math.max(1,area.clientWidth-(parseFloat(s.paddingLeft)||0)-(parseFloat(s.paddingRight)||0)),height:Math.max(1,area.clientHeight-(parseFloat(s.paddingTop)||0)-(parseFloat(s.paddingBottom)||0))};
+}
+// Fit these columns together across the displayed cuts, using actual text
+// measurements. The longest value determines the shared size and column starts.
+function fitCustomAlignedGroup(areas,kind){
+ areas=areas.filter(a=>a.clientWidth&&a.clientHeight&&a.firstElementChild);
+ if(!areas.length)return;
+ const first=areas[0],sizes=areas.map(customInnerSize),width=Math.min(...sizes.map(s=>s.width)),height=Math.min(...sizes.map(s=>s.height));
+ const limit=parseFloat(getComputedStyle(first.closest('.l-custom-table')||first).getPropertyValue('--custom-font'))||12;
+ const signature=[kind,width,height,limit,areas.length].join('|');
+ if(first._customAlignedSignature===signature&&areas.every(a=>a._customAlignedSignature===signature))return;
+ const attr=kind==='setting'?'data-setting-id':'data-position-block',selector='['+attr+']';
+ const entries=areas.map(area=>({area,inner:area.firstElementChild,items:[...area.querySelectorAll(selector)]}));
+ const ids=[...new Set(entries.flatMap(e=>e.items.map(x=>x.getAttribute(attr))))];
+ const plan=customAlignedPlan(kind,ids),lookup=new Map(plan.items.map(x=>[x.id,x]));
+ for(const e of entries){
+  // Also accepts a clone of the old nested-column layout during image/PDF export.
+  e.inner.replaceChildren(...e.items);
+  e.inner.classList.add('l-custom-aligned');e.inner.classList.remove('l-custom-resolution-split','l-custom-wrap','l-custom-tight');
+  for(const item of e.items){
+   const slot=lookup.get(item.getAttribute(attr));if(!slot)continue;
+   item.style.gridColumn=slot.wide?'1 / -1':String(slot.col+1);
+   item.style.gridRow=String(slot.row+1);
+  }
+ }
+ if(!plan.rows.length){for(const e of entries){e.inner.style.width=width+'px';e.inner.style.height=height+'px';e.area._customAlignedSignature=signature}return}
+ const rows=plan.rows.length,cols=plan.columns.length;
+ const base=Math.min(11.5,limit);
+ const hasResolution=kind==='setting'&&ids.includes('resolution');
+ // First measure at a comfortable size; compare a single-line and a split
+ // Resolution. Keep one common mode for all cuts to stabilize the text baselines.
+ function measure(size,split){
+  for(const {inner} of entries){
+   inner.style.fontSize=size+'px';inner.style.width='max-content';inner.style.maxWidth='none';inner.style.height='auto';
+   inner.style.gridTemplateColumns='repeat('+cols+',max-content)';
+   inner.style.gridTemplateRows='repeat('+rows+',max-content)';
+   inner.style.columnGap='0px';inner.style.rowGap='0px';
+   inner.classList.toggle('l-custom-resolution-split',split);
+  }
+  const colWidths=Array(cols).fill(0),rowHeights=Array(rows).fill(0);let resolutionWidth=0;
+  for(const {items} of entries)for(const item of items){
+   const slot=lookup.get(item.getAttribute(attr));if(!slot)continue;
+   const b=item.getBoundingClientRect();
+   if(slot.wide)resolutionWidth=Math.max(resolutionWidth,b.width);
+   else colWidths[slot.col]=Math.max(colWidths[slot.col],b.width);
+   rowHeights[slot.row]=Math.max(rowHeights[slot.row],b.height);
+  }
+  const gap=cols>1?Math.min(5,Math.max(1,size*.32)):0;
+  const requiredWidth=Math.max(resolutionWidth,colWidths.reduce((a,b)=>a+b,0)+gap*(cols-1));
+  // Equal vertical slots keep Kh/Tilt and Lh/Roll aligned across FIX/MOVE.
+  const requiredHeight=kind==='position'?Math.max(...rowHeights)*rows:rowHeights.reduce((a,b)=>a+b,0);
+  return {size,split,colWidths,rowHeights,gap,requiredWidth,requiredHeight};
+ }
+ function candidate(split){
+  let m=measure(base,split);
+  for(let i=0;i<5;i++){
+   const ratio=Math.min(1,(width-.3)/Math.max(1,m.requiredWidth),(height-.3)/Math.max(1,m.requiredHeight));
+   if(ratio>=.999)break;
+   const size=Math.max(1,Math.floor(m.size*ratio*4)/4);
+   if(size>=m.size)break;
+   m=measure(size,split);
+  }
+  return m;
+ }
+ let chosen=candidate(false);
+ if(hasResolution){const split=candidate(true);if(split.size>chosen.size+.49)chosen=split}
+ // Reapply the winning mode after trying alternatives, then distribute spare
+ // space in bounded gaps rather than pinning fields to opposite cell edges.
+ chosen=measure(chosen.size,chosen.split);
+ const natural=chosen.colWidths.reduce((a,b)=>a+b,0);
+ const gap=cols>1?Math.max(0,Math.min(10,Math.max(chosen.gap,(width-natural)/(cols+1)),(width-natural)/(cols-1))):0;
+ const tracks=chosen.colWidths.map(w=>w.toFixed(3)+'px').join(' ');
+ for(const {area,inner} of entries){
+  inner.style.width=width+'px';inner.style.maxWidth=width+'px';inner.style.height=height+'px';
+  inner.style.gridTemplateColumns=tracks;
+  inner.style.columnGap=gap+'px';
+  if(kind==='position')inner.style.gridTemplateRows='repeat('+rows+',minmax(0,1fr))';
+  else{
+   const extra=Math.max(0,height-chosen.rowHeights.reduce((a,b)=>a+b,0))/rows;
+   inner.style.gridTemplateRows=chosen.rowHeights.map(h=>(h+extra).toFixed(3)+'px').join(' ');
+  }
+  // Use the natural text widths, with the same small leading padding in every row.
+  area.title=[...inner.querySelectorAll(selector)].map(x=>x.textContent).join(' / ');
+  area._customAlignedSignature=signature;
+ }
+}
+
 function fitCustomArea(area){
  const inner=area.firstElementChild;if(!inner||!area.clientWidth||!area.clientHeight)return;
  const kind=area.dataset.customFit,style=getComputedStyle(area),width=Math.max(1,area.clientWidth-(parseFloat(style.paddingLeft)||0)-(parseFloat(style.paddingRight)||0)),height=Math.max(1,area.clientHeight-(parseFloat(style.paddingTop)||0)-(parseFloat(style.paddingBottom)||0));
@@ -810,7 +924,9 @@ function fitCustomArea(area){
 function fitCompactList(host){
   if(!host?.isConnected)return;
   fitCompactExposure(host);
-  for(const area of host.querySelectorAll('.l-custom-fit'))fitCustomArea(area);
+  const customAreas=[...host.querySelectorAll('.l-custom-fit')];
+  for(const kind of ['setting','position'])fitCustomAlignedGroup(customAreas.filter(a=>a.dataset.customFit===kind),kind);
+  for(const area of customAreas)if(!['setting','position'].includes(area.dataset.customFit))fitCustomArea(area);
   for(const area of host.querySelectorAll('.l-compact-fit')){
     const inner=area.firstElementChild;if(!inner||!area.clientWidth||!area.clientHeight)continue;
     const fonts=[...inner.querySelectorAll('.l-compact-text,.l-compact-separator,.l-format-run')];
@@ -865,7 +981,7 @@ function editCutTime(r){
 // canvas text-range renderer so columns, colors and line breaks survive.
 async function copyCutTable(card,r){
   const table=card.querySelector('.l-compact-table');if(!table?.isConnected)throw Error('一覧のテーブルが表示されていません');
-  await ensureCustomThumbs(table);await Promise.all([...table.querySelectorAll('img[src]')].map(im=>im.decode?.().catch(()=>{})||Promise.resolve()));fitCompactList(card);
+  await ensureCustomThumbs(table);await Promise.all([...table.querySelectorAll('img[src]')].map(im=>im.decode?.().catch(()=>{})||Promise.resolve()));fitCompactList(card.closest('#listRecords')||card);
   const box=table.getBoundingClientRect();if(!box.width||!box.height)throw Error('テーブルの寸法が取得できません');
   const scale=Math.max(3,Math.min(6,1800/box.width)),canvas=document.createElement('canvas');
   canvas.width=Math.ceil(box.width*scale);canvas.height=Math.ceil(box.height*scale);
