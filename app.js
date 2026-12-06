@@ -477,7 +477,7 @@ function syncExposureEditOrder(record,before){
   const old=before.filter(name=>active.includes(name));
   record.exposureEditOrder=[...new Set([...old,...active])];
 }
-function compactExposureRows(items){return [items.slice(0,Math.ceil(items.length/2)),items.slice(Math.ceil(items.length/2))]}
+function compactExposureRows(items){const split=items.length>7?4:3;return [items.slice(0,split),items.slice(split)]}
 function compactExposureFontSize(count){return count<=1?14:count===2?13:count===3?12:count<=5?11:10}
 function compactExposureMarkup(items){
   if(!items.length)return '';
@@ -497,7 +497,7 @@ const customListFields=[
 ];
 const defaultCustomColumns=['cut','pos0','aperture','nd','pos1','pos2','pos3','pos4','pos5'];
 function normalizedCustomColumns(keys){const allowed=new Set(customListFields.map(x=>x[0]));return [...new Set(Array.isArray(keys)?keys.filter(k=>allowed.has(k)):defaultCustomColumns)]}
-function customColumns(){return normalizedCustomColumns(state.customListColumns)}
+function customColumns(){const keys=normalizedCustomColumns(state.customListColumns);return keys.length?keys:[...defaultCustomColumns]}
 function customListMode(){return state.listView==='custom'}
 function customField(id){return customListFields.find(f=>f[0]===id)}
 function customLayout(keys){const count=Math.max(1,keys.length);return {font:Math.max(8,Math.min(14,16-count*.65)),label:Math.max(7,Math.min(10,11-count*.28)),pad:Math.max(0,Math.min(4,5-count*.4)),tracks:keys.map(k=>'minmax(0,'+customField(k)[3]+'fr)').join(' ')}}
@@ -537,7 +537,7 @@ function loadCustomThumb(img,seq=listPhotoVersion){
   try{
    const blob=await mediaOp('readonly',s=>s.get(img.dataset.customPhoto));if(!blob||!customThumbValid(img,seq))return;
    source=URL.createObjectURL(blob);im=new Image();im.decoding='async';
-   await new Promise((ok,no)=>{im.onload=ok;im.onerror=no;im.src=source});
+   await new Promise((ok,no)=>{const timer=setTimeout(()=>no(Error('画像の読み込み時間を超過しました')),15000);im.onload=()=>{clearTimeout(timer);ok()};im.onerror=e=>{clearTimeout(timer);no(e)};im.src=source});
    if(!customThumbValid(img,seq)||!im.naturalWidth||!im.naturalHeight)return;
    const factor=Math.min(1,192/Math.max(im.naturalWidth,im.naturalHeight));canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(im.naturalWidth*factor));canvas.height=Math.max(1,Math.round(im.naturalHeight*factor));const ctx=canvas.getContext('2d');if(!ctx)return;ctx.drawImage(im,0,0,canvas.width,canvas.height);
    const thumb=await new Promise(ok=>canvas.toBlob(ok,'image/jpeg',.85));if(!thumb||!customThumbValid(img,seq))return;
