@@ -77,7 +77,22 @@ function open(target){
     b.onpointercancel=b.onlostpointercapture=()=>{if(press?.b===b){press=null;clear()}};
     b.onclick=e=>{if(e.detail===0&&!e.pointerType)apply(getChars()[0])};return b
   }
-  function renderKeys(){grid.replaceChildren();variantKey=null;const data=mode==='kana'?kana:mode==='kata'?kana.map(row=>row.map(kata)):mode==='latin'?(upper?latin:latin.map(row=>row.map(c=>c.toLowerCase()))):numbers;
+  let stopDeleteHold=()=>{};
+  function backspaceKey(){
+    const b=btn('⌫',()=>{},'nf-key nf-tool nf-side');
+    b.setAttribute('aria-label','1文字削除・長押しで連続削除');
+    let active=null,timer=null,repeatCount=0,lastPointer=-Infinity;
+    function stop(){if(timer!==null){clearTimeout(timer);timer=null}if(active===null)return;const id=active;active=null;b.classList.remove('nf-active');window.removeEventListener('pointerup',end,true);window.removeEventListener('pointercancel',end,true);window.removeEventListener('blur',stop);document.removeEventListener('visibilitychange',visibility);try{if(b.hasPointerCapture(id))b.releasePointerCapture(id)}catch{}}
+    function end(e){if(e.pointerId===active)stop()}
+    function visibility(){if(document.hidden)stop()}
+    function repeat(){timer=null;if(active===null||done||!b.isConnected||pos===0){stop();return}remove();repeatCount++;if(pos>0)timer=setTimeout(repeat,repeatCount>=12?45:85);else stop()}
+    b.onpointerdown=e=>{if(e.button!==0||active!==null||done||press)return;e.preventDefault();lastPointer=performance.now();active=e.pointerId;repeatCount=0;b.classList.add('nf-active');try{b.setPointerCapture(e.pointerId)}catch{}window.addEventListener('pointerup',end,true);window.addEventListener('pointercancel',end,true);window.addEventListener('blur',stop);document.addEventListener('visibilitychange',visibility);remove();if(pos>0)timer=setTimeout(repeat,400);else stop()};
+    b.onpointerup=end;b.onpointercancel=end;b.onlostpointercapture=end;
+    b.oncontextmenu=e=>e.preventDefault();
+    b.onclick=e=>{if(e.detail===0&&!e.pointerType&&performance.now()-lastPointer>800&&!done)remove()};
+    stopDeleteHold=stop;return b;
+  }
+  function renderKeys(){stopDeleteHold();grid.replaceChildren();variantKey=null;const data=mode==='kana'?kana:mode==='kata'?kana.map(row=>row.map(kata)):mode==='latin'?(upper?latin:latin.map(row=>row.map(c=>c.toLowerCase()))):numbers;
     const keys=data.map(row=>mode==='latin'?flick(row,row.filter(Boolean).join(''),'','nf-latin'):mode==='number'?flick(row,row[0],row.slice(1).filter(Boolean).join(' '),'nf-number'):flick(row,row[0]+(row[0]==='わ'?'̲':'')));
     const tool=(txt,fn,cls='')=>btn(txt,fn,'nf-key nf-tool '+cls);
     const side=(label,fn,active=false)=>tool(label,fn,'nf-side'+(active?' nf-mode-current':''));
@@ -90,9 +105,9 @@ function open(target){
       variantKey=flick(['☻'],'☻','','nf-side',{chars:currentVariants,apply:ch=>{if(ch==='☻')showSymbols('saved');else if(ch==='゛゜小')alter();else{const prev=Array.from(value.slice(0,pos)).at(-1);if(prev){candidateIndex=-1;replace(pos-prev.length,pos,ch)}}}});lowerLeft=variantKey;lowerMiddle=keys[9]
     }
     const closeKey=tool('×',()=>finish('commit'),'nf-close');closeKey.setAttribute('aria-label','入力内容を保持してキーボードを閉じる');
-    grid.append(side('☆123',()=>changeMode('number'),mode==='number'),keys[0],keys[1],keys[2],side('⌫',remove),side('ABC',()=>changeMode('latin'),mode==='latin'),keys[3],keys[4],keys[5],spaceKey,side('あいう',()=>changeMode('kana'),mode==='kana'||mode==='kata'),keys[6],keys[7],keys[8],returnKey,closeKey,lowerLeft,lowerMiddle,keys[10]);syncKeys()
+    grid.append(side('☆123',()=>changeMode('number'),mode==='number'),keys[0],keys[1],keys[2],backspaceKey(),side('ABC',()=>changeMode('latin'),mode==='latin'),keys[3],keys[4],keys[5],spaceKey,side('あいう',()=>changeMode('kana'),mode==='kana'||mode==='kata'),keys[6],keys[7],keys[8],returnKey,closeKey,lowerLeft,lowerMiddle,keys[10]);syncKeys()
   }
-  function finish(action){if(done)return;done=true;session=null;try{dialog.close()}catch{}dialog.remove();
+  function finish(action){if(done)return;stopDeleteHold();done=true;session=null;try{dialog.close()}catch{}dialog.remove();
     if(!target.isConnected)return;
     if(action==='native'){target.dataset.noggyNative='1';target.readOnly=false;delete target.dataset.noggyIdle;target.inputMode='text';target.value=value;target.dispatchEvent(new Event('input',{bubbles:true}));target.focus();try{target.setSelectionRange(pos,pos)}catch{}return}
     if(action==='commit'){target.value=value;target.dispatchEvent(new Event('input',{bubbles:true}));target.dispatchEvent(new Event('change',{bubbles:true}));target.dispatchEvent(new Event('noggy-text-commit',{bubbles:true}))}
