@@ -106,3 +106,7 @@ input,textarea,[contenteditable="true"]{-webkit-user-select:text;user-select:tex
 button,button *,nav,.page-manager-row,.page-manager-row *,[draggable="true"],.grip,.resize{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .page-reorder,.page-reorder *{touch-action:none;-webkit-user-drag:none}
 .page-manager-row img{-webkit-user-drag:none;pointer-events:none}
+
+/* Equal-width distance unit controls; independent of selected font weight. */
+#data .d-distance .d-seg{flex:0 0 auto;display:grid;grid-template-columns:repeat(2,56px);gap:2px}
+#data .d-distance .d-seg button{width:100%;min-width:0;box-sizing:border-box;padding-inline:0;text-align:center}
