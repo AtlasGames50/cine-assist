@@ -432,7 +432,7 @@ window.NoggyTextInput={isTextControl:textControl,isTextEditing:textEditing,drawi
 configureTextTree(document.documentElement);
 const textObserver=new MutationObserver(records=>{for(const rec of records)for(const node of rec.addedNodes)configureTextTree(node)});
 textObserver.observe(document.documentElement,{childList:true,subtree:true});
-document.addEventListener('focusin',e=>{if(textControl(e.target)){configureText(e.target);if(e.target.dataset.noggyIdle==='1')e.target.readOnly=false}},true);
+document.addEventListener('focusin',e=>{if(textControl(e.target)){const el=e.target;if(el.dataset.noggyIdle==='1'&&el.readOnly&&[...inputTaps.values()].some(t=>t.el===el)){el.blur();return}configureText(el);if(el.dataset.noggyIdle==='1')el.readOnly=false}},true);
 document.addEventListener('focusout',e=>{if(textControl(e.target)){textBlurAt=performance.now();if(e.target.dataset.noggyIdle==='1')e.target.readOnly=true}},true);
 // Do not open any handwriting panel or native text keyboard on pointerdown.
 // A short, single-contact tap is confirmed only at pointerup. Native scrolling
