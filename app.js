@@ -335,7 +335,7 @@ function paintSheetText(el,record){
 function bindSheetFormatting(host,record){
   const sheet=host.querySelector('.l-sheet'),edit=document.getElementById('listFormatEdit');if(!sheet||!edit)return;
   const fields=[...sheet.querySelectorAll('.l-cell small,.l-cell span,.l-position th,.l-position td,h2,h3,p')];
-  fields.forEach((el,i)=>{el.dataset.sheetText='field:'+i;paintSheetText(el,record)});
+  fields.forEach((el,i)=>{el.dataset.sheetText='field:'+i;el.setAttribute('contenteditable','false');el.setAttribute('draggable','false');paintSheetText(el,record)});
   const bar=document.createElement('div');bar.className='l-format-toolbar no-print';bar.hidden=true;
   bar.innerHTML='<div class="l-format-actions"><strong>書式編集</strong><span style="flex:1"></span><button type="button" data-format-done>完了</button></div><div class="l-format-actions"><span class="l-format-selection">文字をタップ、または長押しで範囲選択</span></div><div class="l-format-range"><span>範囲</span><select aria-label="開始文字" data-format-from></select><span>〜</span><select aria-label="終了文字" data-format-to></select><button type="button" data-format-all>全体</button></div><div class="l-format-actions"><span>サイズ</span><button type="button" data-format-size="-1">−</button><output data-format-size-display>—</output><button type="button" data-format-size="1">＋</button><label>色 <input type="color" data-format-color value="#17343e"></label><button type="button" data-format-bold="0">普通</button><button type="button" data-format-bold="1">太字</button><button type="button" data-format-reset>書式リセット</button></div>';
   host.insertBefore(bar,host.firstChild);
@@ -394,7 +394,7 @@ function bindSheetFormatting(host,record){
   function onSelection(){if(active)readSelection()}
   edit.onclick=()=>setActive(!active);
   q('[data-format-done]').onclick=()=>setActive(false);
-  sheet.addEventListener('click',clickField);document.addEventListener('selectionchange',onSelection);
+  const blockMutation=e=>{if(active)e.preventDefault()};sheet.addEventListener('click',clickField);for(const type of ['beforeinput','cut','paste','dragstart','drop'])sheet.addEventListener(type,blockMutation);document.addEventListener('selectionchange',onSelection);
   start.onchange=()=>{if(!chosen)return;from=Number(start.value.slice(1));if(from>=to)to=chosen.textContent.length;refresh();visualSelect()};
   end.onchange=()=>{if(!chosen)return;to=Number(end.value.slice(1));if(to<=from)from=0;refresh();visualSelect()};
   q('[data-format-all]').onclick=()=>{if(chosen){choose(chosen);visualSelect()}};
@@ -404,7 +404,7 @@ function bindSheetFormatting(host,record){
   q('[data-format-reset]').onclick=()=>apply({size:null,color:null,bold:null});
   // Formatting controls can be focused without discarding the stored range.
   bar.addEventListener('pointerdown',e=>{if(e.target.closest('button'))e.preventDefault()});
-  host._formatDispose=()=>{document.removeEventListener('selectionchange',onSelection);sheet.removeEventListener('click',clickField);if(active)window.getSelection()?.removeAllRanges();host._formatDispose=null};
+  host._formatDispose=()=>{document.removeEventListener('selectionchange',onSelection);sheet.removeEventListener('click',clickField);for(const type of ['beforeinput','cut','paste','dragstart','drop'])sheet.removeEventListener(type,blockMutation);if(active)window.getSelection()?.removeAllRanges();host._formatDispose=null};
   refresh();
 }
 // Use actual DOM text ranges for mixed styles and wrapped lines in both export formats.
