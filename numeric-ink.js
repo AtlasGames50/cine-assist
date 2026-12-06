@@ -25,7 +25,7 @@ function score(a,b){
   }
   return directed(a,b)+directed(b,a);
 }
-const numericOption=v=>/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:\/\d+(?:\.\d+)?)?$/.test(v);const numericSelect=e=>e instanceof HTMLSelectElement&&!e.disabled&&!e.hasAttribute('data-cut-hour')&&!e.hasAttribute('data-cut-minute')&&(['mm数','END mm数/Z値'].includes(e.dataset.dselect)||(Array.from(e.options).some(o=>numericOption(o.value))&&Array.from(e.options).every(o=>numericOption(o.value)||['','__clear__','__manual__','__current_manual__','manual'].includes(o.value))));const eligible=e=>e instanceof HTMLInputElement&&!e.disabled&&(!e.readOnly||e.dataset.noggyIdle==='1')&&(e.type==='number'||['numeric','decimal'].includes(e.inputMode));
+const numericOption=v=>/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:\/\d+(?:\.\d+)?)?$/.test(v);const numericSelect=e=>e instanceof HTMLSelectElement&&!e.disabled&&!e.hasAttribute('data-cut-hour')&&!e.hasAttribute('data-cut-minute')&&!e.hasAttribute('data-noggy-text-select')&&(['mm数','END mm数/Z値'].includes(e.dataset.dselect)||(Array.from(e.options).some(o=>numericOption(o.value))&&Array.from(e.options).every(o=>numericOption(o.value)||['','__clear__','__manual__','__current_manual__','manual'].includes(o.value))));const eligible=e=>e instanceof HTMLInputElement&&!e.disabled&&(!e.readOnly||e.dataset.noggyIdle==='1')&&(e.type==='number'||['numeric','decimal'].includes(e.inputMode));
 
 let panel=null,target=null,canvas=null,ctx=null,strokes=[],active=null,timer=0,value='',display=null,error=null,committing=false;
 function close(){stopRecognition(true);inkReady=false;canvas?._inkBinding?.dispose();lastGroups=[];lastResult='';corrected=false;clearTimeout(timer);panel?.remove();panel=null;target=null;canvas=null;ctx=null;strokes=[];active=null}
@@ -464,7 +464,8 @@ function configureTextTree(root){if(root?.nodeType!==1||root.namespaceURI==='htt
 let textBlurAt=-Infinity;const inputTaps=new Map(),blockedDrawing=new Set(),contacts=new Set();
 function textEditing(){const el=document.activeElement;return (textControl(el)&&!el.readOnly)||!!document.querySelector('dialog[data-noggy-text-dialog][open]')}
 function drawingLocked(){return textEditing()||performance.now()-textBlurAt<350}
-function focusText(el){if(textControl(el)&&el.isConnected){configureText(el);if(el.dataset.noggyIdle==='1'){el.readOnly=false}try{el.focus({preventScroll:true})}catch{el.focus()}}}
+let explicitTextFocus=null,lastTextTap=null;
+function focusText(el,explicit=false){if(!textControl(el)||!el.isConnected)return false;configureText(el);if(el.dataset.noggyIdle==='1')el.readOnly=false;if(explicit)explicitTextFocus={el,time:performance.now()};try{el.focus({preventScroll:true})}catch{el.focus()}return true}
 window.NoggyTextInput={isTextControl:textControl,isTextEditing:textEditing,drawingLocked,focus:focusText};
 configureTextTree(document.documentElement);
 const textObserver=new MutationObserver(records=>{for(const rec of records)for(const node of rec.addedNodes)configureTextTree(node)});
@@ -489,7 +490,7 @@ document.addEventListener('scroll',cancelInputTaps,{capture:true,passive:true});
 window.addEventListener('scroll',cancelInputTaps,{passive:true});
 document.addEventListener('pointerdown',e=>{
   if(committing||panel?.contains(e.target)||e.pointerType==='mouse'&&e.button!==0)return;
-  contacts.add(e.pointerId);
+  contacts.add(e.pointerId);lastTextTap=null;
   if(contacts.size>1){cancelInputTaps();return}
   const candidate=inputTapTarget(e.target);
   if(candidate){
@@ -522,6 +523,7 @@ document.addEventListener('pointerup',e=>{
     const same=!hit||inputTapTarget(hit)?.el===t.el;
     const valid=same&&isInputTap(t,e)&&t.el.isConnected;
     if(t.kind==='select'){lastSelectTap={el:t.el,valid,time:performance.now()};if(!valid&&e.cancelable)e.preventDefault()}
+    else if(t.kind==='text'){lastTextTap={el:t.el,valid,time:performance.now()};if(valid)focusText(t.el)}
     else if(valid){
       if(e.cancelable)e.preventDefault();
       if(t.kind==='number'){if(!panel&&!committing)open(t.el)}
@@ -531,7 +533,7 @@ document.addEventListener('pointerup',e=>{
   if(blockedDrawing.delete(e.pointerId)){if(e.cancelable)e.preventDefault();e.stopImmediatePropagation()}
 },true);
 document.addEventListener('pointercancel',e=>{
-  const t=inputTaps.get(e.pointerId);if(t?.kind==='select')lastSelectTap={el:t.el,valid:false,time:performance.now()};
+  const t=inputTaps.get(e.pointerId);if(t?.kind==='select')lastSelectTap={el:t.el,valid:false,time:performance.now()};if(t?.kind==='text')lastTextTap={el:t.el,valid:false,time:performance.now()};
   inputTaps.delete(e.pointerId);contacts.delete(e.pointerId);blockedDrawing.delete(e.pointerId);
 },true);
 document.addEventListener('click',e=>{
@@ -545,15 +547,20 @@ document.addEventListener('click',e=>{
     e.preventDefault();e.stopImmediatePropagation();
     if(keyboard&&!panel)open(el);
   }else if(kind==='text'&&(touchInputGate||e.pointerType==='pen')){
-    if(document.activeElement!==el||el.readOnly){
-      e.preventDefault();e.stopImmediatePropagation();if(keyboard)focusText(el);
-    }
+    const confirmed=lastTextTap?.el===el&&performance.now()-lastTextTap.time<800&&lastTextTap.valid;
+    if(keyboard||confirmed){focusText(el);lastTextTap=null}
+    else if(document.activeElement!==el||el.readOnly){e.preventDefault();e.stopImmediatePropagation()}
+
   }else if(kind==='select'&&!keyboard&&lastSelectTap?.el===el&&performance.now()-lastSelectTap.time<800&&!lastSelectTap.valid){
     e.preventDefault();e.stopImmediatePropagation();
   }
 },true);
-document.addEventListener('click',e=>{const el=document.activeElement;if(textControl(el)&&!textTarget(e.target)&&!document.querySelector('dialog[data-noggy-text-dialog][open]')&&!panel?.contains(e.target))el.blur()},false);
-window.addEventListener('blur',()=>{inputTaps.clear();contacts.clear();blockedDrawing.clear();lastSelectTap=null});
+// Capture the focus before the click's action. A manual-entry button can create
+// and focus a new input during that same click; do not immediately blur it.
+let textBeforeClick=null;
+document.addEventListener('click',()=>{textBeforeClick=document.activeElement},true);
+document.addEventListener('click',e=>{const el=document.activeElement;if(!textControl(el)||el!==textBeforeClick||textTarget(e.target)||document.querySelector('dialog[data-noggy-text-dialog][open]')||panel?.contains(e.target))return;if(explicitTextFocus?.el===el&&performance.now()-explicitTextFocus.time<500)return;el.blur()},false);
+window.addEventListener('blur',()=>{inputTaps.clear();contacts.clear();blockedDrawing.clear();lastSelectTap=null;lastTextTap=null;explicitTextFocus=null});
 document.getElementById('openInkTraining')?.addEventListener('click',training);
 document.addEventListener('focusin',e=>{
   if(committing||panel||!touchInputGate||!eligible(e.target))return;
