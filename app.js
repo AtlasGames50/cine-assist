@@ -276,7 +276,7 @@ listCSS.textContent+='#list .l-export-options{display:grid;grid-template-columns
 .l-cut-menu>button{display:flex;align-items:center;gap:8px;width:100%;border:0;border-top:1px solid #e2ebeb;border-radius:6px;background:#fff;text-align:left;color:#17343e;min-height:44px;padding:8px;font-size:14px}
 .l-cut-menu svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .l-cut-menu h3{margin:0 0 8px;font-size:16px}.l-cut-menu-note{font-size:12px;color:#526e78;margin:4px 0 8px}
-.l-cut-menu input[type=time]{display:block;width:100%;min-height:44px;box-sizing:border-box;font-size:18px}
+.l-cut-time-fields{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;text-align:center;font-size:20px}.l-cut-time-fields select{width:100%;min-height:44px;box-sizing:border-box;font-size:18px;text-align:center;font-variant-numeric:tabular-nums}
 .l-cut-menu-actions{display:flex;justify-content:flex-end;gap:5px;margin-top:12px}.l-cut-menu-actions button{font-size:12px;padding:5px 8px;min-height:35px}.l-cut-menu-actions .primary{background:#37898b;color:white}
 .l-cut-copy-note{position:fixed;z-index:10000;bottom:80px;left:50%;transform:translateX(-50%);max-width:90vw;width:max-content;padding:10px 14px;border-radius:9px;background:#233c44;color:white;font-size:12px;pointer-events:none}
 #list .l-compact-table .l-cells{width:100%}
@@ -419,17 +419,18 @@ function applyListExportOptions(host){
 }
 function normalizeCutTime(value){
   const m=String(value??'').trim().match(/^(\d{1,2}):([0-5]\d)$/);
-  return m&&Number(m[1])<=23?String(Number(m[1])).padStart(2,'0')+':'+m[2]:'';
+  return m&&Number(m[1])<=47?String(Number(m[1])).padStart(2,'0')+':'+m[2]:'';
 }
 function cutTimeMinutes(r){const t=normalizeCutTime(r.scheduleTime);return t?Number(t.slice(0,2))*60+Number(t.slice(3)):Infinity}
 function editCutTime(r){
   const dialog=document.createElement('dialog');dialog.className='l-cut-menu';
-  dialog.innerHTML='<h3>時間を入力</h3><p class="l-cut-menu-note">香盤表の予定時刻（24時間表記）</p><input type="time" aria-label="予定時刻" step="60"><div class="l-cut-menu-actions"><button type="button" data-clear-time>消去</button><button type="button" data-cancel>キャンセル</button><button type="button" class="primary" data-save-time>確定</button></div>';
-  const input=dialog.querySelector('input');input.value=normalizeCutTime(r.scheduleTime);
+  const saved=normalizeCutTime(r.scheduleTime);
+  const options=(max,selected)=>Array.from({length:max+1},(_,i)=>{const v=String(i).padStart(2,'0');return '<option value="'+v+'" '+(v===selected?'selected':'')+'>'+v+'</option>'}).join('');
+  dialog.innerHTML='<h3>時間を入力</h3><p class="l-cut-menu-note">香盤表の予定時刻（48時間表記）</p><div class="l-cut-time-fields"><select aria-label="時" data-cut-hour>'+options(47,saved?saved.slice(0,2):'00')+'</select><span>:</span><select aria-label="分" data-cut-minute>'+options(59,saved?saved.slice(3):'00')+'</select></div><div class="l-cut-menu-actions"><button type="button" data-clear-time>消去</button><button type="button" data-cancel>キャンセル</button><button type="button" class="primary" data-save-time>確定</button></div>';
   function commit(value){if(value)r.scheduleTime=value;else delete r.scheduleTime;save();dialog.close();renderList()}
   dialog.querySelector('[data-clear-time]').onclick=()=>commit('');
   dialog.querySelector('[data-cancel]').onclick=()=>dialog.close();
-  dialog.querySelector('[data-save-time]').onclick=()=>{if(input.value&&!normalizeCutTime(input.value)){input.reportValidity();return}commit(normalizeCutTime(input.value))};
+  dialog.querySelector('[data-save-time]').onclick=()=>{const value=normalizeCutTime(dialog.querySelector('[data-cut-hour]').value+':'+dialog.querySelector('[data-cut-minute]').value);if(value)commit(value)};
   dialog.onclose=()=>dialog.remove();document.body.append(dialog);dialog.showModal();
 }
 // Copy the rendered table, not its text. Reuse the actual DOM layout and
