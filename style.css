@@ -253,3 +253,17 @@ html[data-noggy-landscape="1"] #files #mainMedia .file-nav-tools{gap:2px}
 html[data-noggy-landscape="1"] #files #mainMedia .file-nav-tools button{padding:2px 4px}
 html[data-noggy-landscape="1"] #files #mainMedia .file-nav-tools [data-f=pages] span{display:none}
 }
+
+/* Portrait-only side gutters. Keep the existing vertical padding, print and
+   landscape layouts unchanged. Higher specificity also covers injected styles. */
+@media screen and (orientation:portrait){
+  html:not([data-noggy-landscape="1"]) #data.page{
+    padding-left:clamp(16px,5.2vw,38px);
+    padding-right:clamp(16px,5.2vw,38px);
+  }
+  html:not([data-noggy-landscape="1"]) #list.page,
+  html:not([data-noggy-landscape="1"]) #diagram.page:not([hidden]){
+    padding-left:clamp(12px,3.8vw,24px);
+    padding-right:clamp(12px,3.8vw,24px);
+  }
+}
