@@ -5,6 +5,7 @@ const dataOptions={
 'FPS':['23.976','24','25','29.97','30','47.952','48','50','59.94','60','72','75','90','96','100','119.88','120','150','180','200','240'],
 '感度 ISO/EI':['50','64','80','100','125','160','200','250','320','400','500','640','800','1000','1250','1600','2000','2500','3200','4000','5000','6400','8000','10000','12800','16000','20000','25600'],
 '絞り T/F':['1','1.1','1.2','1.4','1.6','1.8','2','2.2','2.5','2.8','3.2','3.5','4','4.5','5','5.6','6.3','7.1','8','9','10','11','13','14','16','18','20','22'],
+'色温度 K':["3200","3400","3600","3800","4000","4200","4300","4400","4500","4600","4800","5000","5200","5400","5500","5600","5800","6000"],
 'ND':Array.from({length:9},(_,i)=>((i+1)*.3).toFixed(1))};
 const angleOptions=['360','270','216','180','172.8','144','120','90','72','60','45','30','22.5','15','11.25'];
 const speedOptions=['24','25','30','32','40','48','50','60','64','80','96','100','120','125','160','200','240','250','320','400','480','500','640','800','1000','2000','4000','8000'].map(x=>'1/'+x);
@@ -101,7 +102,7 @@ heading('CAMERA / カメラ')+'<div class="d-grid three">'+['カメラ名','セ�
 heading('EXPOSURE / 撮影設定')+'<div class="d-grid two">'+
 dfield('FPS','FPS',dselect('FPS',dataOptions.FPS))+dfield('感度 ISO/EI','感度 ISO / EI',((profile.b||[]).length>1?'<div class="d-sub">Base ISO</div>'+dseg('Base ISO',profile.b.map(x=>[x,x]),'__none__'):'')+dselect('感度 ISO/EI',dataOptions['感度 ISO/EI']))+
 '<div class="d-field">'+dlabel('シャッター')+dseg('シャッター方式',[['Angle','角度'],['Speed','速度']],'Angle')+dselect('シャッター',sh==='Speed'?speedOptions:angleOptions,x=>sh==='Speed'?x:x+'°')+'</div>'+
-'<div class="d-field">'+dlabel('色温度 K','色温度 / Tint')+'<div class="d-grid two">'+dplain('色温度 K','K')+dplain('Tint','Tint')+'</div></div>'+
+'<div class="d-field">'+dlabel('色温度 K','色温度 / Tint')+'<div class="d-grid two">'+dplain('色温度 K','K',dselect('色温度 K',dataOptions['色温度 K'],x=>x+'K'))+dplain('Tint','Tint')+'</div></div>'+
 dfield('絞り T/F','絞り T/F',dselect('絞り T/F',dataOptions['絞り T/F']))+
 dfield('ND','ND',dselect('ND',dataOptions.ND,x=>x+'（ND'+2**Math.round(Number(x)/.3)+' / −'+Math.round(Number(x)/.3)+'step）'))+['フィルター 1','フィルター 2'].map(k=>dfield(k,k,dselect(k,state.presets['フィルター']||[]))).join('')+'</div><hr>'+
 heading('LENS / POSITION')+'<div class="d-grid two">'+dfield('レンズ名','Lens',dselect('レンズ名',state.presets['レンズ名']||[]))+'<div class="d-field"><div class="d-sub">レンズ種別</div>'+dseg('レンズ種別',[['単玉','単玉'],['Zoom','Zoom']],'単玉')+'</div></div>'+
