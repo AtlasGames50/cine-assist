@@ -486,12 +486,25 @@ function compactExposureMarkup(items){
 }
 
 // Independent custom list view. IDs are stable, display names are not storage keys.
+// Custom list: keep the original combined columns and allow independent START/END columns.
+function customPositionValue(d,k,u,part='both'){
+ const start=String(displayBlank(lPosVal(d,k,u))??''),end=String(displayBlank(lPosVal(d,k,u,true))??'');
+ const moving=d[k+' mode']!=='FIX'&&(d[k+' mode']==='MOVE'||!!end);
+ if(part==='start')return start;
+ if(part==='end')return moving?end:'';
+ if(!moving)return start;
+ return [start?'START '+start:'',end?'END '+end:''].filter(Boolean).join('\n');
+}
 const customListFields=[
  ['cut','Cut#',r=>lVal(r.data,'Cut#'),1],['take','Take',r=>lVal(r.data,'Take'),.7],['time','予定時刻',r=>normalizeCutTime(r.scheduleTime),.95],['mark','バミリNo.',r=>lVal(r.data,'バミリNo.'),.85],
  ['camera','カメラ名',r=>lVal(r.data,'カメラ名'),1.4],['resolution','Resolution',r=>lVal(r.data,'センサーサイズ'),1.5],['codec','Codec',r=>lVal(r.data,'Recフォーマット'),1.4],
  ['fps','FPS',r=>lVal(r.data,'FPS'),.9],['iso','ISO / EI',r=>lVal(r.data,'感度 ISO/EI'),.9],['shutter','シャッター',r=>lShutter(r.data),1],['wb','色温度 / Tint',r=>lTint(r.data,'色温度 K','Tint'),1.2],['aperture','絞り',r=>lAperture(r.data),.8],['nd','ND',r=>lVal(r.data,'ND'),.8],
  ['filter1','Filter①',r=>lVal(r.data,'フィルター 1'),1.3],['filter2','Filter②',r=>lVal(r.data,'フィルター 2'),1.3],['lens','Lens',r=>lVal(r.data,'レンズ名'),1.5],
- ...lPos.map(([name,key,unit],i)=>['pos'+i,i===0?'mm数 / Z値':name,r=>lMove(r.data,key,unit),1.1]),
+ ...lPos.flatMap(([name,key,unit],i)=>{const label=i===0?'mm数 / Z値':name;return [
+ ['pos'+i,label,r=>customPositionValue(r.data,key,unit),1.1],
+ ['pos'+i+'start',label+' START',r=>customPositionValue(r.data,key,unit,'start'),1.1],
+ ['pos'+i+'end',label+' END',r=>customPositionValue(r.data,key,unit,'end'),1.1]
+ ]}),
  ...lights.map(n=>['light:'+n,n,r=>[lRatio(r.data,n+'比率'),lTint(r.data,n+' K',n+' Tint')].filter(v=>v!=='−'&&v!=='').join(' / '),1.25]),
  ['memo','MEMO',r=>lVal(r.data,'備考'),1.7],['photo','CAPTURE',null,1.65]
 ];
@@ -503,7 +516,7 @@ function customField(id){return customListFields.find(f=>f[0]===id)}
 function customLayout(keys){const count=Math.max(1,keys.length);return {font:Math.max(8,Math.min(14,16-count*.65)),label:Math.max(7,Math.min(10,11-count*.28)),pad:Math.max(0,Math.min(4,5-count*.4)),tracks:keys.map(k=>'minmax(0,'+customField(k)[3]+'fr)').join(' ')}}
 function customListMarkup(r,keys=customColumns()){
  const layout=customLayout(keys);
- const cells=keys.map(k=>{const [,label,get]=customField(k),name=k==='pos0'?(r.data['mm数/Z値']==='Z値'?'Z値':'mm数'):label;
+ const cells=keys.map(k=>{const [,label,get]=customField(k),name=/^pos0(?:start|end)?$/.test(k)?(r.data['mm数/Z値']==='Z値'?'Z値':'mm数')+(k.endsWith('start')?' START':k.endsWith('end')?' END':''):label;
   const heading='<small>'+compactFit('<span class="l-compact-text">'+esc(name)+'</span>')+'</small>';
   let value;
   if(k==='photo'){const photo=r.photos?.[0];value='<div class="l-custom-photo">'+(photo?.id?'<img class="l-custom-thumb" data-custom-photo="'+esc(photo.id)+'" alt="" decoding="async">':'')+'</div>'}
@@ -516,7 +529,7 @@ function customPanelMarkup(){return '<div class="l-custom-panel l-controls"><div
 function openCustomColumns(){
  if(document.getElementById('customColumnsDialog'))return;
  let draft=customColumns();const d=document.createElement('dialog');d.id='customColumnsDialog';d.className='project-dialog l-custom-dialog';
- d.innerHTML='<h2>表示項目のカスタマイズ</h2><p>チェックした順に左から並びます。順序を変えるにはチェックを外して付け直してください。</p><div class="l-custom-order" aria-live="polite"></div><div class="l-custom-options"></div><p class="note">CAPTUREは添付画像の先頭1枚を縮小表示します。行の高さは従来の60pxで固定です。項目数が多い場合は文字が小さくなります。</p><div class="l-custom-dialog-actions"><button type="button" data-custom-reset>標準に戻す</button><button type="button" data-custom-clear>全解除</button></div><p role="status" class="note" data-custom-status></p><button type="button" class="primary" data-custom-apply>適用</button><button type="button" data-custom-cancel>キャンセル</button>';
+ d.innerHTML='<h2>表示項目のカスタマイズ</h2><p>チェックした順に左から並びます。順序を変えるにはチェックを外して付け直してください。</p><div class="l-custom-order" aria-live="polite"></div><div class="l-custom-options"></div><p class="note">移動項目はSTART・ENDを上下2段で表示します。個別のSTART・END列も選べます。FIXのENDは空欄です。CAPTUREは添付画像の先頭1枚を縮小表示します。行の高さは従来の60pxで固定です。項目数が多い場合は文字が小さくなります。</p><div class="l-custom-dialog-actions"><button type="button" data-custom-reset>標準に戻す</button><button type="button" data-custom-clear>全解除</button></div><p role="status" class="note" data-custom-status></p><button type="button" class="primary" data-custom-apply>適用</button><button type="button" data-custom-cancel>キャンセル</button>';
  const options=d.querySelector('.l-custom-options'),order=d.querySelector('.l-custom-order'),status=d.querySelector('[data-custom-status]');
  for(const [id,label] of customListFields){const l=document.createElement('label'),input=document.createElement('input'),n=document.createElement('span'),rank=document.createElement('small');input.type='checkbox';input.dataset.column=id;n.textContent=label;rank.className='l-custom-rank';l.append(input,n,rank);options.append(l);input.onchange=()=>{draft=input.checked?[...draft,id]:draft.filter(k=>k!==id);refresh()}}
  function refresh(){draft=normalizedCustomColumns(draft);for(const input of options.querySelectorAll('input')){const i=draft.indexOf(input.dataset.column);input.checked=i>=0;input.parentElement.querySelector('small').textContent=i>=0?String(i+1):''}order.textContent=draft.length?draft.map((id,i)=>(i+1)+'. '+customField(id)[1]).join(' → '):'項目が選択されていません';status.textContent='';d.querySelector('[data-custom-apply]').disabled=!draft.length}
