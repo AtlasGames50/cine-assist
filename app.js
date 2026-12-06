@@ -467,6 +467,8 @@ html body #list .l-custom-table .l-compact-value .l-compact-ink,html body #list 
 #list button.l-custom-memo-edit{width:100%;height:100%;min-width:0;min-height:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;overflow:hidden;touch-action:manipulation}
 #list button.l-custom-memo-edit:focus-visible{outline:2px solid #47878b;outline-offset:-2px}
 #list .l-custom-fit[data-custom-fit="memo"] .l-custom-inner{text-align:left}
+#list .l-custom-fit.l-custom-memo-overflow{align-items:flex-start}
+#list .l-custom-exposure-pair{column-gap:.15em}
 .l-custom-part-options fieldset{border:1px solid #d7e3e4;border-radius:8px;padding:6px;margin:5px 0}
 .l-custom-part-options fieldset[hidden]{display:none!important}
 .l-custom-part-options legend{font-size:12px;color:#286f70;font-weight:650}
@@ -596,7 +598,7 @@ function customLensMarkup(d){
  else if(m.start)lines.push('<div class="l-custom-shortline">'+customInk(m.start)+'</div>');
  return customFit('lens',lines.join(''))
 }
-function customExposureMarkup(d){let t=customBlank(lAperture(d)),n=customBlank(lVal(d,'ND'));if(n&&!/^ND/i.test(n))n='ND'+n;return customFit('exposure','<div class="l-custom-exposure-pair">'+(t?customInk(t):'')+(t&&n?customInk(' / ','l-custom-slash'):'')+(n?customInk(n):'')+'</div>')}
+function customExposureMarkup(d){let t=customBlank(lAperture(d)),n=customBlank(lVal(d,'ND'));if(n&&!/^ND/i.test(n))n='ND'+n;return customFit('exposure','<div class="l-custom-exposure-pair">'+(t?customInk(t):'')+(t&&n?customInk('/','l-custom-slash'):'')+(n?customInk(n):'')+'</div>')}
 function customSettingMarkup(d,keys){return customFit('setting',customSettingDefs.filter(x=>keys.includes(x[0])).map(([id,label,get])=>{const v=customBlank(get(d));return v?'<div class="l-custom-setting-item" data-setting-id="'+id+'">'+customLabel(label)+customInk(v)+'</div>':''}).join(''))}
 function customPositionMarkup(d,keys){return customFit('position',customPositionDefs.filter(x=>keys.includes(x[0])).map(([id,label,key,unit])=>{const m=customMotion(d,key,unit);if(!m.start&&!m.end)return '';const v=m.move?[m.start?'<div class="l-custom-shortline">'+customLabel('S')+customInk(m.start)+'</div>':'',m.end?'<div class="l-custom-shortline">'+customLabel('E')+customInk(m.end)+'</div>':''].join(''):customInk(m.start);return '<div class="l-custom-position-block" data-position-block="'+id+'" data-lines="'+(m.move&&m.start&&m.end?2:1)+'">'+customLabel(label)+'<div class="l-custom-position-values">'+v+'</div></div>'}).join(''))}
 function customMemoValue(r){return Object.hasOwn(r,'customMemo')?String(r.customMemo??''):customBlank(lVal(r.data,'備考'))}
@@ -750,12 +752,13 @@ function fitCompactExposure(host){
 function customPositionPlans(lengths){
  if(!lengths.length)return [[]];const out=[];
  function walk(i,cols){if(i===lengths.length){out.push(cols);return}if(cols.length===4)return;let sum=0;for(let j=i;j<lengths.length;j++){sum+=lengths[j];if(sum>4)break;walk(j+1,[...cols,[i,j+1,sum]])}}
- walk(0,[]);return out.sort((a,b)=>a.length-b.length||Math.max(...a.map(x=>x[2]))-Math.max(...b.map(x=>x[2]))||a.reduce((n,x)=>n+x[2]**2,0)-b.reduce((n,x)=>n+x[2]**2,0))
+ walk(0,[]);return out.sort((a,b)=>a.length-b.length||Math.max(...a.map(x=>x[2]))-Math.max(...b.map(x=>x[2]))||a.reduce((n,x)=>n+x[2]**2,0)-b.reduce((n,x)=>n+x[2]**2,0)||b.reduce((n,x,i)=>n+x[2]*5**(3-i),0)-a.reduce((n,x,i)=>n+x[2]*5**(3-i),0))
 }
 function fitCustomArea(area){
  const inner=area.firstElementChild;if(!inner||!area.clientWidth||!area.clientHeight)return;
- const kind=area.dataset.customFit,width=area.clientWidth,height=area.clientHeight;
+ const kind=area.dataset.customFit,style=getComputedStyle(area),width=Math.max(1,area.clientWidth-(parseFloat(style.paddingLeft)||0)-(parseFloat(style.paddingRight)||0)),height=Math.max(1,area.clientHeight-(parseFloat(style.paddingTop)||0)-(parseFloat(style.paddingBottom)||0));
  const table=area.closest('.l-custom-table'),limit=parseFloat(getComputedStyle(table||area).getPropertyValue('--custom-font'))||12;
+ const signature=width+'|'+height+'|'+limit;if(area._customFitSignature===signature)return;area._customFitSignature=signature;area.classList.remove('l-custom-memo-overflow');
  const base=Math.min(kind==='setting'||kind==='position'?12:14,limit),blocks=kind==='position'?[...inner.querySelectorAll('[data-position-block]')]:[],settings=kind==='setting'?[...inner.querySelectorAll('[data-setting-id]')]:[];
  const plans=kind==='position'?customPositionPlans(blocks.map(x=>Number(x.dataset.lines)||1)):[];
  function position(plan){inner.replaceChildren(...plan.map(([start,end])=>{const col=document.createElement('div');col.className='l-custom-position-col';for(const b of blocks.slice(start,end))col.append(b);return col}))}
@@ -768,6 +771,7 @@ function fitCustomArea(area){
  if(!chosen){const mode=kind==='position'?plans.at(-1):kind==='setting'?'split':kind==='exposure'?'stack':'wrap';prepare(min,mode);chosen={size:min,mode}}
  // With room remaining, distribute spacing rather than stretch letter widths.
  if(kind==='setting'||kind==='position'){inner.style.width=width+'px';inner.style.height=height+'px';inner.style.maxWidth=width+'px'}
+ if(kind==='memo'&&!fits())area.classList.add('l-custom-memo-overflow');
  area.title=inner.textContent||'';
 }
 
