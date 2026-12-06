@@ -303,7 +303,7 @@ function compactListMarkup(r){
   const cell=(label,value,ids,cut=false)=>'<div class="l-cell '+(cut?'l-cut':'')+'"><small>'+compactFit(compactText(label,ids[0]))+'</small>'+compactFit(compactText(value,ids[1]),'l-compact-value')+'</div>';
   const position=(n,i)=>{const [name,key,unit]=lPos[i];return part(name,lPosVal(d,key,unit),field[n])};
   const aperture=lAperture(d),nd=lVal(d,'ND');
-  const exposure='<div class="l-cell"><small>'+compactFit(compactText('絞り',field.aperture[0])+' / '+compactText('ND',field.nd[0]))+'</small>'+compactFit(compactText(aperture,field.aperture[1])+'<span class="l-compact-separator">/</span>'+compactText('ND',field.nd[0])+compactText(nd,field.nd[1]),'l-compact-value')+'</div>';
+  const exposure='<div class="l-cell"><small>'+compactFit(compactText('絞り',field.aperture[0])+'<span class="l-compact-separator"> / </span>'+compactText('ND',field.nd[0]))+'</small>'+compactFit(compactText(aperture,field.aperture[1])+'<span class="l-compact-separator">/</span>'+compactText('ND',field.nd[0])+compactText(nd,field.nd[1]),'l-compact-value')+'</div>';
   const positions='<div class="l-cell l-compact-position"><small>'+compactFit(compactText('POSITION',35))+'</small><div class="l-compact-position-lines"><div class="l-compact-position-line">'+position('Kh',1)+position('Tilt',3)+position('distance',5)+'</div><div class="l-compact-position-line">'+position('Lh',2)+position('Roll',4)+'<div></div></div></div></div>';
   return '<div class="l-table l-compact-table'+(r.fold?' l-compact-folded':'')+'"><div class="l-cells">'+cell('Cut#',lVal(d,'Cut#'),field.cut,true)+cell(d['mm数/Z値']==='Z値'?'Z値':'mm数',lPosVal(d,'mm数','mm'),field.mm)+exposure+(r.fold?'':positions)+'</div>'+(r.marked?lCross():'')+'</div>';
 }
