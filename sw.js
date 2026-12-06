@@ -1,5 +1,5 @@
-const CACHE='cine-assist-dev-196';
-const ASSETS=['./','./index.html','./style.css','./app.js','./numeric-ink.js','./flick-keyboard.js','./joyo-dictionary.js','./names-surnames.js','./names-given-a.js','./names-given-b.js','./manual.html','./manifest.json','./noggy-logo.svg','./noggy-icon-180-v3.png','./noggy-icon-192-v3.png','./noggy-icon-512-v3.png','./factor/index.html','./factor/icon-192.png','./factor/icon-512.png','./factor/manifest.json'];
+const CACHE='cine-assist-dev-197';
+const ASSETS=['./','./index.html','./style.css','./app.js','./numeric-ink.js','./flick-keyboard.js','./joyo-dictionary.js','./mozc-dict-00.js','./mozc-dict-01.js','./mozc-dict-02.js','./mozc-dict-03.js','./mozc-dict-04.js','./mozc-dict-05.js','./mozc-dict-06.js','./mozc-dict-07.js','./mozc-dict-08.js','./mozc-dict-09.js','./mozc-dictionary-LICENSE.txt','./names-surnames.js','./names-given-a.js','./names-given-b.js','./manual.html','./manifest.json','./noggy-logo.svg','./noggy-icon-180-v3.png','./noggy-icon-192-v3.png','./noggy-icon-512-v3.png','./factor/index.html','./factor/icon-192.png','./factor/icon-512.png','./factor/manifest.json'];
 const PDF=['https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.mjs','https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.mjs'];
 const url=u=>new URL(u,self.registration.scope).href;
 self.addEventListener('install',e=>e.waitUntil((async()=>{
@@ -11,7 +11,7 @@ self.addEventListener('install',e=>e.waitUntil((async()=>{
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  const keys=(await caches.keys()).filter(k=>/^cine-assist-dev-\d+$/.test(k)&&Number(k.split('-').pop())<Number(CACHE.split('-').pop())).sort((a,b)=>Number(b.split('-').pop())-Number(a.split('-').pop()));
  let retained=false;
- for(const k of keys){const c=await caches.open(k);const complete=(await Promise.all(ASSETS.filter(a=>!a.includes('noggy-')).map(a=>c.match(url(a))))).every(Boolean);if(complete&&!retained){retained=true;continue}await caches.delete(k)}
+ for(const k of keys){const c=await caches.open(k);const complete=(await Promise.all(ASSETS.filter(a=>!a.includes('noggy-')&&!a.includes('mozc-')).map(a=>c.match(url(a))))).every(Boolean);if(complete&&!retained){retained=true;continue}await caches.delete(k)}
  await self.clients.claim();
 })()));
 self.addEventListener('message',e=>{if(e.data?.type!=='OFFLINE_CHECK')return;e.waitUntil((async()=>{const c=await caches.open(CACHE);const core=(await Promise.all(ASSETS.map(u=>c.match(url(u))))).every(Boolean);const pdf=(await Promise.all(PDF.map(u=>c.match(u)))).every(Boolean);e.ports[0]?.postMessage({core,pdf,version:CACHE})})())});
@@ -33,7 +33,7 @@ self.addEventListener('fetch',e=>{
  if(pdf)return Response.error();
  // Only use complete previous releases as a last-resort fallback.
  const keys=(await caches.keys()).filter(k=>/^cine-assist-dev-\d+$/.test(k)&&Number(k.split('-').pop())<Number(CACHE.split('-').pop())).sort((a,b)=>Number(b.split('-').pop())-Number(a.split('-').pop()));
- for(const k of keys){const old=await caches.open(k);if(!(await Promise.all(ASSETS.filter(a=>!a.includes('noggy-')).map(a=>old.match(url(a))))).every(Boolean))continue;const fallback=await old.match(req);if(fallback)return fallback}
+ for(const k of keys){const old=await caches.open(k);if(!(await Promise.all(ASSETS.filter(a=>!a.includes('noggy-')&&!a.includes('mozc-')).map(a=>old.match(url(a))))).every(Boolean))continue;const fallback=await old.match(req);if(fallback)return fallback}
  return Response.error();
  }
  })());
@@ -50,7 +50,7 @@ async function cleanOldAppCaches(){
  const old=(await caches.keys()).filter(k=>/^cine-assist-dev-\d+$/.test(k)&&Number(k.split('-').pop())<current).sort((a,b)=>Number(b.split('-').pop())-Number(a.split('-').pop()));
  let fallback=false,deleted=0;
  for(const k of old){
-   const cache=await caches.open(k),complete=(await Promise.all(ASSETS.filter(a=>!a.includes('noggy-')).map(a=>cache.match(url(a))))).every(Boolean);
+   const cache=await caches.open(k),complete=(await Promise.all(ASSETS.filter(a=>!a.includes('noggy-')&&!a.includes('mozc-')).map(a=>cache.match(url(a))))).every(Boolean);
    if(complete&&!fallback){fallback=true;continue}
    if(await caches.delete(k))deleted++;
  }
