@@ -293,3 +293,41 @@ html[data-noggy-landscape="1"]{--na-title-size:18px;--na-heading-height:34px;--n
 html[data-noggy-landscape="1"] body>main>section.page:is(#diagram,#files) :is(.diagram-header,.file-header){margin:0}
 html[data-noggy-landscape="1"] body>main>section.page:is(#data,#list,#diagram,#files) :is(.d-title-name,.l-title>.grow,.diagram-header>.grow,.note-title)>h1{font-size:var(--na-title-size)}
 }
+
+/* Responsive control alignment: keep names flexible, action buttons stable. */
+@media screen{
+html body #data .d-presets{min-width:0;display:grid;gap:9px}
+html body #data .d-presets>strong{font-size:16px;line-height:1.35}
+html body #data .d-presets label{display:grid;min-width:0;gap:4px;font-size:13px;line-height:1.35}
+html body #data .d-presets .d-input{min-width:0;width:100%;box-sizing:border-box}
+html body #data .d-lens-registration{display:grid;gap:8px;min-width:0}
+html body #data .d-preset-help{font-size:11px;color:#617980;line-height:1.4}
+html body #data .d-preset-actions{display:flex;gap:6px;justify-content:flex-end}
+html body #data .d-preset-actions button{flex:1;min-height:36px;font-size:13px;white-space:nowrap}
+html body #data .d-presets #presetAdd{background:#dceeee;color:#286f70;border-color:#aec8ca}
+html body #data .d-presets .d-preset-row{display:grid;grid-template-columns:minmax(0,1fr) 60px 52px;align-items:center;gap:6px;min-width:0;padding:8px 0;border-top:1px solid #e1ebec;font-size:13px;line-height:1.4}
+html body #data .d-presets .d-preset-row>span{display:block;min-width:0;overflow-wrap:anywhere;word-break:normal}
+html body #data .d-presets .d-preset-row>span small{display:block;font-size:11px;color:#617980;margin-top:2px}
+html body #data .d-presets .d-preset-row>button{width:100%;min-width:0;min-height:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;word-break:keep-all;overflow-wrap:normal;font-size:12px;padding:4px 3px;box-sizing:border-box;line-height:1}
+html body #data .d-presets .d-preset-row>button:last-child{color:#8c4444;background:#fff;border-color:#d7e3e4}
+html body #data .d-presets .d-preset-row>button:only-of-type{grid-column:3}
+html body #data .d-presets .preset-add{grid-template-columns:minmax(0,1fr) 64px;align-items:center;gap:6px}
+html body #data .d-presets .preset-add button{min-height:36px;white-space:nowrap;font-size:13px}
+html body>main>section.page :is(.d-title-actions,.l-title,.diagram-header,.file-header,.file-nav-tools,.file-edit-tools,.file-save-tools,.diagram-editbar,.diagram-map-tools,.diagram-export,.l-controls,.d-preset-actions,.d-keep-preset-row) button{white-space:nowrap;overflow-wrap:normal;word-break:keep-all;line-height:1.25;box-sizing:border-box;min-width:0}
+html body>main>section.page :is(.d-title-actions,.l-title,.diagram-header,.file-header,.file-nav-tools,.file-edit-tools,.file-save-tools,.diagram-editbar,.diagram-map-tools,.diagram-export,.l-controls) button svg{flex-shrink:0;vertical-align:middle}
+html body>main>section.page :is(.d-title-actions,.diagram-header,.file-header,.file-nav-tools,.file-edit-tools,.file-save-tools,.diagram-editbar,.diagram-map-tools,.diagram-export) button>span{white-space:nowrap;word-break:keep-all;overflow-wrap:normal}
+html body>main>section.page#data .d-title .d-title-actions{flex-wrap:nowrap;max-width:none;gap:4px}
+html body>main>section.page#data .d-title .d-title-actions button{flex:0 0 auto;min-height:34px;padding:4px 7px;font-size:10px}
+html body>main>section.page#data .d-title .d-title-actions button:focus-visible,html body>main>section.page .d-preset-row button:focus-visible{outline:2px solid var(--na-accent);outline-offset:2px}
+html body>main>section.page#files .file-header>button{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:3px}
+html body>nav#nav button{white-space:nowrap;overflow-wrap:normal;line-height:1.2}
+html body>nav#nav button svg{flex-shrink:0}
+}
+@media screen and (max-width:480px) and (orientation:portrait){
+html body>main>section.page#data .d-title.d-project-title{grid-template-columns:minmax(0,1fr);gap:6px}
+html body>main>section.page#data .d-title .d-title-name{grid-row:1;grid-column:1;min-height:0}
+html body>main>section.page#data .d-title .d-title-actions{grid-row:2;grid-column:1;justify-content:flex-end;min-width:0}
+html body>main>section.page#data .d-title .d-project-info{grid-row:3;grid-column:1}
+html body>main>section.page#data .d-title .d-title-actions button{min-height:32px;padding:4px 8px}
+html body #data .d-presets .d-preset-row{grid-template-columns:minmax(0,1fr) 54px 48px;gap:5px}
+}
