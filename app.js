@@ -183,7 +183,7 @@ const mediaByCamera={
  'GEMINI 5K':['RED MINI-MAG 120/240GB','RED MINI-MAG 480/512/960GB/1TB'],
  'Venice 2 6K':axsMedia,'Venice 2 8K':axsMedia,'Venice':['AXS（AXS-R7）','SxS'],
  'BURANO':['CFexpress Type B VPG400','CFexpress Type B VPG200','CFexpress Type B（Non-VPG）'],
- 'FX3':fx3Media,'FX6':['CFexpress Type A','SDXC'],'FX5':['CFexpress Type A','SDXC'],'FX9':['XQD'],
+ 'FX3':fx3Media,'FX6':['CFexpress Type A','SDXC'],'FX5':['CFexpress Type A VPG400','CFexpress Type A VPG200','SDXC V90','SDXC V60','SDXC V30'],'FX9':['XQD'],
  'GFX ETERNA 55':['CFexpress Type B','SDXC V90','SDXC V60'],
  'DJI Ronin 4D-8K':['DJI PROSSD 1TB','CFexpress 2.0 Type B','USB-C SSD'],
  'DJI Ronin 4D-6K':['DJI PROSSD 1TB','CFexpress 2.0 Type B','USB-C SSD'],
@@ -236,6 +236,11 @@ function cameraBaseAllows(p,base,sensor,codec,resolution){
   if(codec==='XAVC S-I 4K'||codec==='XAVC S-I HD')return !['100','119.88'].includes(base);
  }
  if(n==='FX5'){
+  if(/^X-OCN /.test(codec||'')||codec==='HDMI RAW (external)')return !['100','119.88'].includes(base);
+  if(base==='24'&&codec&&codec!=='XAVC S-I')return false;
+  if(base==='24'&&resolution&&resolution!==fmtDCI)return false;
+  if(['100','119.88'].includes(base)&&codec==='XAVC S-I')return false;
+  if(['25','29.97'].includes(base)&&/^XAVC HS-L/.test(codec||''))return false;
   if(sensor==='S35 3.2K 16:9'&&base==='24')return false;
   if(['100','119.88'].includes(base)&&['FF 5K 3:2','FF 5K 17:9','FFc 4.5K 17:9','FFc 3.8K 16:9'].includes(sensor))return false;
  }
@@ -249,6 +254,8 @@ function cameraDocumentedMediaAllows(p,media,codec,sensor){
  const n=p.source||p.name||'';
  if(n==='Venice')return media==='AXS（AXS-R7）'?/AXS-R7/.test(codec):media==='SxS'?!/AXS-R7/.test(codec):true;
  if(n==='BURANO'&&codec==='X-OCN LT')return media==='CFexpress Type B VPG400';
+ // Sony ILME-FX5/FX5B Recommended Memory Cards: X-OCN format, all documented project rates.
+ if(n==='FX5'&&/^X-OCN /.test(codec||''))return media==='CFexpress Type A VPG400';
  if(n==='GFX ETERNA 55'&&/^ProRes/.test(codec))return media==='CFexpress Type B';
  if(n.startsWith('DJI Ronin 4D')&&/^Apple ProRes RAW|^ProRes 4444/.test(codec))return media==='DJI PROSSD 1TB';
  if(n==='FX3'&&/^XAVC S-I/.test(codec)&&media==='SDXC V60')return false;
@@ -279,8 +286,10 @@ function fx3ShootingRates(d){
 const compactMedia=['CODEX Compact Drive 2TB','CODEX Compact Drive 1TB','CODEX Compact Drive Express 1TB'];
 // RED limits are camera ceilings with qualified media, not card-model or quality guarantees.
 const redFpsCeilings={
- 'V-RAPTOR 8K':{'8K 17:9':120,'8K 2.4:1':150,'7K 17:9':140,'6K 17:9':160,'6K 2.4:1':200,'5K 17:9':192,'5K 2.4:1':240,'4K 17:9':240,'4K 2.4:1':300,'3K 17:9':320,'3K 2.4:1':400,'2K 17:9':480,'2K 2.4:1':600},
- 'KOMODO-X 6K':{'6K 17:9':80,'5K 17:9':96,'4K 17:9':120,'2K 17:9':240},
+ // RED V-RAPTOR 8K VV Operation Guide v1.4 Rev A, Recording Frame Rate / Formats and Frame rates. Project Time Base 24.
+ 'V-RAPTOR 8K':{'8K 17:9':120,'8K 2:1':126,'8K 2.4:1':150,'8K 16:9':120,'8K 1:1':120,'7K 17:9':140,'7K 2:1':144,'7K 2.4:1':175,'7K 16:9':137,'7K 1:1':137,'6K 17:9':160,'6K 2:1':168,'6K 2.4:1':200,'6K 16:9':160,'6K 1:1':160,'5K 17:9':192,'5K 2:1':202,'5K 2.4:1':240,'5K 16:9':192,'5K 1:1':192,'4K 17:9':240,'4K 2:1':253,'4K 2.4:1':300,'4K 16:9':240,'4K 1:1':240,'3K 17:9':320,'3K 2:1':337,'3K 2.4:1':400,'3K 16:9':320,'3K 1:1':320,'2K 17:9':480,'2K 2:1':505,'2K 2.4:1':600,'2K 16:9':480,'2K 1:1':480,'4K 8:1':1000},
+ // RED KOMODO-X Operation Guide v2.0 Rev B, same section, Project Time Base 24.
+ 'KOMODO-X 6K':{'6K 17:9':80,'6K 2:1':84,'6K 2.4:1':100,'6K 16:9':80,'6K 1:1':80,'5K 17:9':96,'5K 16:9':96,'4K 17:9':120,'4K 16:9':120,'2K 17:9':240},
  'KOMODO 6K':{'6K 17:9':40,'5K 17:9':48,'4K 17:9':60,'2K 17:9':120}
 };
 // ALEXA 35 Xtreme: native formats, 2TB / 1TB / Express, normal operation only.
@@ -388,15 +397,15 @@ function cameraFpsLimit(p,d){
  return cameraPublishedCeiling(p,d);
 }
 function cameraFpsChoices(p){
- const d=state.data,n=p.source||p.name,base=dataOptions.FPS,exact=cameraFpsLimit(p,d),ceiling=cameraPublishedCeiling(p,d),max=exact??ceiling;
+ const d=state.data,n=p.source||p.name,base=dataOptions.FPS,exact=cameraFpsLimit(p,d),ceiling=cameraPublishedCeiling(p,d),red24=['V-RAPTOR 8K','KOMODO-X 6K'].includes(n),max=exact??(red24&&d[cameraBaseKey]!=='24'?null:ceiling);
  if(n==='FX3'&&exact!==null)return fx3ShootingRates(d).map(String);
  return max===null?base:[...new Set([...base.filter(x=>Number(x)<=max),String(max),...(Number(d[cameraBaseKey])<=max&&d[cameraBaseKey]?[d[cameraBaseKey]]:[])])].sort((a,b)=>Number(a)-Number(b));
 }
 function cameraFpsNote(p){
  const d=state.data,exact=cameraFpsLimit(p,d),cap=cameraPublishedCeiling(p,d),max=exact??cap,fps=Number(d.FPS),n=p.source||p.name;
- const over=max!==null&&fps>max,discrete=n==='FX3'&&exact!==null&&d.FPS&&!fx3ShootingRates(d).includes(fps);
+ const over=max!==null&&fps>max&&(!['V-RAPTOR 8K','KOMODO-X 6K'].includes(n)||d[cameraBaseKey]==='24'),discrete=n==='FX3'&&exact!==null&&d.FPS&&!fx3ShootingRates(d).includes(fps);
  const ready=cameraFormatKeys.every(k=>d[k]),invalid=ready&&((baseRatesByCamera[n]&&!cameraBaseValues(p,d).includes(d[cameraBaseKey]))||!cameraMediaAllows(p,d[cameraMediaKey],d[cameraCodecKey],d[cameraSensorKey])||!cameraBaseAllows(p,d[cameraBaseKey],d[cameraSensorKey],d[cameraCodecKey],d[cameraResKey]));
- const msg=invalid?'登録条件と不一致（実機を確認）':!ready?'Sensor・Codec・Resolution・Media・Base FPSを選択':exact!==null?'Max '+exact+' fps':cap!==null?'公称上限 '+cap+' fps（全条件の上限は未確認・FPS候補は参考）':'Max FPS：未確認（FPS候補は参考値）';
+ const msg=invalid?'登録条件と不一致（実機を確認）':!ready?'Sensor・Codec・Resolution・Media・Base FPSを選択':exact!==null?'Max '+exact+' fps':cap!==null?(['V-RAPTOR 8K','KOMODO-X 6K'].includes(n)?'24fps基準の公称上限 '+cap+' fps（圧縮率・メディア別未確認）':'公称上限 '+cap+' fps（全条件の上限は未確認・FPS候補は参考）'):'Max FPS：未確認（FPS候補は参考値）';
  const note=(n==='Alexa35'||n==='Alexa35 Xtreme')&&max>60?' / HFRライセンス必要':n==='FX3'&&exact!==null?' / S&Q、画質設定・カード条件あり':'';
  return '<small id="dCameraFpsNote" style="display:block;font-size:11px;color:'+(over||discrete||invalid?'#c03939':'#626b6b')+'">'+esc(msg+note+(over?' / 設定値が上限超過':discrete?' / S&Q候補外':''))+'</small>';
 }
