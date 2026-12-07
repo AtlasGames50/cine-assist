@@ -394,3 +394,11 @@ dialog.builtin-stamp-dialog{box-sizing:border-box;width:min(94vw,460px);max-widt
 html[data-noggy-landscape="1"] #data .d-exposure-grid{--d-exposure-height:36px;gap:7px}
 @media(min-width:1000px){html[data-noggy-landscape="1"] #data .d-exposure-grid{--d-exposure-height:40px}}
 @media(max-width:350px){#data .d-exposure-grid{gap:6px}#data .d-exposure-pair{column-gap:6px}}
+
+/* Keep the four shot identifiers on one row on phone and tablet. */
+#data .d-cut-info{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+#data .d-cut-info .d-label{font-size:clamp(10px,2.6vw,14px);white-space:nowrap}
+#data .d-cut-info .d-label label{gap:3px}
+#data .d-cut-info .d-label label span{overflow-wrap:normal}
+#data .d-cut-info .d-input{padding-inline:6px}
+@media(max-width:350px){#data .d-cut-info{gap:3px;padding-inline:6px}#data .d-cut-info .d-label{font-size:9px}}
