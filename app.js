@@ -1079,6 +1079,21 @@ function flushCustomView(){
 }
 
 const listColors=[['デフォルト','#fff','#e4f1f1','#47878b','#a5b7ba'],['ブルー','#edf3fa','#d5e3f3','#a4b9d0','#a4b9d0'],['グリーン','#eef5e9','#dbe8d1','#a9bda0','#a9bda0'],['イエロー','#faf7e7','#eee6c5','#cfc39b','#cfc39b'],['オレンジ','#faf0e6','#efdbc6','#cdb39c','#cdb39c'],['ピンク','#faedf0','#efd7de','#cda9b5','#cda9b5'],['パープル','#f2edf8','#e3d9ef','#b9a9ce','#b9a9ce'],['グレー','#eeeff1','#dfe1e5','#afb4bd','#afb4bd']];
+// Label tints keyed to the existing cut palette. [SETTING background/ink, POSITION background/ink].
+const customLabelPalettes=[
+ ['#e4f1ed','#17655d','#e6eef6','#345e8b'],
+ ['#dce8f5','#305a86','#d5e3f3','#30577e'],
+ ['#e0ecd8','#46643c','#dbe8d1','#405f38'],
+ ['#f1eacb','#725a21','#eee6c5','#705a29'],
+ ['#f4e2d2','#854e2e','#efdbc6','#764c32'],
+ ['#f3dfe6','#864b62','#efd7de','#7d485c'],
+ ['#e9e0f3','#695184','#e3d9ef','#614c7e'],
+ ['#e2e5e9','#4d5968','#dfe1e5','#485361']
+];
+function customLabelPaletteStyle(color){
+ const p=customLabelPalettes[Number(color||0)]||customLabelPalettes[0];
+ return '--custom-setting-label-bg:'+p[0]+';--custom-setting-label-ink:'+p[1]+';--custom-position-label-bg:'+p[2]+';--custom-position-label-ink:'+p[3];
+}
 const listCSS=document.createElement('style');listCSS.textContent=
 '#list{padding:8px;max-width:850px;color:#17343e}#list .l-title{display:flex;align-items:center;gap:5px;margin-bottom:6px}#list h1{margin:0;font-size:19px;line-height:1.2}#list .l-sub{font-size:11px;color:#52676d;font-weight:650}#list .l-mode{display:grid;justify-items:center;gap:1px;padding:4px 5px;font-size:10px;min-width:34px;line-height:1.1;background:white;color:#81949b;border-color:#d4e3e4}#list .l-mode.active{background:#48a2a4;color:white}#list svg.l-icon{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}#list .l-row{display:flex;align-items:center;gap:4px;margin:4px 0;min-width:0}#list .l-row>*{min-width:0}#list .l-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:4px 0}#list .l-input,#list .l-select{height:30px;min-height:30px;border-radius:22px;border:1px solid #c7d1d2;background:transparent;padding:3px 8px;font-size:12px}#list .l-input[type=date]{display:block;min-width:0;max-width:100%;appearance:none;-webkit-appearance:none}#list .l-control{border-radius:22px;background:transparent;font-size:11px;min-height:30px;padding:3px 8px;white-space:nowrap}#list .l-control.primary{background:#17343e;color:white}#list .l-count{font-size:11px;color:#52676d;margin:4px 0}#list .l-record{position:relative;min-width:0;flex:1;border:1px solid var(--ln);border-radius:6px;overflow:hidden;background:var(--bg);margin:0;cursor:pointer}#list .l-item{display:flex;align-items:center;gap:5px;margin:4px 0}#list .l-head{display:flex;align-items:center;gap:4px;padding:2px 4px;min-height:23px;font-size:13px;font-weight:650;line-height:1.15}#list .l-head .clip{color:#565e61;overflow-wrap:anywhere}#list .l-head button{background:transparent;border:0;padding:0 3px;min-height:23px;color:#45646d}#list input[type=checkbox]{accent-color:#47878b;width:13px;height:13px;margin:0 2px;flex:none}#list .l-table{position:relative}#list .l-cells{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));width:100%;gap:0}#list .l-cell{display:grid;grid-template-rows:auto 1fr;text-align:center;min-width:0;border-top:1px solid var(--ln);border-right:1px solid var(--ln);line-height:1.15}#list .l-cell:last-child{border-right:0}#list .l-cell small{display:block;background:var(--hd);font-size:9px;color:#45646d;padding:1px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#list .l-cell span{display:grid;align-content:center;min-height:14px;padding:1px 1px;font-size:11px;font-weight:500;white-space:pre-line;overflow-wrap:anywhere}#list .l-cut small{background:var(--ct);color:white}#list .l-cross{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#list .l-palette{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px;padding:4px}#list .l-palette button{min-height:23px;padding:0;border-radius:4px}#list .l-manage{background:#e4f1f1;border-radius:8px;padding:5px;font-size:11px}#list .l-grip{touch-action:none;background:none;border:0;padding:2px;min-height:30px;color:#81949b}#list .l-item.drag-over{outline:2px solid #37898b;border-radius:5px}#list .l-item.dragging{opacity:.45}#list .l-selected{outline:2px solid #37898b;outline-offset:-2px}#list .l-export{display:flex;gap:4px;margin-top:5px}#list .l-export button{flex:1;background:#47878b;color:white;border:0;font-size:12px;min-height:30px;padding:4px}#list .l-sheet{padding:8px;background:white}#list .l-sheet h2{text-align:center;font-size:15px;margin:3px 0 12px}#list .l-sheet h3{font-size:11px;color:#47878b;margin:7px 0 3px}#list .l-sheet .l-cells{border-left:1px solid var(--ln);border-bottom:1px solid var(--ln)}#list .l-sheet .l-cell small{font-size:10px;padding:3px 1px}#list .l-sheet .l-cell span{font-size:12px;min-height:20px;padding:3px 1px}#list .l-sheet .l-cell:last-child{border-right:1px solid var(--ln)}#list .l-sheet .l-cells+.l-cells{border-top:0}#list .l-sheet .l-cells+.l-cells .l-cell{border-top:0}#list .l-sheet p{font-size:12px;white-space:pre-wrap;margin:4px 0;border:1px solid var(--ln);padding:5px}#list .l-photos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}#list .l-photos img{width:100%;max-height:180px;object-fit:contain}#list .l-sheet-group{margin-bottom:5px}#list .l-position{width:100%;border-collapse:collapse;table-layout:fixed;font-size:12px;text-align:center}#list .l-position th,#list .l-position td{border:1px solid var(--ln);padding:3px 1px;font-weight:500}#list .l-position thead th{background:var(--hd)}#list .l-position tbody th{background:#f0f5f5}#list .l-delete{background:#fff3f3;border:1px solid #e5b1b1;padding:8px;border-radius:8px;font-size:12px}#list .l-delete .danger,#list .l-manage .danger{background:#a33b3b;color:white}#list .l-delete button{font-size:12px}#list .l-delete p{margin:4px 0}#list .l-marked-sheet{position:relative}@media print{#list .l-controls,#list .l-export,#list .l-manage,#list .l-grip,#list .l-select-record,#list .l-head input,#list .l-head button{display:none!important}#list .l-record{break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}#list{padding:0}}';
 listCSS.textContent+='#list .l-export-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px;margin:10px 0 5px;border:1px solid #c7d1d2;border-radius:8px;padding:8px;font-size:12px}#list .l-export-options legend{font-weight:650;color:#47878b}#list .l-export-options label{display:flex;align-items:center;gap:5px;min-height:24px}#list .l-export-options small{grid-column:1/-1;color:#52676d}#list .l-sheet .l-export-info .l-cell:last-child{border-right:1px solid var(--ln)}@media print{#list .l-export-options,#list .l-export-info .l-cell:last-child,#list.l-hide-export-lighting [data-list-export-section="lighting"],#list.l-hide-export-memo [data-list-export-section="memo"],#list.l-hide-export-photos [data-list-export-section="photos"],#list.l-hide-export-diagram [data-list-export-section="diagram"]{display:none!important}#list .l-export-info .l-cells{--cols:2!important}#list .l-export-info .l-cell:nth-child(2){border-right:1px solid var(--ln)}}';listCSS.textContent+='#list .l-diagram-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;break-inside:avoid}#list .l-diagram-pair>div{min-width:0}#list .l-diagram-pair h3{font-size:11px;margin:4px 0}#list .l-diagram-pair img{display:block;width:100%;aspect-ratio:1;object-fit:contain;border:1px solid #a9bec1;background:white}#list .l-diagram-export-choice{display:block;font-size:12px;padding:4px 0}@media print{#list .l-diagram-export-choice{display:none!important}}';listCSS.textContent+=`
@@ -1230,10 +1245,12 @@ html body #list .l-custom-table .l-compact-value .l-compact-ink,html body #list 
 #list .l-custom-aligned [data-position-block="pos5"]>.l-custom-label-ink{display:inline-block;min-width:2.1em;flex:none}
 #list .l-custom-fit .l-custom-aligned .l-compact-text:not(.l-custom-label-ink){font-weight:600}
 #list .l-custom-fit .l-custom-aligned .l-custom-label-ink{font-weight:600}
-/* Custom list: distinguish setting and position labels from their recorded values.
-   Direct children only, so START/END markers and other columns are unchanged. */
-#list .l-custom-fit[data-custom-fit="setting"] .l-custom-setting-item>.l-custom-label-ink{color:#08736d;font-weight:600}
-#list .l-custom-fit[data-custom-fit="position"] .l-custom-position-block>.l-custom-label-ink{color:#285ca0;font-weight:600}
+/* Custom list: subtle, cut-palette-linked backgrounds behind field names only.
+   No vertical padding or fixed font size; keep 60px rows and existing fitting. */
+#list .l-custom-fit[data-custom-fit="setting"] .l-custom-setting-item>.l-custom-label-ink,
+#list .l-custom-fit[data-custom-fit="position"] .l-custom-position-block>.l-custom-label-ink{display:inline-block;flex:none;box-sizing:content-box;padding:0 .14em;border-radius:.24em;font-weight:600;line-height:inherit}
+#list .l-custom-fit[data-custom-fit="setting"] .l-custom-setting-item>.l-custom-label-ink{background-color:var(--custom-setting-label-bg,#e4f1ed);color:var(--custom-setting-label-ink,#17655d)}
+#list .l-custom-fit[data-custom-fit="position"] .l-custom-position-block>.l-custom-label-ink{background-color:var(--custom-position-label-bg,#e6eef6);color:var(--custom-position-label-ink,#345e8b)}
 #list .l-custom-fit .l-custom-aperture-ink{font-weight:700}
 #list .l-custom-fit .l-custom-nd-ink{font-weight:500}
 
@@ -1479,7 +1496,7 @@ function customListMarkup(r,keys=customColumns()){
   else value=customFit('text',customInk(customBlank(get(r))));
   return '<div class="l-cell'+(k==='cut'?' l-cut':'')+'" data-custom-column="'+esc(k)+'">'+heading+value+'</div>'
  }).join('');
- return '<div class="l-table l-compact-table l-custom-table" style="--custom-tracks:'+layout.tracks+';--custom-font:'+layout.font+'px;--custom-label:'+layout.label+'px;--custom-pad:'+layout.pad+'px"><div class="l-cells">'+cells+'</div>'+(r.marked?lCross():'')+'</div>'
+ return '<div class="l-table l-compact-table l-custom-table" style="--custom-tracks:'+layout.tracks+';--custom-font:'+layout.font+'px;--custom-label:'+layout.label+'px;--custom-pad:'+layout.pad+'px;'+customLabelPaletteStyle(r.color)+'"><div class="l-cells">'+cells+'</div>'+(r.marked?lCross():'')+'</div>'
 }
 function customPanelMarkup(){return '<div class="l-custom-panel l-controls"><div class="l-custom-panel-head"><strong>カスタマイズ一覧</strong><button type="button" id="customColumnsOpen">表示項目を設定</button></div><small id="customColumnSummary">'+customColumns().map(k=>esc(customField(k)[1])).join(' → ')+'</small><small>MEMO・CAPTURE欄をタップして編集できます。</small></div>'}
 function openCustomColumns(){
@@ -2017,6 +2034,13 @@ function bindSheetFormatting(host,record){
 // Use actual DOM text ranges for mixed styles and wrapped lines in both export formats.
 function drawSheetText(ctx,el,root){
   const custom=el.closest('.l-custom-fit');if(custom){const b=custom.getBoundingClientRect();ctx.save();ctx.beginPath();ctx.rect(b.left-root.left,b.top-root.top,b.width,b.height);ctx.clip()}
+  // Canvas exports must paint the same label background as the DOM.
+  if(custom&&el.matches('.l-custom-setting-item>.l-custom-label-ink,.l-custom-position-block>.l-custom-label-ink')){
+    const st=getComputedStyle(el),b=el.getBoundingClientRect(),x=b.left-root.left,y=b.top-root.top,r=Math.min(parseFloat(st.borderTopLeftRadius)||0,b.width/2,b.height/2);
+    if(b.width>0&&b.height>0&&st.backgroundColor!=='transparent'&&st.backgroundColor!=='rgba(0, 0, 0, 0)'){
+      ctx.fillStyle=st.backgroundColor;ctx.beginPath();if(ctx.roundRect)ctx.roundRect(x,y,b.width,b.height,r);else ctx.rect(x,y,b.width,b.height);ctx.fill();
+    }
+  }
   const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
   ctx.textAlign='left';ctx.textBaseline='alphabetic';
   while(walker.nextNode()){
