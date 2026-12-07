@@ -1254,6 +1254,17 @@ const lIcon=(kind)=>'<svg class="l-icon" viewBox="0 0 24 24" aria-hidden="true">
 const lCross=()=>'<svg class="l-cross" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M1 1L99 99M99 1L1 99" stroke="#c33" stroke-width="3" vector-effect="non-scaling-stroke" opacity=".38" fill="none"/></svg>';
 const lVal=(d,k)=>String(d[k]??'').trim()||'−';
 const displayBlank=v=>v==='−'||v==null?'':v;
+// Combine only for the transferred views; keep Sensor and Resolution as separate input/storage fields.
+function lSensorResolution(d){
+ const s=displayBlank(lVal(d,cameraSensorKey)),r=displayBlank(lVal(d,cameraResKey));
+ if(!s||!r)return s||r||'−';
+ const sensor=s.replace(/(\d+(?:\.\d+)?K)\s+(?=\d+:\d+)/gi,'$1');
+ const sm=s.match(/(?:^|[^\d.])(\d+(?:\.\d+)?)\s*K(?=\s|\d+:\d+|$)/i);
+ const rm=r.match(/^(\d+(?:\.\d+)?)\s*K\s*\(\s*(\d+)\s*[×xX-]\s*(\d+)\s*\)$/i);
+ if(sm&&rm&&Number(sm[1])===Number(rm[1]))return sensor+'('+rm[2]+'-'+rm[3]+')';
+ if(s===r)return sensor;
+ return sensor+' '+r;
+}
 function lUnit(v,u){return v==='−'||!u||v.endsWith(u)?v:v+u}
 function lTint(d,k,t){let v=lUnit(lVal(d,k),'K'),n=lVal(d,t);return v==='−'||n==='−'||n==='-'||n==='+'?v:v+signedNotation(n)}
 function lAperture(d){let v=lVal(d,'絞り T/F');return v==='−'||/^T/i.test(v)?v:'T'+v}
@@ -1262,7 +1273,7 @@ const lPos=[['mm数','mm数','mm'],['Kh','Kh cm','cm'],['Lh','Lh cm','cm'],['Til
 function lPosVal(d,k,u,end=false){let key=end?(k==='mm数'?'END mm数/Z値':'END '+k):k;let v=lVal(d,key);if((k==='Tilt °'||k==='Roll °')&&v!=='−')v=v==='+'||v==='-'?'−':signedNotation(v);if(k==='mm数'&&d['mm数/Z値']==='Z値')return v==='−'||/^Z/i.test(v)?v:'Z'+v;if(k==='距離'){if(d['距離単位']==='cm')return lUnit(v,'cm');return feetNotation(v)}return lUnit(v,u)}
 function lMove(d,k,u){let v=lPosVal(d,k,u),e=lPosVal(d,k,u,true);return e==='−'||d[k+' mode']==='FIX'?v:'S '+v+'\nE '+e}
 function lShutter(d){let v=lVal(d,'シャッター');return v==='−'?v:d['シャッター方式']==='Speed'?(v.includes('/')?v:'1/'+v):lUnit(v,'°')}
-function lRows(d){return [[['Cut#',lVal(d,'Cut#')],[d['mm数/Z値']==='Z値'?'Z値':'mm数',lMove(d,'mm数','mm')],['絞り',lAperture(d)],['ND',lVal(d,'ND')]],lPos.slice(1).map(([n,k,u])=>[n,lMove(d,k,u)]),[['FPS',lVal(d,'FPS')],['感度',lVal(d,'感度 ISO/EI')],['シャッター',lShutter(d)],['色温度',lTint(d,'色温度 K','Tint')],['Resolution',lVal(d,'センサーサイズ')],['Codec',lVal(d,'Recフォーマット')],['Filter①',lVal(d,'フィルター 1')],['Filter②',lVal(d,'フィルター 2')]]]}
+function lRows(d){return [[['Cut#',lVal(d,'Cut#')],[d['mm数/Z値']==='Z値'?'Z値':'mm数',lMove(d,'mm数','mm')],['絞り',lAperture(d)],['ND',lVal(d,'ND')]],lPos.slice(1).map(([n,k,u])=>[n,lMove(d,k,u)]),[['FPS',lVal(d,'FPS')],['感度',lVal(d,'感度 ISO/EI')],['シャッター',lShutter(d)],['色温度',lTint(d,'色温度 K','Tint')],['Sensor/Resolution',lSensorResolution(d)],['Codec',lVal(d,'Recフォーマット')],['Filter①',lVal(d,'フィルター 1')],['Filter②',lVal(d,'フィルター 2')]]]}
 // Match the existing single-sheet field order without rewriting saved ranges.
 const compactField={cut:[5,6],mm:[39,40],aperture:[31,32],nd:[33,34],Kh:[42,43],Lh:[45,46],Tilt:[48,49],Roll:[51,52],distance:[54,55]};
 function compactText(text,index){return '<span class="l-compact-text" data-sheet-text="field:'+index+'">'+esc(displayBlank(text))+'</span>'}
@@ -1274,12 +1285,12 @@ function compactFieldEdited(record,index,text){
 }
 function compactExposureItems(r){
   const d=r.data;
-  const specs=[['FPS','FPS',lVal(d,'FPS'),17],['ISO','感度',lVal(d,'感度 ISO/EI'),19],['SS','シャッター',lShutter(d),21],['WB','色温度 / Tint',lTint(d,'色温度 K','Tint'),23],['Sensor','Resolution',lVal(d,'センサーサイズ'),13],['F1','Filter①',lVal(d,'フィルター 1'),25],['F2','Filter②',lVal(d,'フィルター 2'),27],['Codec','Codec',lVal(d,'Recフォーマット'),15]];
-  const active=specs.filter(([name,label,value,index])=>compactFieldEdited(r,index,label)||compactFieldEdited(r,index+1,value));
+  const specs=[['FPS','FPS',lVal(d,'FPS'),17],['ISO','感度',lVal(d,'感度 ISO/EI'),19],['SS','シャッター',lShutter(d),21],['WB','色温度 / Tint',lTint(d,'色温度 K','Tint'),23],['Sensor','Sensor/Resolution',lSensorResolution(d),13],['F1','Filter①',lVal(d,'フィルター 1'),25],['F2','Filter②',lVal(d,'フィルター 2'),27],['Codec','Codec',lVal(d,'Recフォーマット'),15]];
+  const active=specs.filter(([name,label,value,index])=>compactFieldEdited(r,index,label)||compactFieldEdited(r,index+1,value)||(name==='Sensor'&&(compactFieldEdited(r,index,'Resolution')||compactFieldEdited(r,index+1,lVal(d,cameraResKey)))));
   const order=Array.isArray(r.exposureEditOrder)?r.exposureEditOrder:[];
   const savedKeys=Object.keys(r.sheetFormats||{});
   const legacyRank=([name,label,value,index])=>{
-    const ranks=[compactFieldEdited(r,index,label)?savedKeys.indexOf('field:'+index):-1,compactFieldEdited(r,index+1,value)?savedKeys.indexOf('field:'+(index+1)):-1].filter(n=>n>=0);
+    const ranks=[(compactFieldEdited(r,index,label)||name==='Sensor'&&compactFieldEdited(r,index,'Resolution'))?savedKeys.indexOf('field:'+index):-1,(compactFieldEdited(r,index+1,value)||name==='Sensor'&&compactFieldEdited(r,index+1,lVal(d,cameraResKey)))?savedKeys.indexOf('field:'+(index+1)):-1].filter(n=>n>=0);
     return ranks.length?Math.min(...ranks):Infinity;
   };
   active.sort((a,b)=>{
@@ -1298,7 +1309,7 @@ function compactExposureRows(items){const split=items.length>7?4:3;return [items
 function compactExposureFontSize(count){return count<=1?14:count===2?13:count===3?12:count<=5?11:10}
 function compactExposureMarkup(items){
   if(!items.length)return '';
-  const rows=compactExposureRows(items.map(([key,value])=>[({Sensor:'Resolution',F1:'Filter①',F2:'Filter②'})[key]||key,value]));
+  const rows=compactExposureRows(items.map(([key,value])=>[({Sensor:'Sensor/Resolution',F1:'Filter①',F2:'Filter②'})[key]||key,value]));
   return '<div class="l-cell l-compact-exposure"><small>'+compactFit('<span class="l-compact-text">EXPOSURE</span>')+'</small><div class="l-compact-exposure-grid" style="--exposure-size:'+compactExposureFontSize(items.length)+'px">'+rows.map(row=>'<div class="l-compact-exposure-line" data-exposure-count="'+row.length+'"><div class="l-compact-exposure-ink">'+row.map(([label,value])=>'<div class="l-compact-exposure-entry" title="'+esc(label+' '+value)+'"><span class="l-compact-text">'+esc(label)+'</span><span class="l-compact-text">'+esc(displayBlank(value))+'</span></div>').join('')+'</div></div>').join('')+'</div></div>';
 }
 
@@ -1314,8 +1325,7 @@ function customPositionValue(d,k,u,part='both'){
 }
 
 const customSettingDefs=[
- ['sensor','Sensor',d=>lVal(d,cameraSensorKey)],
- ['resolution','Resolution',d=>lVal(d,'センサーサイズ')],
+ ['resolution','Sensor/Resolution',d=>lSensorResolution(d)],
  ['fps','FPS',d=>lVal(d,'FPS')],
  ['iso','ISO',d=>lVal(d,'感度 ISO/EI')],
  ['shutter','SS',d=>lShutter(d)],
@@ -1332,7 +1342,7 @@ const customListFields=[
 ];
 const defaultCustomColumns=['cut','pos0','exposure','setting','position','memo','photo'];
 const oldDefaultCustomColumns=['cut','pos0','aperture','nd','pos1','pos2','pos3','pos4','pos5'];
-function customColumnKey(k){if(k==='filter1'||k==='filter2')return 'filter';if(k==='lens'||/^pos0(?:start|end)?$/.test(k))return 'pos0';if(k==='aperture'||k==='nd')return 'exposure';if(customSettingDefs.some(x=>x[0]===k))return 'setting';if(/^pos[1-5](?:start|end)?$/.test(k))return 'position';return k}
+function customColumnKey(k){if(k==='filter1'||k==='filter2')return 'filter';if(k==='lens'||/^pos0(?:start|end)?$/.test(k))return 'pos0';if(k==='aperture'||k==='nd')return 'exposure';if(k==='sensor'||customSettingDefs.some(x=>x[0]===k))return 'setting';if(/^pos[1-5](?:start|end)?$/.test(k))return 'position';return k}
 function normalizedCustomColumns(keys){const allowed=new Set(customListFields.map(x=>x[0]));if(!Array.isArray(keys)||keys.join(',')===oldDefaultCustomColumns.join(','))return [...defaultCustomColumns];return [...new Set(keys.map(customColumnKey).filter(k=>allowed.has(k)))]}
 function customColumns(){const keys=normalizedCustomColumns(state.customListColumns);return keys.length?keys:[...defaultCustomColumns]}
 function customParts(){
@@ -1342,9 +1352,9 @@ function customParts(){
  for(const group of ['setting','position']){
   let selected=previous?.[group];
   if(!Array.isArray(selected)&&Array.isArray(raw)&&raw.join(',')!==oldDefaultCustomColumns.join(',')&&!raw.includes(group)){
-   const old=defaults[group].filter(k=>raw.some(x=>x===k||x===k+'start'||x===k+'end'));if(old.length)selected=old
+   const old=defaults[group].filter(k=>raw.some(x=>x===k||x===k+'start'||x===k+'end'||group==='setting'&&k==='resolution'&&x==='sensor'));if(old.length)selected=old
   }
-  result[group]=Array.isArray(selected)?defaults[group].filter(k=>selected.includes(k)):defaults[group]
+  result[group]=Array.isArray(selected)?defaults[group].filter(k=>selected.includes(k)||group==='setting'&&k==='resolution'&&selected.includes('sensor')):defaults[group]
  }
  return result
 }
@@ -1732,7 +1742,7 @@ function listDiagramImage(r,all){let stamps=state.stamps.filter(i=>all?((isCamer
 function listDiagramPair(r){let detail=listDiagramImage(r,false);if(!detail)return '';let all=listDiagramImage(r,true);return '<div class="l-diagram-pair"><div><h3>このカットの図</h3><img alt="このカットの図" src="'+esc(detail)+'"></div><div><h3>全体図（赤十字：対象カット）</h3>'+(all?'<img alt="全体図" src="'+esc(all)+'">':'<p>−</p>')+'</div></div>'}
 function listDiagramMarkup(r){let originalStamps=state.stamps,originalDiagram=state.diagram;try{let sheets=diagramTabs().filter(t=>t.stamps.some(i=>listDiagramMatches(i,r)));return sheets.map(t=>{state.stamps=t.stamps;state.diagram=t.diagram;return (sheets.length>1?'<h3>'+esc(t.name)+'</h3>':'')+listDiagramPair(r)}).join('')}finally{state.stamps=originalStamps;state.diagram=originalDiagram}}
 
-function lSheet(r){let d=r.data;let project=d['案件名']??state.project,date=d['撮影日']??state.date;const line=ks=>lCells(ks.map(k=>[sheetDisplayName(k),lVal(d,k)]));const group=html=>'<div class="l-sheet-group">'+html+'</div>';return '<div class="l-sheet l-marked-sheet"><h2>撮影データシート</h2>'+group(lCells([['案件名',project||'−'],['撮影日',date||'−']]))+group('<div class="l-export-info">'+line(['Cut#','Take','バミリNo.'])+'</div>')+'<div class="l-land-section l-land-setting"><h3 data-setting-heading>SETTING</h3>'+group(line(['カメラ名','センサーサイズ','Recフォーマット'])+(lVal(d,cameraSensorKey)!=='−'?'<div class="l-cells" style="--cols:1"><div class="l-cell" data-sensor-sheet><small>Sensor</small><span>'+esc(lVal(d,cameraSensorKey))+'</span></div></div>':'')+lCells([['FPS',lVal(d,'FPS')],['感度',lVal(d,'感度 ISO/EI')],['シャッター',lShutter(d)],['色温度 / Tint',lTint(d,'色温度 K','Tint')]])+line(['フィルター 1','フィルター 2'])+'<div class="l-lens-emphasis">'+lCells([['Lens',lVal(d,'レンズ名')],['絞り',lAperture(d)],['ND',lVal(d,'ND')]])+'</div>')+'</div><div class="l-land-section l-land-position"><h3>POSITION</h3>'+group('<table class="l-position"><thead><tr><th>項目</th><th>FIX / START</th><th>END</th></tr></thead><tbody>'+lPos.map(([n,k,u])=>'<tr><th>'+esc(k==='mm数'&&d['mm数/Z値']==='Z値'?'Z値':n)+'</th><td>'+esc(displayBlank(lPosVal(d,k,u)))+'</td><td>'+esc(displayBlank(lPosVal(d,k,u,true)))+'</td></tr>').join('')+'</tbody></table>')+'</div><div data-list-export-section="lighting"><h3>LIGHTING</h3>'+group(Array.from({length:5},(_,i)=>lCells(lights.slice(i*2,i*2+2).map(n=>[n,[lRatio(d,n+'比率'),lTint(d,n+' K',n+' Tint')].filter(x=>x!=='−').join(' / ')||'−']))).join(''))+'</div><div data-list-export-section="memo"><h3>MEMO</h3><p>'+esc(displayBlank(lVal(d,'備考')))+'</p></div><div data-list-export-section="photos"><h3>CAPTURE</h3><div class="l-photos" id="listPhotos"></div></div><div class="l-internal-diagram" data-list-export-section="diagram"><h3>MAP</h3>'+listDiagramMarkup(r)+'</div>'+(r.marked?lCross():'')+'</div>'}
+function lSheet(r){let d=r.data;let project=d['案件名']??state.project,date=d['撮影日']??state.date;const line=ks=>lCells(ks.map(k=>[sheetDisplayName(k),lVal(d,k)]));const group=html=>'<div class="l-sheet-group">'+html+'</div>';return '<div class="l-sheet l-marked-sheet"><h2>撮影データシート</h2>'+group(lCells([['案件名',project||'−'],['撮影日',date||'−']]))+group('<div class="l-export-info">'+line(['Cut#','Take','バミリNo.'])+'</div>')+'<div class="l-land-section l-land-setting"><h3 data-setting-heading>SETTING</h3>'+group(lCells([['カメラ名',lVal(d,'カメラ名')],['Sensor/Resolution',lSensorResolution(d)],['Codec',lVal(d,'Recフォーマット')]])+lCells([['FPS',lVal(d,'FPS')],['感度',lVal(d,'感度 ISO/EI')],['シャッター',lShutter(d)],['色温度 / Tint',lTint(d,'色温度 K','Tint')]])+line(['フィルター 1','フィルター 2'])+'<div class="l-lens-emphasis">'+lCells([['Lens',lVal(d,'レンズ名')],['絞り',lAperture(d)],['ND',lVal(d,'ND')]])+'</div>')+'</div><div class="l-land-section l-land-position"><h3>POSITION</h3>'+group('<table class="l-position"><thead><tr><th>項目</th><th>FIX / START</th><th>END</th></tr></thead><tbody>'+lPos.map(([n,k,u])=>'<tr><th>'+esc(k==='mm数'&&d['mm数/Z値']==='Z値'?'Z値':n)+'</th><td>'+esc(displayBlank(lPosVal(d,k,u)))+'</td><td>'+esc(displayBlank(lPosVal(d,k,u,true)))+'</td></tr>').join('')+'</tbody></table>')+'</div><div data-list-export-section="lighting"><h3>LIGHTING</h3>'+group(Array.from({length:5},(_,i)=>lCells(lights.slice(i*2,i*2+2).map(n=>[n,[lRatio(d,n+'比率'),lTint(d,n+' K',n+' Tint')].filter(x=>x!=='−').join(' / ')||'−']))).join(''))+'</div><div data-list-export-section="memo"><h3>MEMO</h3><p>'+esc(displayBlank(lVal(d,'備考')))+'</p></div><div data-list-export-section="photos"><h3>CAPTURE</h3><div class="l-photos" id="listPhotos"></div></div><div class="l-internal-diagram" data-list-export-section="diagram"><h3>MAP</h3>'+listDiagramMarkup(r)+'</div>'+(r.marked?lCross():'')+'</div>'}
 const listExportSections=[['lighting','LIGHTING','listIncludeLighting',true],['memo','MEMO','listIncludeMemo',true],['photos','CAPTURE','listIncludePhotos',true],['diagram','MAP','listIncludeDiagram',false]];
 function listSectionIncluded(key){const option=listExportSections.find(x=>x[0]===key);return option?state[option[2]]??option[3]:true}
 function listExportChoices(){return '<fieldset class="l-export-options no-print"><legend>保存に含める項目</legend>'+listExportSections.map(([key,label,id])=>'<label><input type="checkbox" id="'+id+'" '+(listSectionIncluded(key)?'checked':'')+'> '+label+'</label>').join('')+'<small>バミリNo.は保存時に非表示</small></fieldset>'}
