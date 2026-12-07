@@ -307,10 +307,14 @@ const cameraAliasStore='カメラ表示名';
 function cameraFormatNameKey(v){
  return ogFormatLabel(String(v??'').normalize('NFKC')).toLowerCase().replace(/[×✕✖]/g,'x').replace(/[\s()]/g,'');
 }
+const cameraOfficialNameCache=new WeakMap();
 function cameraOfficialNames(p,k){
- const rows=officialCameraFormats[p.source||p.name]||[];
+ const rows=officialCameraFormats[p.source||p.name];
  if(k===cameraMediaKey)return cameraMediaValues(p);
- return cameraListValues(rows.flatMap(m=>k===cameraSensorKey?[m.sensor]:k===cameraCodecKey?m.codecs:m.resolutions));
+ if(!rows)return [];
+ let cached=cameraOfficialNameCache.get(rows);
+ if(!cached){cached={};cameraOfficialNameCache.set(rows,cached)}
+ return cached[k]||(cached[k]=cameraListValues(rows.flatMap(m=>k===cameraSensorKey?[m.sensor]:k===cameraCodecKey?m.codecs:m.resolutions)));
 }
 function cameraAliasEntries(p){
  const a=state.presets?.[cameraAliasStore]?.[p.id];
@@ -354,12 +358,26 @@ function cameraAliasPairs(before,after){
  // Only an unambiguous one-for-one rename. Adding/removing formats does not imply a rename.
  return before.length===after.length&&removed.length===1&&added.length===1?[[removed[0],added[0]]]:[];
 }
+function chooseCameraOriginal(p,k,label){
+ return new Promise(resolve=>{
+  const dialog=document.createElement('dialog');dialog.style.cssText='width:min(92vw,480px);max-height:85dvh;padding:16px;border:1px solid #9dbdbf;border-radius:12px;background:#f5f9fa;color:#17343e;box-sizing:border-box;overflow:auto';
+  const h=document.createElement('h3');h.textContent=dataDisplayName(k)+' の元の規格';h.style.margin='0 0 8px';
+  const msg=document.createElement('p');msg.textContent='「'+label+'」に対応するメーカー仕様を選択してください。名称はそのまま保持します。';
+  const select=document.createElement('select');select.className='d-input';select.style.cssText='width:100%;min-height:40px;font-size:16px';select.setAttribute('aria-label','メーカーの元の規格');
+  const empty=document.createElement('option');empty.value='';empty.textContent='元の規格を選択';select.append(empty);
+  for(const n of cameraOfficialNames(p,k)){const option=document.createElement('option');option.value=n;option.textContent=n;select.append(option)}
+  const row=document.createElement('div');row.style.cssText='display:flex;gap:8px;justify-content:flex-end;margin-top:12px';
+  const cancel=document.createElement('button'),ok=document.createElement('button');cancel.type=ok.type='button';cancel.textContent='キャンセル';ok.textContent='紐付け';ok.className='primary';ok.disabled=true;select.onchange=()=>ok.disabled=!select.value;row.append(cancel,ok);dialog.append(h,msg,select,row);
+  let result=null;cancel.onclick=()=>dialog.close();ok.onclick=()=>{result=select.value;dialog.close()};dialog.addEventListener('close',()=>{dialog.remove();resolve(result)},{once:true});document.body.append(dialog);dialog.showModal();
+ });
+}
 async function renameCameraFormat(k){
- const p=cameraProfile(),old=state.data[k],original=cameraCanonicalFormat(p,k,old);
- if(!p.id||!cameraOfficialNames(p,k).includes(original)){alert('元の規格が未確認です。メーカーの元の候補を選択してから表示名を変更してください。');renderData();return}
- const label=await nativeTextPrompt(dataDisplayName(k)+' の表示名（元の規格：'+original+'）',old);
+ const p=cameraProfile(),old=state.data[k],names=cameraOfficialNames(p,k);let original=cameraCanonicalFormat(p,k,old),label;
+ if(!p.id||!names.length){renderData();return}
+ if(names.includes(original)){label=await nativeTextPrompt(dataDisplayName(k)+' の表示名（元の規格：'+original+'）',old)}
+ else{original=await chooseCameraOriginal(p,k,old);label=original?old:null}
  if(label===null||!String(label).trim()||cameraProfile().id!==p.id||state.data[k]!==old){renderData();return}
- const entries=clone(cameraAliasEntries(p));try{cameraAliasAdd(p,entries,k,old,label)}catch(e){alert(e.message);renderData();return}
+ const entries=clone(cameraAliasEntries(p));try{cameraAliasAdd(p,entries,k,original,label)}catch(e){alert(e.message);renderData();return}
  cameraSaveAliases(p,entries);state.data[k]=ogFormatLabel(String(label).trim());manualFields.delete(k);manualEditing.delete(k);manualOriginal.delete(k);save();renderData();
 }
 function cameraBaseAllows(p,base,sensor,codec,resolution){
@@ -638,8 +656,8 @@ function recordingDataRate(p,d){
  const n=p.source||p.name||'',s=d[cameraSensorKey],codec=d[cameraCodecKey]||'',res=d[cameraResKey]||'',fps=Number(d.FPS),base=Number(d[cameraBaseKey]);
  if(!s||!codec||!res||!Number.isFinite(fps)||fps<=0)return null;
  // Never calculate a registered-invalid combination as supported.
- if(!cameraSensorModes(p).map(m=>cameraCanonicalMode(p,m)).some(m=>m.sensor===s&&m.codecs.includes(codec)&&m.resolutions.includes(res)))return null;
- const official=officialCameraFormats[n];if(official&&!official.some(m=>m.sensor===s&&m.codecs.includes(codec)&&m.resolutions.includes(res)))return null;
+ const official=officialCameraFormats[n],modes=official||cameraSensorModes(p).map(m=>cameraCanonicalMode(p,m));
+ if(!modes.some(m=>m.sensor===s&&m.codecs.includes(codec)&&m.resolutions.includes(res)))return null;
  if(!cameraMediaAllows(p,d[cameraMediaKey],codec,s)||!cameraBaseAllows(p,d[cameraBaseKey],s,codec,res))return null;
  const max=cameraFpsLimit(p,d);if(max!==null&&fps>max)return null;
  const px=res.match(/(\d+)\s*[×x]\s*(\d+)/),key=px?px[1]+'×'+px[2]:'',q=codec.split(' ').at(-1);
@@ -672,7 +690,8 @@ function recordingDuration(p,d){
 function recordingMinutes(m){return m<1?(m*60<1?'1秒未満':Math.floor(m*60)+'秒'):Math.floor(m)+'分'}
 function cameraRecMarkup(p){
  const d=state.data,media=d[cameraMediaKey],v=recordingDuration(p,d),gb=mediaCapacityGB(d,p),fixed=fixedMediaCapacity(cameraCanonicalFormat(p,cameraMediaKey,media));
- const txt=v?'約 '+recordingMinutes(v.short)+(Math.floor(v.short)!==Math.floor(v.long)?'〜'+recordingMinutes(v.long):''):!media?'—':!gb?'容量を選択':!d.FPS?'FPSを選択':'未確認';
+ const unresolved=cameraAliasKeys.some(k=>d[k]&&cameraOfficialNames(p,k).length&&!cameraOfficialNames(p,k).includes(cameraCanonicalFormat(p,k,d[k])));
+ const txt=v?'約 '+recordingMinutes(v.short)+(Math.floor(v.short)!==Math.floor(v.long)?'〜'+recordingMinutes(v.long):''):unresolved?'元の規格を紐付け':!media?'—':!gb?'容量を選択':!d.FPS?'FPSを選択':'未確認';
  const sub=v?(v.kind==='generic'?'ProRes目安':'空メディア・概算')+' / '+(Math.abs(v.hi-v.lo)<.01?Math.round(v.hi):Math.round(v.lo)+'〜'+Math.round(v.hi))+' MB/s':'';
  return '<div class="d-field"><div class="d-sub">Rec Time</div><div style="min-height:36px;display:flex;align-items:center;justify-content:center;background:var(--surface,transparent);border:1px solid #9bbabb;border-radius:8px;padding:4px;color:inherit;font-size:16px;font-weight:600;text-align:center" title="'+esc(v?.source||'')+'">'+esc(txt)+'</div>'+(sub?'<small style="display:block;font-size:10px;line-height:1.2;color:inherit;opacity:.75">'+esc(sub)+'</small>':'')+'</div>';
 }
@@ -782,7 +801,7 @@ function dStoreInput(k,v){if(k===cameraSensorKey||k===cameraResKey)return ogForm
 function din(k,placeholder='',mode='text'){let numeric=dNumeric(k),signed=dSigned(k),[pre,post]=dAffix(k),v=dRawInput(k,dval(k));let sign=v.startsWith('-')?'-':'+';if(signed)v=v.replace(/^[+-]/,'');let integer=/^(感度 ISO\/EI|色温度 K|Tint)$/.test(k)||/ (K|Tint)$/.test(k);let input='<input class="d-input" aria-label="'+esc(k)+'" data-dfield="'+esc(k)+'" inputmode="'+(numeric?(integer?'numeric':'decimal'):mode)+'" value="'+esc(v)+'" placeholder="'+esc(placeholder)+'" '+(numeric?'autocomplete="off"':'lang="ja" data-noggy-japanese="1"')+(isFeetField(k)?' data-ink-feet="1"':'')+'>';if(!pre&&!post&&!signed)return input;return '<div class="d-number-wrap'+(signed?' d-signed':'')+'">'+'<div class="d-affix">'+(signed?'<button type="button" class="d-sign" data-sign="'+esc(k)+'" aria-label="正負を切り替え" aria-pressed="'+(sign==='-')+'">'+sign+'</button>':'')+(pre?'<span>'+esc(pre)+'</span>':'')+input+(post?'<span>'+esc(post)+'</span>':'')+'</div></div>'}
 function dManualLabel(k,v){v=String(v??'').trim();if(!v)return '手入力';if(k==='シャッター')return dval('シャッター方式','Angle')==='Speed'?(v.startsWith('1/')?v:'1/'+v):(v.endsWith('°')?v:v+'°');if(k==='mm数'||k==='END mm数/Z値')return v.endsWith('mm')?v:v+'mm';if(k.endsWith('比率'))return v==='N'||v.includes('/')||/[×x]$/i.test(v)?v.replace(/x$/i,'×'):Number.isFinite(Number(v))?v+'×':v;return v}
 function dManualEditor(k,placeholder='手入力'){return '<div class="d-manual-editor" data-manual-editor="'+esc(k)+'">'+din(k,placeholder)+'</div>'}
-function dselect(k,opts,format=x=>x){let v=String(dval(k)),a=[...new Set(opts.map(String))],m=manualFields.has(k)||!!v&&!a.includes(v),editing=manualEditing.has(k);return '<select class="d-input" aria-label="'+esc(dataDisplayName(k))+'" data-dselect="'+esc(k)+'" '+(dNumeric(k)?'':'data-noggy-text-select="1"')+'><option value="__clear__" '+(!v&&!editing?'selected':'')+'></option>'+a.map(x=>'<option value="'+esc(x)+'" '+(!m&&!editing&&v===x?'selected':'')+'>'+esc(format(x))+'</option>').join('')+(m&&v?'<option value="__current_manual__" '+(!editing?'selected':'')+'>'+esc(dManualLabel(k,v))+'</option>':'')+(cameraAliasKeys.includes(k)&&v&&cameraOfficialNames(cameraProfile(),k).includes(cameraCanonicalFormat(cameraProfile(),k,v))?'<option value="__rename_format__">表示名変更</option>':'')+'<option value="__manual__" '+(editing?'selected':'')+'>手入力</option></select>'+(editing?dManualEditor(k):'')}
+function dselect(k,opts,format=x=>x){let v=String(dval(k)),a=[...new Set(opts.map(String))],m=manualFields.has(k)||!!v&&!a.includes(v),editing=manualEditing.has(k);return '<select class="d-input" aria-label="'+esc(dataDisplayName(k))+'" data-dselect="'+esc(k)+'" '+(dNumeric(k)?'':'data-noggy-text-select="1"')+'><option value="__clear__" '+(!v&&!editing?'selected':'')+'></option>'+a.map(x=>'<option value="'+esc(x)+'" '+(!m&&!editing&&v===x?'selected':'')+'>'+esc(format(x))+'</option>').join('')+(m&&v?'<option value="__current_manual__" '+(!editing?'selected':'')+'>'+esc(dManualLabel(k,v))+'</option>':'')+(cameraAliasKeys.includes(k)&&v&&cameraOfficialNames(cameraProfile(),k).length?'<option value="__rename_format__">'+(cameraOfficialNames(cameraProfile(),k).includes(cameraCanonicalFormat(cameraProfile(),k,v))?'表示名変更':'元の規格を紐付け')+'</option>':'')+'<option value="__manual__" '+(editing?'selected':'')+'>手入力</option></select>'+(editing?dManualEditor(k):'')}
 function dseg(k,opts,def){let v=dval(k,def)||def;return '<div class="d-seg">'+opts.map(([x,n])=>'<button type="button" data-dseg="'+esc(k)+'" data-value="'+esc(x)+'" class="'+(v===x?'chosen':'')+'">'+esc(n)+'</button>').join('')+'</div>'}
 function dmode(k){let v=dval(k+' mode',dval('END '+k)?'MOVE':'FIX');return '<select class="d-input" aria-label="'+esc(k)+' 移動方式" data-dmode="'+esc(k)+'"><option value="FIX" '+(v!=='MOVE'?'selected':'')+'>FIX</option><option value="MOVE" '+(v==='MOVE'?'selected':'')+'>START / END</option></select>'}
 function moving(k){return dval(k+' mode',dval(k==='mm数'?'END mm数/Z値':'END '+k)?'MOVE':'FIX')==='MOVE'}
