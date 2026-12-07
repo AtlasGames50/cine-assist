@@ -38,7 +38,7 @@ function migrateOGFormats(project){
 migrateOGFormats(state);
 migrateStampSizes(state);
 const statusObserver=new MutationObserver(()=>{const el=$('status');el.dataset.error=String(/失敗|エラー|容量/.test(el.textContent))});statusObserver.observe($('status'),{childList:true,characterData:true,subtree:true});$('status').dataset.error=String(/失敗|エラー|容量/.test($('status').textContent));
-let resetting=false,lastSavedJSON=initialProjectJSON,queuedProjectJSON=null,projectSaveTask=null,projectWriteError=null,transferBusy=false;
+let resetting=false,lastSavedJSON=initialProjectJSON,queuedProjectJSON=null,projectSaveTask=null,projectWriteError=null,transferBusy=false,cleanerBusy=false;
 function projectSaveStatus(t){$('status').textContent=t}
 function drainProjectWrites(){
  if(projectSaveTask)return projectSaveTask;
@@ -47,7 +47,13 @@ function drainProjectWrites(){
    const json=queuedProjectJSON;queuedProjectJSON=null;
    if(json===lastSavedJSON)continue;
    try{
-    await mediaOp('readwrite',s=>s.put(json,projectStateID));
+    try{await mediaOp('readwrite',s=>s.put(json,projectStateID))}
+    catch(e){
+     if(e?.name!=='QuotaExceededError')throw e;
+     // Only discard reproducible page pixels; never remove project or media to retry a save.
+     await clearStoredFileRasters().catch(err=>console.warn('Quota cache cleanup',err));
+     await mediaOp('readwrite',s=>s.put(json,projectStateID));
+    }
     lastSavedJSON=json;projectWriteError=null;
     // Remove the old quota-limited copy only after the IndexedDB transaction commits.
     if(legacyProjectJSON!==null){removeLegacyProject(legacyProjectJSON);legacyProjectJSON=null}
@@ -2531,9 +2537,9 @@ async function rasterStorage(mode,fn){
 }
 // Persist only rendered page pixels, never annotations, source documents or user settings.
 function persistFileRaster(key,canvas){
- if(resetting||projectBusy)return;
+ if(resetting||projectBusy||cleanerBusy)return;
  const epoch=fileRasterEpoch;
- try{canvas.toBlob(async blob=>{if(!blob||epoch!==fileRasterEpoch||resetting||projectBusy)return;try{await rasterDatabase();if(epoch!==fileRasterEpoch||resetting||projectBusy)return;await rasterStorage('readwrite',store=>store.put(blob,key))}catch(e){console.warn('Page cache storage unavailable',e)}},'image/png')}catch(e){console.warn('Page cache encoding unavailable',e)}
+ try{canvas.toBlob(async blob=>{if(!blob||epoch!==fileRasterEpoch||resetting||projectBusy||cleanerBusy)return;try{await rasterDatabase();if(epoch!==fileRasterEpoch||resetting||projectBusy||cleanerBusy)return;await rasterStorage('readwrite',store=>store.put(blob,key))}catch(e){console.warn('Page cache storage unavailable',e)}},'image/png')}catch(e){console.warn('Page cache encoding unavailable',e)}
 }
 async function restoreFileRaster(key){
  const epoch=fileRasterEpoch;let url='',image=null;
@@ -3086,19 +3092,43 @@ document.addEventListener('contextmenu',e=>{if(!e.target.closest?.('input,textar
 
 // Manual cleaner only releases disposable render resources; never deletes
 // IndexedDB, localStorage, saved media, annotations or the undo/redo history.
+async function storageEstimate(){
+ const out={usage:null,quota:null,persistent:null};
+ try{const e=await navigator.storage?.estimate?.();if(Number.isFinite(e?.usage))out.usage=e.usage;if(Number.isFinite(e?.quota)&&e.quota>0)out.quota=e.quota}catch(e){console.warn('Storage estimate',e)}
+ try{if(navigator.storage?.persisted)out.persistent=await navigator.storage.persisted()}catch{}
+ return out;
+}
+async function rasterCacheStats(){
+ const db=await rasterDatabase();
+ return new Promise((resolve,reject)=>{
+  const t=db.transaction('pages','readonly'),q=t.objectStore('pages').openCursor();let count=0,bytes=0;
+  q.onsuccess=()=>{const cursor=q.result;if(cursor){count++;if(cursor.value instanceof Blob)bytes+=cursor.value.size;cursor.continue()}};
+  t.oncomplete=()=>resolve({count,bytes});t.onerror=()=>reject(t.error);t.onabort=()=>reject(t.error||Error('cache scan aborted'));
+ });
+}
+window.NoggyStorageInfo=async()=>{
+ const [estimate,raster]=await Promise.all([storageEstimate(),rasterCacheStats().catch(()=>null)]);
+ return {...estimate,raster};
+};
 window.NoggyCleanTransient=async()=>{
-  if(resetting||projectBusy)throw Error('プロジェクトの保存・読み込み中は実行できません。');
-  for(const id of ['mainMedia','subMedia']){const host=$(id);if(host?._saveFileView?.()===false)throw Error('作業内容を保存できませんでした。')}
-  if(!await saveCommitted())throw Error('作業内容を保存できませんでした。');
-  let photos=0,pdfPreviews=0;
-  if(state.tab!==1)photos+=releaseDataPhotoPreviews();
-  if(state.tab!==2)photos+=releaseListPreviews();
-  for(const id of ['mainMedia','subMedia'])pdfPreviews+=$(id)?._trimFilePreviewCache?.()||0;
-  // Explicit cache cleaning may release the retained hidden workspace.
-  pdfPreviews+=clearFileRasters();
-  pdfPreviews+=await clearStoredFileRasters();
-  if(state.tab!==4&&$('files').children.length)releaseFileView();
-  return {photos,pdfPreviews}
+  if(resetting||projectBusy||transferBusy||cleanerBusy)throw Error('プロジェクトの保存・読み込み中は実行できません。');
+  cleanerBusy=true;
+  try{
+   // Allow cleanup even when the current project cannot fit on disk.
+   // Snapshot the active view first; no user data is deleted.
+   for(const id of ['mainMedia','subMedia'])$(id)?._saveFileView?.();
+   await waitProjectWrites();
+   let photos=0,pdfPreviews=0;
+   if(state.tab!==1)photos+=releaseDataPhotoPreviews();
+   if(state.tab!==2)photos+=releaseListPreviews();
+   for(const id of ['mainMedia','subMedia'])pdfPreviews+=$(id)?._trimFilePreviewCache?.()||0;
+   if(state.tab!==4&&$('files').children.length)releaseFileView();
+   pdfPreviews+=clearFileRasters();
+   const raster=await rasterCacheStats().catch(()=>null);
+   const diskPreviews=await clearStoredFileRasters();pdfPreviews+=diskPreviews;
+   const saved=await saveCommitted();
+   return {photos,pdfPreviews,diskPreviews,rasterBytes:raster?.bytes??null,saved};
+  }finally{cleanerBusy=false}
 };
 
 })().catch(e=>{console.error('Noggy Assist startup',e);const status=document.getElementById('status');if(status){status.textContent='起動失敗：保存データを読み込めません。';status.dataset.error='true'}alert('保存データの読み込みに失敗しました。データは削除していません。別のタブを閉じ、再読み込みしてください。')});
