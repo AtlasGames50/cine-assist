@@ -126,7 +126,7 @@ const officialCameraFormats={
  'DJI Ronin 4D-8K':[fmtRow('Full Frame 8K 17:9',['Apple ProRes RAW'],fmtRes('8K',8192,4320)),fmtRow('',['ProRes 422 HQ','H.264'],[])],
  'DJI Ronin 4D-6K':[fmtRow('Full Frame 6K 17:9',['Apple ProRes RAW'],fmtRes('6K',6008,3168)),fmtRow('',['ProRes 4444 XQ','ProRes 422 HQ','ProRes 422 LT','H.264'],[])],
  // Blackmagic official technical specifications / shooting resolutions.
- 'ポケシネ6K':[...fmtNative(fmtBRAW,[['6K 16:9',6144,3456],['6K 2.4:1',6144,2560],['5.7K 17:9',5744,3024],['4K DCI',4096,2160],['3.7K 6:5',3728,3104],['2.8K 17:9',2880,1512]]),fmtRow('',['ProRes'],[fmtDCI,fmtUHD,fmtHD])],
+ 'ポケシネ6K':[...fmtNative(fmtBRAW,[['6K 16:9',6144,3456],['6K 2.4:1',6144,2560],['5.7K 17:9',5744,3024],['4K DCI',4096,2160],['3.7K 6:5',3728,3104],['2.8K 17:9',2868,1512]]),fmtRow('',['ProRes'],[fmtDCI,fmtUHD,fmtHD])],
  'ポケシネ4K':[...fmtNative(fmtBRAW,[['4K DCI',4096,2160],['4K UHD',3840,2160],['2.8K 4:3',2880,2160],['2.6K 16:9',2688,1512]]),fmtRow('4K UHD',['ProRes'],fmtUHD),fmtRow('',['ProRes'],[fmtDCI,fmtHD])],
  'URSA CINE12K LF':fmtNative(fmtBRAW,fmtLF12),
  'PYXIS12K':fmtNative(fmtBRAW,fmtLF12),
@@ -172,6 +172,8 @@ const baseRatesByCamera={
  'Alexa35':baseARRI,'Alexa35 Xtreme':baseARRI,'Alexa Mini':baseARRI,'AMIRA':baseARRI,'Alexa 265':baseARRI,
  'V-RAPTOR 8K':baseCommon,'KOMODO-X 6K':baseCommon,'KOMODO 6K':baseCommon,'GEMINI 5K':baseGEMINI,
  'Venice 2 6K':baseSony,'Venice 2 8K':baseSony,'Venice':baseSony,'FX3':baseFX,'FX5':baseFX,
+ 'FX6':['23.976','24','25','29.97','50','59.94'],'FX9':['23.976','24','25','29.97','50','59.94'],'BURANO':['23.976','24','25','29.97','50','59.94'],
+ 'GFX ETERNA 55':['23.976','24','25','29.97','47.952','48','50','59.94'],'E2F6':['23.976','24','25','29.97','50','59.94'],'E2F8':['23.976','24','25','29.97','50','59.94'],
  'ポケシネ6K':baseCommon,'ポケシネ4K':baseCommon,'URSA CINE12K LF':baseCommon,'URSA MINI PRO12K':baseCommon,'PYXIS12K':baseCommon,'PYXIS6K':baseCommon
 };
 const axsMedia=['AXS S24','AXS S48','AXS S66'];
@@ -181,13 +183,14 @@ const mediaByCamera={
  'GEMINI 5K':['RED MINI-MAG 120/240GB','RED MINI-MAG 480/512/960GB/1TB'],
  'Venice 2 6K':axsMedia,'Venice 2 8K':axsMedia,'Venice':['AXS（AXS-R7）','SxS'],
  'BURANO':['CFexpress Type B VPG400','CFexpress Type B VPG200','CFexpress Type B（Non-VPG）'],
- 'FX3':fx3Media,'FX6':['CFexpress Type A','SDXC'],'FX5':['CFexpress Type A','SDXC'],
- 'GFX ETERNA 55':['CFexpress Type B','SDXC V60+'],
+ 'FX3':fx3Media,'FX6':['CFexpress Type A','SDXC'],'FX5':['CFexpress Type A','SDXC'],'FX9':['XQD'],
+ 'GFX ETERNA 55':['CFexpress Type B','SDXC V90','SDXC V60'],
  'DJI Ronin 4D-8K':['DJI PROSSD 1TB','CFexpress 2.0 Type B','USB-C SSD'],
  'DJI Ronin 4D-6K':['DJI PROSSD 1TB','CFexpress 2.0 Type B','USB-C SSD'],
+ 'ポケシネ6K':['CFast 2.0','SD UHS-II','USB-C外部SSD'],'ポケシネ4K':['CFast 2.0','SD UHS-II','USB-C外部SSD'],'URSA MINI PRO12K':['CFast 2.0','SD UHS-II','USB-C外部SSD','URSA Mini Recorder SSD'],
  'URSA CINE12K LF':['Blackmagic Media Module 8TB'],'PYXIS12K':['CFexpress Type B','USB-C外部SSD'],'PYXIS6K':['CFexpress Type B','USB-C外部SSD'],
  'PHANTOM Flex 4K':['CineMag IV','内蔵RAM'],
- 'E2F8':['CFast 2.0']
+ 'E2F8':['CFast 2.0','USB-C外部SSD'],'E2F6':['CFast 2.0','USB-C外部SSD']
 };
 // Sony X-OCN White Paper v2.0, pp.13–15. Columns: AXS S24/S48/S66.
 // Null = no guaranteed entry in the published table; not a zero frame rate.
@@ -202,11 +205,32 @@ const venice6Limits={
  'X-OCN LT':{'6K 3:2':[50,60,60],'6K 1.85:1':[66,72,72],'6K 17:9':[66,72,72],'5.7K 16:9':[66,72,72],'6K 2.39:1':[88,90,90],'4K 6:5':[72,72,72],'4K 4:3':[75,75,75],'4K 17:9':[110,110,110],'3.8K 16:9':[110,110,110],'4K 2.39:1':[120,120,120]}
 };
 const buranoLimits={'FF 8.6K 17:9':30,'FF 8.6K 16:9':30,'FFc 6K 17:9':60,'FFc 6K 16:9':60,'S35 5.8K 17:9':60,'S35 5.8K 16:9':60,'S35c 4K 17:9':120};
+// GFX ETERNA 55 official specifications: Project FPS cannot exceed the maximum shooting FPS.
+function gfxResolutionCeiling(r){
+ if(/8192×4320|8192×2968|4776×3184|4664×3380|4040×3380/.test(r||''))return 24;
+ if(/7680×4320|6382×3590|5824×2436|5440×2868|4776×2688/.test(r||''))return 29.97;
+ if(/3840×2880/.test(r||''))return 48;
+ if(/4096×2160|3840×2160/.test(r||''))return 59.94;
+ if(/2048×1080|1920×1080/.test(r||''))return 119.8;
+ return null;
+}
+// Public camera/sensor ceilings, NOT a guarantee for a particular card/quality setting.
+const blackmagicSensorCeilings={
+ 'PYXIS12K':{'12K 3:2 Open Gate':40,'12K 16:9':45,'12K 17:9':50,'12K 2.4:1':60,'12K 6:5':40,'9K S35 3:2':50,'9K S35 16:9':65,'9K S35 17:9':65,'9K S35 2.4:1':80,'9K S35 6:5':50,'8K 3:2 Open Gate':72,'8K 16:9':84,'8K 17:9':90,'8K 2.4:1':112,'8K 6:5':72,'4K 3:2 Open Gate':72,'4K 16:9':84,'4K 17:9':90,'4K 2.4:1':112,'4K 6:5':72},
+ 'URSA CINE12K LF':{'12K 3:2 Open Gate':80,'12K 17:9':100,'12K 2.4:1':120,'9K S35 3:2':100,'8K 3:2 Open Gate':144,'4K 3:2 Open Gate':144,'8K 2.4:1':224,'4K 2.4:1':224},
+ 'URSA MINI PRO12K':{'12K DCI':60,'12K 2.4:1':75,'8K DCI':120,'4K DCI':120,'8K 2.4:1':160,'4K 2.4:1':160,'6K S16':120,'4K S16':240},
+ 'PYXIS6K':{'6K 2.4:1':60,'4K 17:9':60,'S16 16:9':100,'HD':120},
+ 'ポケシネ4K':{'4K DCI':60,'2.6K 16:9':120}
+};
 function cameraBaseAllows(p,base,sensor,codec,resolution){
  if(!base)return true;
- const n=p.source||p.name;
+ const n=p.source||p.name||'';
+ if(n==='E2F6'&&['6K Open Gate','6K DCI','6K UHD'].includes(sensor)&&Number(base)>29.97)return false;
+ if(n==='E2F8'&&/^[86]K /.test(sensor||'')&&Number(base)>29.97)return false;
+ if(n==='FX6'&&base==='24'&&resolution&&resolution!==fmtDCI)return false;
+ if(n==='GFX ETERNA 55'&&resolution){const cap=gfxResolutionCeiling(resolution);if(cap!==null&&Number(base)>cap)return false;}
  if(n==='FX3'){
-  if(codec==='XAVC S-I DCI 4K')return base==='24';
+  if(codec==='XAVC S-I DCI 4K')return !['100','119.88'].includes(base);
   if(codec&&base==='24')return false;
   if(codec==='XAVC HS 4K'&&base==='29.97')return false;
   if(codec==='XAVC S-I 4K'||codec==='XAVC S-I HD')return !['100','119.88'].includes(base);
@@ -222,7 +246,7 @@ function cameraBaseValues(p,d={}){
  return rates.filter(b=>cameraBaseAllows(p,b,d[cameraSensorKey],d[cameraCodecKey],d[cameraResKey]));
 }
 function cameraDocumentedMediaAllows(p,media,codec,sensor){
- const n=p.source||p.name;
+ const n=p.source||p.name||'';
  if(n==='Venice')return media==='AXS（AXS-R7）'?/AXS-R7/.test(codec):media==='SxS'?!/AXS-R7/.test(codec):true;
  if(n==='BURANO'&&codec==='X-OCN LT')return media==='CFexpress Type B VPG400';
  if(n==='GFX ETERNA 55'&&/^ProRes/.test(codec))return media==='CFexpress Type B';
@@ -240,11 +264,15 @@ function fx3ShootingRates(d){
  if(!b||!codec||!media||!fx3Media.includes(media))return null;
  const isDCI=codec==='XAVC S-I DCI 4K',is4k=/4K/.test(codec),isI=/XAVC S-I/.test(codec),isPal=['25','50','100'].includes(b);
  if(!cameraBaseAllows({source:'FX3'},b,'',codec,''))return [];
- if(isDCI){if(media!=='CFexpress Type A VPG200+')return null;return [1,2,3,6,12,24,48]}
+ if(isDCI&&media!=='CFexpress Type A VPG200+')return null;
+ if(isDCI&&b==='24')return [1,2,3,6,12,24,48];
  let a=isPal?[1,2,3,6,12,25,50,100,200]:[1,2,4,8,15,30,60,120,240];
  if(is4k)a=a.filter(x=>x<=120);
+ if(isDCI)a=a.filter(x=>x<=60);
  if(media==='SDXC V60')a=a.filter(x=>x<(isPal?100:120));
  if(media==='SDXC V90'&&isI)a=a.filter(x=>x<=Number(b)+0.1);
+ // Sony lists NTSC S&Q rates using nominal integer labels. Preserve those labels.
+ if(!a.length)return null;
  return a;
 }
 
@@ -302,6 +330,11 @@ function cameraPublishedCeiling(p,d){
  if(!s||!c||!r||!cameraMediaValues(p,c).includes(d[cameraMediaKey])||!cameraMediaAllows(p,d[cameraMediaKey],c,s))return null;
  if(n==='Venice 2 8K'||n==='Venice 2 6K')return (n==='Venice 2 8K'?venice8Limits:venice6Limits)[c]?.[s]?.[axsMedia.indexOf(d[cameraMediaKey])]??null;
  if(n==='BURANO'&&c==='X-OCN LT'&&d[cameraMediaKey]==='CFexpress Type B VPG400')return buranoLimits[s]??null;
+ if(n==='FX6'&&/^XAVC-[IL]$/.test(c))return r===fmtDCI?60:r===fmtUHD?120:r===fmtHD?240:null;
+ if(n==='GFX ETERNA 55')return gfxResolutionCeiling(r);
+ if(n==='E2F8'&&c==='H.265')return ({'8K 2.4:1':30,'8K UHD':30,'6K DCI':30,'6K UHD':30,'4K UHD':60})[s]??null;
+ if(c==='Blackmagic RAW'&&blackmagicSensorCeilings[n])return blackmagicSensorCeilings[n][s]??null;
+ if(n==='AMIRA'&&c==='ARRIRAW'&&s==='2.8K 16:9')return 48;
  if(n==='GEMINI 5K'&&c==='REDCODE RAW (R3D)')return ({'5K Full Height 1.7:1':75,'5K FF':96,'5K 2.4:1 (WS)':120,'4K FF':120,'4K 2.4:1 (WS)':150,'3K FF':150,'3K 2.4:1 (WS)':200,'2K FF':240,'2K 2.4:1 (WS)':300})[s]??null;
  if(Object.hasOwn(redFpsCeilings,n)&&c==='REDCODE RAW (R3D)'){
   const row=officialCameraFormats[n].find(a=>a.sensor===s&&a.codecs.includes(c)&&a.resolutions.includes(r));
@@ -330,11 +363,11 @@ function cameraFormatValues(p,key,values={},ignoreResolution=false){
  const generalCodecs=cameraListValues(p.r),allCodecs=cameraListValues([...generalCodecs,...modes.flatMap(m=>m.codecs)]);
  const unassignedCodecs=generalCodecs.filter(c=>!modes.some(m=>m.codecs.includes(c)));
  const constrained=!!(sensor||codec||resolution);
- const allowed=(m,c)=>cameraMediaAllows(p,media,c,m.sensor)&&cameraBaseAllows(p,base,m.sensor,c,resolution);
+ const allowed=(m,c,r=resolution)=>cameraMediaAllows(p,media,c,m.sensor)&&cameraBaseAllows(p,base,m.sensor,c,r);
  const selected=modes.filter(m=>(!sensor||m.sensor===sensor)&&(!codec||m.codecs.includes(codec))&&(!resolution||m.resolutions.includes(resolution))&&(codec?allowed(m,codec):!m.codecs.length||m.codecs.some(c=>allowed(m,c))));
  if(key===cameraSensorKey)return cameraListValues(selected.filter(m=>!codec||cameraMediaAllows(p,media,codec)).map(m=>m.sensor));
  if(key===cameraCodecKey)return cameraListValues([...(modes.length?selected.flatMap(m=>m.codecs.filter(c=>allowed(m,c))):allCodecs),...(!constrained?unassignedCodecs:[])]).filter(c=>cameraMediaAllows(p,media,c));
- return cameraListValues(selected.filter(m=>!codec||cameraMediaAllows(p,media,codec)).flatMap(m=>m.resolutions));
+ return cameraListValues(selected.flatMap(m=>m.resolutions.filter(r=>codec?allowed(m,codec,r):!m.codecs.length||m.codecs.some(c=>allowed(m,c,r)))));
 }
 function cameraChoices(k){
  const p=cameraProfile();if(k==='カメラ名')return [...new Set(cameraLibrary().map(x=>x.name))];
@@ -344,12 +377,12 @@ function cameraChoices(k){
  return cameraFormatValues(p,k,state.data);
 }
 function cameraFpsLimit(p,d){
- if(!d[cameraBaseKey]||!d[cameraSensorKey]||!d[cameraCodecKey]||!d[cameraResKey]||!d[cameraMediaKey])return null;
+ if(!d[cameraBaseKey]||!d[cameraSensorKey]||!d[cameraCodecKey]||!d[cameraResKey]||!d[cameraMediaKey]||!cameraBaseValues(p,d).includes(d[cameraBaseKey]))return null;
  const n=p.source||p.name;
  if(!cameraBaseAllows(p,d[cameraBaseKey],d[cameraSensorKey],d[cameraCodecKey],d[cameraResKey]))return null;
  if(n==='FX3'){const a=fx3ShootingRates(d);return a?.length?Math.max(...a):null}
  // No claim of exact base-dependent RED / Sony limits where only a published ceiling exists.
- if(Object.hasOwn(redFpsCeilings,n)||n==='GEMINI 5K'||n.startsWith('Venice')||n==='BURANO')return null;
+ if(!['Alexa35','Alexa35 Xtreme','Alexa 265'].includes(n))return null;
  return cameraPublishedCeiling(p,d);
 }
 function cameraFpsChoices(p){
@@ -360,7 +393,7 @@ function cameraFpsChoices(p){
 function cameraFpsNote(p){
  const d=state.data,exact=cameraFpsLimit(p,d),cap=cameraPublishedCeiling(p,d),max=exact??cap,fps=Number(d.FPS),n=p.source||p.name;
  const over=max!==null&&fps>max,discrete=n==='FX3'&&exact!==null&&d.FPS&&!fx3ShootingRates(d).includes(fps);
- const ready=cameraFormatKeys.every(k=>d[k]),msg=!ready?'Sensor・Codec・Resolution・Media・Base FPSを選択':exact!==null?'Max '+exact+' fps':cap!==null?'公称上限 '+cap+' fps（Base FPS別の上限は未確認）':'Max FPS：未確認';
+ const ready=cameraFormatKeys.every(k=>d[k]),msg=!ready?'Sensor・Codec・Resolution・Media・Base FPSを選択':exact!==null?'Max '+exact+' fps':cap!==null?'公称上限 '+cap+' fps（全条件の上限は未確認）':'Max FPS：未確認（FPS候補は参考値）';
  const note=(n==='Alexa35'||n==='Alexa35 Xtreme')&&max>60?' / HFRライセンス必要':n==='FX3'&&exact!==null?' / S&Q、画質設定条件あり':'';
  return '<small id="dCameraFpsNote" style="display:block;font-size:11px;color:'+(over||discrete?'#c03939':'#626b6b')+'">'+esc(msg+note+(over?' / 設定値が上限超過':discrete?' / S&Q候補外':''))+'</small>';
 }
