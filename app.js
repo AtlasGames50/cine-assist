@@ -84,10 +84,17 @@ const officialCameraFormats={
  'FX3':[fmtRow('Full Frame 16:9',['XAVC HS 4K','XAVC S 4K','XAVC S-I 4K'],fmtUHD),fmtRow('Full Frame 17:9',['XAVC S-I DCI 4K'],fmtDCI),fmtRow('Full Frame 16:9',['XAVC S HD','XAVC S-I HD'],fmtHD)],
  'FX6':[fmtRow('Full Frame',['XAVC-I'],[fmtDCI,fmtUHD,fmtHD]),fmtRow('Full Frame',['XAVC-L'],[fmtUHD,fmtHD])],
  'FX9':[['FF 6K',[fmtDCI,fmtUHD,fmtHD],[fmtUHD,fmtHD]],['FFcrop 5K',[fmtDCI,fmtUHD,fmtHD],[fmtUHD,fmtHD]],['S35 4K',[fmtDCI,fmtUHD,fmtHD],[fmtUHD,fmtHD]],['FF 2K',[fmtHD],[fmtHD]],['S35 2K',[fmtHD],[fmtHD]],['S16 2K',[fmtHD],[fmtHD]]].flatMap(([n,i,l])=>[fmtRow(n,['XAVC-I'],i),fmtRow(n,['XAVC-L'],l)]),
- // FX5: record-codec/resolution table verified; sensor-specific links not established.
- 'FX5':[...['FF 5K 3:2','FF 5K 17:9','FF 5K 16:9','FFc 4.5K 17:9','FFc 4.5K 16:9','FFc 3.8K 16:9','S35 3.2K 16:9'].map(n=>fmtRow(n,[],[])),fmtRow('',['XAVC HS-L 422','XAVC HS-L 420'],fmtUHD),fmtRow('',['XAVC S-I'],[fmtDCI,fmtUHD,fmtHD]),fmtRow('',['XAVC S-L 422','XAVC S-L 420'],[fmtUHD,fmtHD])],
+ // Sony ILME-FX5 help guide, Configuring Basic Operation > Imager mode and recording formats.
+ 'FX5':[
+ fmtRow('FF 5K 16:9',['XAVC HS-L 422','XAVC HS-L 420'],fmtUHD),
+ fmtRow('FF 5K 16:9',['XAVC S-L 422','XAVC S-L 420','XAVC S-I'],[fmtUHD,fmtHD]),
+ fmtRow('FFc 4.5K 16:9',['XAVC HS-L 422','XAVC HS-L 420','XAVC S-L 422','XAVC S-L 420','XAVC S-I'],fmtUHD),
+ fmtRow('FF 5K 17:9',['XAVC S-I'],fmtDCI),fmtRow('FFc 4.5K 17:9',['XAVC S-I'],fmtDCI),
+ fmtRow('S35 3.2K 16:9',['XAVC S-L 422','XAVC S-L 420','XAVC S-I'],fmtHD),
+ ...['FF 5K 3:2','FF 5K 17:9','FF 5K 16:9','FFc 3.8K 16:9'].map(n=>fmtRow(n,['X-OCN LT','X-OCN C1','X-OCN C2'],[])),
+ ...['FFc 4.5K 17:9','FFc 4.5K 16:9'].map(n=>fmtRow(n,['HDMI RAW (external)'],[]))],
  // FUJIFILM official recording-format table; only confirmed mode links.
- 'GFX ETERNA 55':[...fmtNative([],[['GF 4K Open Gate',3840,2880],['GF DCI 4K',4096,2160],['Premista DCI 4K',4096,2160],['35mm DCI 4K',4096,2160],['S35 DCI 4K',4096,2160]]),fmtRow('GF 4K 16:9',['ProRes 422 HQ'],fmtUHD),fmtRow('',['H.265 4:2:2 Long GOP','H.265 4:2:2 All-Intra','ProRes 422','ProRes 422 LT'],[])],
+ 'GFX ETERNA 55':[...fmtNative([],[['GF 4K Open Gate',3840,2880],['GF DCI 4K',4096,2160],['Premista DCI 4K',4096,2160],['35mm DCI 4K',4096,2160],['S35 DCI 4K',4096,2160]]),fmtRow('GF 4K 16:9',['ProRes 422 HQ'],fmtUHD),fmtRow('',['H.265 4:2:2 Long GOP','H.265 4:2:2 All-Intra'],[fmtRes('8K DCI',8192,4320),fmtRes('8K UHD',7680,4320),fmtRes('8K 2.76:1',8192,2968),fmtRes('6.3K 16:9',6382,3590),fmtRes('5.8K 2.39:1',5824,2436),fmtRes('5.4K 17:9',5440,2868),fmtRes('4.8K 3:2',4776,3184),fmtRes('4.8K 16:9',4776,2688),fmtRes('4.6K 1.38:1',4664,3380),fmtRes('4K 1.195:1',4040,3380),fmtDCI,fmtUHD]),fmtRow('',['ProRes 422','ProRes 422 LT'],[])],
  // DJI Ronin 4D official specs / FAQ: verified RAW dimensions.
  'DJI Ronin 4D-8K':[fmtRow('Full Frame 8K 17:9',['Apple ProRes RAW'],fmtRes('8K',8192,4320)),fmtRow('',['ProRes 422 HQ','H.264'],[])],
  'DJI Ronin 4D-6K':[fmtRow('Full Frame 6K 17:9',['Apple ProRes RAW'],fmtRes('6K',6008,3168)),fmtRow('',['ProRes 4444 XQ','ProRes 422 HQ','ProRes 422 LT','H.264'],[])],
