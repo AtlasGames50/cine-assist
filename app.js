@@ -1291,8 +1291,8 @@ html body #list .l-custom-table .l-compact-value .l-compact-ink,html body #list 
 #list .l-custom-fit .l-custom-wrap{white-space:pre-wrap;overflow-wrap:anywhere}
 #list .l-custom-wrap .l-custom-lens-name{white-space:nowrap!important;overflow-wrap:normal}
 #list .l-custom-fit[data-custom-fit="text"] .l-custom-inner,#list .l-custom-fit[data-custom-fit="memo"] .l-custom-inner{white-space:pre-wrap;overflow-wrap:anywhere}
-#list .l-custom-exposure-pair{display:flex;align-items:baseline;justify-content:center;gap:0;white-space:nowrap}
-#list .l-custom-exposure-stack .l-custom-exposure-pair{flex-direction:column;align-items:center;gap:.15em}
+#list .l-custom-fit[data-custom-fit="exposure"]{justify-content:flex-start}#list .l-custom-fit[data-custom-fit="exposure"] .l-custom-inner{text-align:left}#list .l-custom-exposure-pair{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:0;white-space:nowrap}
+#list .l-custom-exposure-stack .l-custom-exposure-pair{flex-direction:column;align-items:flex-start;gap:0}
 #list .l-custom-exposure-stack .l-custom-slash{display:none!important}
 #list .l-custom-tight .l-custom-setting-row,#list .l-custom-tight.l-custom-inner{gap:.3em}
 #list .l-custom-tight .l-custom-position-block,#list .l-custom-tight .l-custom-setting-item{gap:.14em}
@@ -1328,9 +1328,14 @@ html body #list .l-custom-table .l-compact-value .l-compact-ink,html body #list 
 #list .l-custom-fit .l-custom-aperture-ink{font-weight:700}
 #list .l-custom-fit .l-custom-nd-ink{font-weight:500}
 
-#list .l-custom-fit[data-custom-fit="filter"] .l-custom-inner{display:grid;grid-auto-rows:minmax(0,1fr);align-items:center;justify-items:center;white-space:nowrap;line-height:1.15;gap:0}
-#list .l-custom-filter-group{display:grid;grid-auto-rows:minmax(0,1fr);justify-items:center;align-items:center;width:100%;height:100%;min-width:0;min-height:0}#list .l-custom-filter-group.l-filter-pair{display:flex;align-items:center;justify-content:space-around;gap:4px}#list .l-custom-filter-entry{display:flex;align-items:center;justify-content:center;gap:.2em;min-height:0;width:max-content;white-space:nowrap}#list .l-custom-filter-entry .l-custom-label-ink{font-size:.85em;color:#526e78;font-weight:600}#list .l-custom-converter-entry{color:#17343e}
-#list .l-custom-fit .l-custom-filter-entry .l-compact-text{display:inline-block;white-space:nowrap;font-weight:600}
+#list .l-custom-fit[data-custom-fit="filter"]{justify-content:flex-start}
+#list .l-custom-fit[data-custom-fit="filter"] .l-custom-inner{display:flex;flex-direction:column;align-items:stretch;justify-content:center;white-space:nowrap;text-align:left;line-height:1.05;gap:0}
+#list .l-custom-filter-group{display:flex;flex-direction:column;align-items:stretch;gap:0;width:100%;min-width:0;min-height:0}
+#list .l-custom-filter-entry{display:flex;align-items:baseline;justify-content:flex-start;gap:.18em;min-height:0;min-width:0;width:100%;white-space:nowrap}
+#list .l-custom-fit .l-custom-filter-entry .l-compact-text{display:inline-block;white-space:nowrap;font-weight:600;flex:none;line-height:inherit;text-align:left}
+#list .l-custom-fit .l-custom-filter-entry .l-custom-label-ink{font-size:.82em;color:#526e78;font-weight:600}
+#list .l-custom-converter-entry{flex-direction:column;align-items:flex-start;gap:0}
+
 
 /* Equal-sized mode buttons; custom list reserves vertical space for cuts. */
 html body #list .l-title .l-mode{width:44px;min-width:44px;max-width:44px;height:40px;min-height:40px;flex:0 0 44px;display:grid;justify-items:center;align-content:center;gap:1px;padding:3px 2px;font-size:9px;white-space:nowrap;box-sizing:border-box}
@@ -1488,7 +1493,7 @@ function customLensMarkup(d){
  else if(m.start)lines.push('<div class="l-custom-shortline">'+customInk(m.start)+'</div>');
  return customFit('lens',(m.name?'<div class="l-custom-lens-name" data-full-lens="'+esc(m.name)+'" title="'+esc(m.fullName)+'">'+customInk(m.name)+'</div>':'')+(lines.length?'<div class="l-custom-focal-values">'+lines.join('')+'</div>':''))
 }
-function customExposureMarkup(d){let t=customBlank(lAperture(d)),n=customBlank(lVal(d,'ND'));if(n&&!/^ND/i.test(n))n='ND'+n;return customFit('exposure','<div class="l-custom-exposure-pair">'+(t?customInk(t,'l-custom-aperture-ink'):'')+(t&&n?customInk('/','l-custom-slash'):'')+(n?customInk(n,'l-custom-nd-ink'):'')+'</div>')}
+function customExposureMarkup(d){let t=customBlank(lAperture(d)),n=customBlank(lVal(d,'ND'));if(n&&!/^ND/i.test(n))n='ND'+n;return customFit('exposure','<div class="l-custom-exposure-pair">'+(t?customInk(t,'l-custom-aperture-ink'):'')+(n?customInk(n,'l-custom-nd-ink'):'')+'</div>')}
 function customConverterName(value){
  const s=String(value??'').trim(),m=s.match(/(?:[×xX]\s*(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s*[×xX])/),factor=m?(m[1]||m[2])+'×':'';
  if(!s||!factor)return s;
@@ -1503,8 +1508,8 @@ function customConverterName(value){
 function customFilterMarkup(d){
  const f1=customBlank(lVal(d,'フィルター 1')),f2=customBlank(lVal(d,'フィルター 2')),full=customBlank(lVal(d,'コンバーター')),cv=customConverterName(full);
  const filter=(label,v)=>v?'<div class="l-custom-filter-entry" title="'+esc(label+' '+v)+'">'+customLabel(label)+customInk(v)+'</div>':'';
- const filters=f1||f2?'<div class="l-custom-filter-group">'+filter('F①',f1)+filter('F②',f2)+'</div>':'';
- const converter=cv?'<div class="l-custom-filter-entry l-custom-converter-entry" data-list-export-section="converter" title="'+esc(full)+'">'+customInk(cv)+'</div>':'';
+ const filters=f1||f2?'<div class="l-custom-filter-group">'+filter('Filter①',f1)+filter('Filter②',f2)+'</div>':'';
+ const converter=cv?'<div class="l-custom-filter-entry l-custom-converter-entry" data-list-export-section="converter" title="'+esc(full)+'">'+customLabel('Converter')+customInk(cv)+'</div>':'';
  return customFit('filter',filters+converter)
 }
 function customSettingMarkup(d,keys){return customFit('setting',customSettingDefs.filter(x=>keys.includes(x[0])).map(([id,label,get])=>{const v=customBlank(get(d));return v?'<div class="l-custom-setting-item" data-setting-id="'+id+'">'+customLabel(label)+customInk(v)+'</div>':''}).join(''))}
@@ -1825,32 +1830,25 @@ function fitCustomArea(area){
  if(kind==='memo'){fitCustomMemo(area,inner,width,height,limit);return}
  if(kind==='lens'){fitCustomLens(area,inner,width,height,limit);return}
  if(kind==='filter'){
-  inner.style.width=width+'px';inner.style.maxWidth=width+'px';inner.style.height=height+'px';
-  const entries=[...inner.querySelectorAll('.l-custom-filter-entry')],group=inner.querySelector('.l-custom-filter-group'),filters=group?[...group.children]:[],converter=inner.querySelector('.l-custom-converter-entry');
-  const max=Math.min(14,limit+1);
-  inner.style.fontSize=max+'px';
-  for(const entry of entries){entry.style.fontSize='';entry.classList.remove('l-custom-filter-wrap')}
-  // Prefer two filters in one line only when both can fit at a readable size.
-  if(group){
-   group.classList.remove('l-filter-pair');
-   if(filters.length===2){
-    const sum=filters.reduce((n,entry)=>n+entry.scrollWidth,0)+4;
-    if(sum<=width*(max/Math.max(9,max-1)))group.classList.add('l-filter-pair')
-   }
-  }
-  const rows=(group?(group.classList.contains('l-filter-pair')?1:filters.length):0)+(converter?1:0);
-  const available=Math.max(1,height/Math.max(1,rows));
-  inner.style.gridTemplateRows=group&&converter?(group.classList.contains('l-filter-pair')?'1fr 1fr':filters.length+'fr 1fr'):'1fr';
-  // Size each entry independently so a long converter never shrinks both filters.
+  const entries=[...inner.querySelectorAll('.l-custom-filter-entry')],filters=entries.filter(x=>!x.classList.contains('l-custom-converter-entry')),converter=inner.querySelector('.l-custom-converter-entry');
+  const lineCount=filters.length+(converter?2:0);
+  inner.style.width=width+'px';inner.style.maxWidth=width+'px';inner.style.height=height+'px';inner.style.gridTemplateRows='';
+  const size=Math.min(14,limit+1,height/Math.max(1,lineCount)/1.08);
+  inner.style.fontSize=size+'px';
+  for(const entry of entries){entry.style.fontSize='';for(const span of entry.children){span.style.fontSize='';span.style.width=''}}
+  // Both filter labels share one fixed column and font size, regardless of the values.
+  const labels=filters.map(x=>x.firstElementChild);
+  let labelWidth=Math.max(0,...labels.map(x=>x.getBoundingClientRect().width));
+  if(labelWidth>width*.56&&labels.length){const labelSize=Math.max(5,size*.82*width*.56/labelWidth);for(const label of labels)label.style.fontSize=labelSize+'px';labelWidth=Math.max(...labels.map(x=>x.getBoundingClientRect().width))}
+  for(const label of labels)label.style.width=Math.ceil(labelWidth)+'px';
+  // Fit each value independently; the left edge of every row remains fixed.
   for(const entry of entries){
-   const paired=group?.classList.contains('l-filter-pair')&&filters.includes(entry);
-   const allowed=paired?(width-4)/2:width;
-   let size=Math.min(max,available/1.15);entry.style.fontSize=size+'px';
-   for(let i=0;i<5;i++){
-    const w=Math.max(1,entry.scrollWidth,entry.getBoundingClientRect().width),h=Math.max(1,entry.getBoundingClientRect().height);
-    const ratio=Math.min(1,(allowed-.5)/w,(available-.3)/h);
-    if(ratio>=.999)break;size=Math.max(5,size*ratio);entry.style.fontSize=size+'px'
-   }
+   const value=entry.lastElementChild,label=entry.firstElementChild;
+   if(!value||!label)continue;
+   const allowed=entry===converter?width:Math.max(1,width-Math.ceil(labelWidth)-size*.18-1);
+   const measured=value.getBoundingClientRect().width;
+   if(measured>allowed)value.style.fontSize=Math.max(4,size*allowed/measured)+'px';
+   if(entry===converter){const labelMeasured=label.getBoundingClientRect().width;if(labelMeasured>width)label.style.fontSize=Math.max(4,size*.82*width/labelMeasured)+'px'}
   }
   area.title=entries.map(x=>x.title||x.textContent).join('\n');return
  }
@@ -1861,7 +1859,7 @@ function fitCustomArea(area){
  function setting(mode){const rows=[];const res=settings.find(x=>x.dataset.settingId==='resolution'),other=settings.filter(x=>x!==res);if(res)rows.push([res]);if(mode==='stack'){for(const x of other)rows.push([x])}else{for(let i=0;i<other.length;i+=2)rows.push(other.slice(i,i+2))}inner.replaceChildren(...rows.map(items=>{const row=document.createElement('div');row.className='l-custom-setting-row';row.append(...items);return row}));inner.classList.toggle('l-custom-resolution-split',mode==='split')}
  function prepare(size,mode){inner.style.fontSize=size+'px';inner.style.width='max-content';inner.style.maxWidth='none';inner.style.height='auto';inner.classList.toggle('l-custom-wrap',mode==='wrap');inner.classList.toggle('l-custom-exposure-stack',mode==='stack'&&kind==='exposure');inner.classList.toggle('l-custom-tight',size<9);if(kind==='position')position(mode);if(kind==='setting')setting(mode);if(mode==='wrap'){inner.style.width=width+'px';inner.style.maxWidth=width+'px'}}
  function fits(){const b=inner.getBoundingClientRect();return Math.max(b.width,inner.scrollWidth)<=width+.6&&Math.max(b.height,inner.scrollHeight)<=height+.6}
- let modes=kind==='position'?plans:kind==='setting'?['pair','split',...(settings.length<=4?['stack']:[])]:kind==='exposure'?['line','stack']:['line','wrap'];
+ let modes=kind==='position'?plans:kind==='setting'?['pair','split',...(settings.length<=4?['stack']:[])]:kind==='exposure'?['stack']:['line','wrap'];
  let chosen=null;const min=5;
  for(let size=base;size>=min-.01&&!chosen;size-=.5){for(const mode of modes){prepare(size,mode);if(fits()){chosen={size,mode};break}}}
  if(!chosen){const mode=kind==='position'?plans.at(-1):kind==='setting'?'split':kind==='exposure'?'stack':'wrap';prepare(min,mode);chosen={size:min,mode}}
