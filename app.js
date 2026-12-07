@@ -1439,12 +1439,12 @@ const customPositionDefs=lPos.slice(1).map(([name,key,unit],i)=>['pos'+(i+1),nam
 const customListFields=[
  ['cut','Cut#',r=>lVal(r.data,'Cut#'),.8],['take','Take',r=>lVal(r.data,'Take'),.7],['reel','Reel',r=>lVal(r.data,'Reel'),.85],['time','予定時刻',r=>normalizeCutTime(r.scheduleTime),.95],['mark','バミリNo.',r=>lVal(r.data,'バミリNo.'),.85],
  ['camera','カメラ名',r=>lVal(r.data,'カメラ名'),1.4],['codec','Codec',r=>lVal(r.data,'Recフォーマット'),1.4],
- ['pos0','mm数 / Lens',null,1.45],['exposure','絞り / ND',null,1.15],['setting','SETTING',null,3.15],['position','POSITION',null,3.9],
- ['filter','Filter / Converter',null,1.8],
+ ['pos0','Lens/mm数',null,1.45],['exposure','絞り/ND',null,1.15],['setting','SETTING',null,3.15],['position','POSITION',null,3.9],
+ ['filter','Filter/Converter',null,1.8],
  ...lights.map(n=>['light:'+n,n,r=>[lRatio(r.data,n+'比率'),lTint(r.data,n+' K',n+' Tint')].filter(v=>v!=='−'&&v!=='').join(' / '),1.25]),
  ['memo','MEMO',r=>customMemoValue(r),1.4],['photo','CAPTURE',null,1.3]
 ];
-const defaultCustomColumns=['cut','pos0','exposure','setting','position','memo','photo'];
+const defaultCustomColumns=['cut','photo','pos0','exposure','setting','position','filter','memo'];
 const oldDefaultCustomColumns=['cut','pos0','aperture','nd','pos1','pos2','pos3','pos4','pos5'];
 function customColumnKey(k){if(k==='filter1'||k==='filter2'||k==='converter')return 'filter';if(k==='lens'||/^pos0(?:start|end)?$/.test(k))return 'pos0';if(k==='aperture'||k==='nd')return 'exposure';if(k==='sensor'||customSettingDefs.some(x=>x[0]===k))return 'setting';if(/^pos[1-5](?:start|end)?$/.test(k))return 'position';return k}
 function normalizedCustomColumns(keys){const allowed=new Set(customListFields.map(x=>x[0]));if(!Array.isArray(keys)||keys.join(',')===oldDefaultCustomColumns.join(','))return [...defaultCustomColumns];return [...new Set(keys.map(customColumnKey).filter(k=>allowed.has(k)))]}
@@ -1570,7 +1570,7 @@ function openCustomCapture(id){
 
 function customListMarkup(r,keys=customColumns()){
  const layout=customLayout(keys),parts=customParts(),d=r.data;
- const cells=keys.map(k=>{const [,label,get]=customField(k),name=k==='pos0'?(d['mm数/Z値']==='Z値'?'Z値 / Lens':'mm数 / Lens'):label;
+ const cells=keys.map(k=>{const [,label,get]=customField(k),name=k==='pos0'?(d['mm数/Z値']==='Z値'?'Lens/Z値':'Lens/mm数'):label;
   const heading='<small>'+compactFit('<span class="l-compact-text">'+esc(name)+'</span>')+'</small>';
   let value;
   if(k==='photo'){const photo=customCapturePhoto(r),image=photo?.id?'<img class="l-custom-thumb" data-custom-photo="'+esc(photo.id)+'" alt="" decoding="async">':'';value='<div class="l-custom-photo">'+(manage?image:'<button type="button" class="l-custom-photo-edit" data-custom-photo-edit="'+esc(r.id)+'" aria-label="CAPTURE画像を選択・変更" title="写真・ファイルから画像を選択">'+image+'</button>')+'</div>'}
