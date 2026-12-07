@@ -634,17 +634,27 @@ function editProjectName(){return state.reedit?state.reedit.project:state.projec
 function editShootDate(){return state.reedit?state.reedit.date:state.date||''}
 function draftSnapshot(){return {data:clone(state.data||{}),photos:clone(state.dataPhotos||[]),manual:[...manualFields]}}
 function setDraft(d){state.data=clone(d.data||{});state.dataPhotos=clone(d.photos||[]);manualFields=new Set(d.manual||[]);manualEditing.clear();manualOriginal.clear();ratioOpen='';presetOpen=false;lensDraft=null;cameraDraft=null}
-function editingStopValues(){return Object.fromEntries(stopFields.filter(k=>Object.hasOwn(state.data,k)).map(k=>[k,state.data[k]]))}
+// Keep the complete input independently of the list/PDF display projection.
+function recordTransferPayload(d,project,date,photos,manual,previous=null){
+ const editData=clone(d||{});delete editData['案件名'];delete editData['撮影日'];
+ if(previous?.data&&Object.hasOwn(previous.data,'Clip')&&!Object.hasOwn(editData,'Clip'))editData.Clip=clone(previous.data.Clip);
+ const data=transferData({...clone(editData),'案件名':project||'','撮影日':date||''});
+ if(previous?.data&&Object.hasOwn(previous.data,'Clip'))data.Clip=clone(previous.data.Clip);
+ return {data,editData,photos:clone(photos||[]),manualFields:[...(manual||[])],editStops:Object.fromEntries(stopFields.filter(k=>Object.hasOwn(editData,k)).map(k=>[k,clone(editData[k])]))};
+}
+function recordEditorData(record){
+ const hasSnapshot=record.editData&&typeof record.editData==='object'&&!Array.isArray(record.editData);
+ const d=hasSnapshot?clone(record.editData):{...clone(record.data||{}),...clone(record.editStops||{})};
+ delete d['案件名'];delete d['撮影日'];
+ return d;
+}
 function reeditRecord(id){
  const record=state.records.find(x=>x.id===id);if(!record)return alert('撮影記録が見つかりません。');
  if(state.reedit?.id===id){renderData();tab(1);$('data').scrollTop=0;return}
  if(state.reedit&&!confirm('現在の再編集内容を破棄して、別のカットを再編集しますか？'))return;
  const previous=draftSnapshot(),oldEdit=state.reedit;
  const original=oldEdit?.original||previous;
- const data=clone(record.data||{});delete data['案件名'];delete data['撮影日'];
- // The stop values remain excluded from the list/export, but are retained
- // separately for future re-editing of newly transferred records.
- for(const k of stopFields)if(record.editStops&&Object.hasOwn(record.editStops,k))data[k]=record.editStops[k];
+ const data=recordEditorData(record);
  state.reedit={id,original,project:record.data?.['案件名']??state.project??'',date:record.data?.['撮影日']??state.date??''};
  setDraft({data,photos:record.photos||[],manual:record.manualFields||[]});
  if(!save()){state.reedit=oldEdit;setDraft(previous);alert('再編集を開始できませんでした。端末の空き容量を確認してください。');return}
@@ -656,9 +666,8 @@ function endReedit(saveChanges){
  if(saveChanges&&!old){alert('元の記録が削除されています。再編集を取り消してください。');return false}
  const working=draftSnapshot();
  if(saveChanges){
-  const data=transferData({...clone(state.data),'案件名':edit.project||'','撮影日':edit.date||''});
-  if(Object.hasOwn(old.data,'Clip'))data.Clip=old.data.Clip;
-  state.records[index]={...old,data,photos:clone(state.dataPhotos||[]),manualFields:[...manualFields],editStops:editingStopValues()};
+  const payload=recordTransferPayload(state.data,edit.project,edit.date,state.dataPhotos,manualFields,old);
+  state.records[index]={...old,...payload};
  }
  setDraft(edit.original);delete state.reedit;
  if(!save()){if(saveChanges)state.records[index]=old;state.reedit=edit;setDraft(working);alert('保存できませんでした。再編集中の内容は保持しています。');return false}
@@ -827,7 +836,7 @@ function syncRegisteredLens(){
   if(x.type==='単玉'){state.data['mm数']=String(x.min);state.data['mm数/Z値']='mm数';state.data['mm数 mode']='FIX';delete state.data['END mm数/Z値'];manualFields.delete('mm数');manualFields.delete('END mm数/Z値')}
 }
 function renderData(){
-migrateKeep();syncRegisteredLens();if(/^0(?:\.0+)?$/.test(String(dval('ND')).trim())){state.data.ND='';manualFields.delete('ND')}let p=$('data'),y=p.scrollTop;
+migrateKeep();if(!state.reedit)syncRegisteredLens();if(/^0(?:\.0+)?$/.test(String(dval('ND')).trim())){state.data.ND='';manualFields.delete('ND')}let p=$('data'),y=p.scrollTop;
 let lens=selectedLens(),zoom=(lens?lens.type==='Zoom':dval('レンズ種別','単玉')==='Zoom'),lensFlexible=!lens||zoom,z=lensFlexible&&dval('mm数/Z値','mm数')==='Z値',mm=z?'Z値':'mm数',mv=lensFlexible&&dval('mm数 mode',dval('END mm数/Z値')?'MOVE':'FIX')==='MOVE';
 let sh=dval('シャッター方式','Angle')||'Angle',dist=dval('距離単位','Feet')||'Feet';
 let profile=cameraProfile(),pk=cameraPresetKey(presetCategory);let presetPanel=presetOpen?'<div class="d-presets"><strong>プリセット編集</strong><select class="d-input" id="presetCategory">'+presetFields.map(n=>'<option value="'+esc(n)+'" '+(n===presetCategory?'selected':'')+'>'+esc(dataDisplayName(n))+'</option>').join('')+'</select>'+(presetCategory==='カメラ名'?cameraRegistrationMarkup():presetCategory==='レンズ名'?lensRegistrationMarkup():'<div class="d-grid preset-add"><input class="d-input" id="presetValue" inputmode="text" lang="ja" data-noggy-japanese="1" placeholder="登録する値"><button id="presetAdd">追加</button></div>'+((state.presets[pk]||[]).map((v,i)=>'<div class="d-preset-row"><span>'+esc(v)+'</span><button data-preset-edit="'+i+'">編集</button><button data-preset-delete="'+i+'">削除</button></div>').join('')||'<small>登録済みのプリセットはありません</small>'))+'</div>':'';
@@ -903,7 +912,7 @@ add.onclick=()=>{let v=input.value.trim();if(v){const values=[...(state.presets[
 p.querySelectorAll('[data-preset-edit]').forEach(e=>e.onclick=()=>{editIndex=Number(e.dataset.presetEdit);input.value=state.presets[pk][editIndex]??'';add.textContent='更新';if(!window.NoggyTextInput?.focus(input,true))input.focus()});p.querySelectorAll('[data-preset-delete]').forEach(e=>e.onclick=()=>{state.presets[pk].splice(+e.dataset.presetDelete,1);save();renderData()})
 }}
 $('dProjectName').oninput=e=>{if(state.reedit)state.reedit.project=e.target.value;else state.project=e.target.value;save()};$('dShootDate').oninput=e=>{if(state.reedit)state.reedit.date=e.target.value;else state.date=e.target.value;save()};if($('cancelReedit'))$('cancelReedit').onclick=()=>{if(confirm('再編集内容を破棄しますか？ 元の記録は変更されません。'))endReedit(false)};$('resetData').onclick=()=>{if(!confirm('チェックを付けた項目以外を初期化しますか？'))return;let keep=new Set(Object.keys(state.keep).filter(k=>state.keep[k]));for(let [k,ks] of Object.entries(dataGroups()))if(state.keep[k])ks.forEach(x=>keep.add(x));state.data=Object.fromEntries(Object.entries(state.data).filter(([k])=>keep.has(k)));syncRegisteredLens();if(!state.keep['添付画像'])state.dataPhotos=[];manualFields=new Set([...manualFields].filter(k=>keep.has(k)));manualEditing.clear();manualOriginal.clear();ratioOpen='';save();renderData()};
-$('transfer').onclick=()=>{if(dval('距離単位','Feet')!=='cm'&&['距離',...(moving('距離')?['END 距離']:[])].some(k=>!feetValid(dval(k))))return alert('距離のインチは0〜11で入力してください');if(!String(dval('Cut#')).trim())return alert('Cut#を入力してください');for(let k of ['mm数','Kh cm','Lh cm','Tilt °','Roll °','距離'])if((k!=='mm数'||lensFlexible)&&moving(k)&&(!String(dval(k)).trim()||!String(dval(k==='mm数'?'END mm数/Z値':'END '+k)).trim()))return alert(k+' のSTARTとENDを入力してください');if(state.reedit){endReedit(true);return}state.records.forEach((x,i)=>{if(x.order===undefined)x.order=i});state.records.push({id:uid(),order:Math.max(-1,...state.records.map(x=>Number(x.order)||0))+1,data:transferData({...clone(state.data),'案件名':state.project||'','撮影日':state.date||''}),photos:clone(state.dataPhotos||[]),manualFields:[...manualFields],editStops:editingStopValues(),marked:false,fold:false});if(save())$('status').textContent='一覧へ転記済み'};
+$('transfer').onclick=()=>{if(dval('距離単位','Feet')!=='cm'&&['距離',...(moving('距離')?['END 距離']:[])].some(k=>!feetValid(dval(k))))return alert('距離のインチは0〜11で入力してください');if(!String(dval('Cut#')).trim())return alert('Cut#を入力してください');for(let k of ['mm数','Kh cm','Lh cm','Tilt °','Roll °','距離'])if((k!=='mm数'||lensFlexible)&&moving(k)&&(!String(dval(k)).trim()||!String(dval(k==='mm数'?'END mm数/Z値':'END '+k)).trim()))return alert(k+' のSTARTとENDを入力してください');if(state.reedit){endReedit(true);return}state.records.forEach((x,i)=>{if(x.order===undefined)x.order=i});const payload=recordTransferPayload(state.data,state.project,state.date,state.dataPhotos,manualFields);const record={id:uid(),order:Math.max(-1,...state.records.map(x=>Number(x.order)||0))+1,...payload,marked:false,fold:false};state.records.push(record);if(save())$('status').textContent='一覧へ転記済み';else{state.records.pop();alert('転記を保存できませんでした。入力内容は保持しています。')}};
 $('saveData').onclick=async()=>{if(dval('距離単位','Feet')!=='cm'&&['距離',...(moving('距離')?['END 距離']:[])].some(k=>!feetValid(dval(k))))return alert('距離のインチは0〜11で入力してください');save();try{await exportDataPNG()}catch(e){alert('画像保存に失敗しました。空き容量をご確認ください。')}};
 $('saveDataPDF').onclick=async()=>{if(dval('距離単位','Feet')!=='cm'&&['距離',...(moving('距離')?['END 距離']:[])].some(k=>!feetValid(dval(k))))return alert('距離のインチは0〜11で入力してください');save();let b=$('saveDataPDF');if(b.disabled)return;b.disabled=true;try{await exportDataPNG('pdf')}catch(e){console.error(e);alert('PDF保存に失敗しました。')}finally{b.disabled=false}};
 $('dPhotoAdd').onclick=()=>$('dPhotoInput').click();$('dPhotoInput').onchange=async e=>{let files=[...e.target.files];try{for(let f of files){let id=uid();await mediaOp('readwrite',s=>s.put(f,id));(state.dataPhotos??=[]).push({id,name:f.name});save()}renderData()}catch(err){alert('画像の保存に失敗しました。端末の空き容量を確認してください。')}};
