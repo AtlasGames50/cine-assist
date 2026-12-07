@@ -341,3 +341,21 @@ html body #data .d-presets .d-preset-row{grid-template-columns:minmax(0,1fr) 54p
 #diagram .diagram-settings-scroll .diagram-locked-note{margin:4px 0;color:#286f70;font-size:12px}
 #diagram fieldset[data-stamp-settings]:disabled{opacity:.65}
 @media screen and (max-width:480px){#diagram .diagram-inspector-actions button{min-height:30px;padding:3px 6px;font-size:11px}}
+
+/* Built-in stamp manager: stable action column, scrollable catalog. */
+#diagram #catalog>.row{gap:4px;flex-wrap:wrap}
+#diagram #catalog>.row select{min-width:90px;flex:1 1 90px}
+#diagram #catalog>.row button{flex:0 0 auto;white-space:nowrap;font-size:11px;padding:5px 7px;min-height:32px}
+dialog.builtin-stamp-dialog{box-sizing:border-box;width:min(94vw,460px);max-width:94vw;max-height:85dvh;padding:14px;overflow:auto;color:#17343e;background:#f5f9fa}
+.builtin-stamp-dialog .builtin-stamp-head,.builtin-stamp-dialog .builtin-stamp-filter{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.builtin-stamp-dialog .builtin-stamp-head h3{margin:0;font-size:17px}
+.builtin-stamp-dialog .builtin-stamp-filter select{flex:1;min-width:0}
+.builtin-stamp-dialog button{white-space:nowrap;flex:none;min-height:34px;font-size:12px;padding:5px 9px}
+.builtin-stamp-dialog .builtin-stamp-count{font-size:12px;color:#617980;margin:8px 0}
+.builtin-stamp-dialog .builtin-stamp-list{max-height:50dvh;overflow:auto;overscroll-behavior:contain}
+.builtin-stamp-dialog .builtin-stamp-list h4{font-size:12px;color:#45646d;margin:10px 0 3px;padding:5px 8px;background:#e4eeee;border-radius:6px}
+.builtin-stamp-dialog .builtin-stamp-row{display:grid;grid-template-columns:minmax(0,1fr) 50px 60px;align-items:center;gap:6px;padding:6px 2px;border-bottom:1px solid #d7e3e4}
+.builtin-stamp-dialog .builtin-stamp-row span{min-width:0;overflow-wrap:anywhere;font-size:13px}
+.builtin-stamp-dialog .builtin-stamp-row small{font-size:10px;color:#617980;white-space:nowrap;text-align:center}
+.builtin-stamp-dialog .builtin-stamp-row button{width:100%;min-width:0;color:#286f70}
+.builtin-stamp-dialog .builtin-stamp-row .builtin-stamp-delete{color:#8c4444}
