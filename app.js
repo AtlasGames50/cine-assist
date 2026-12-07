@@ -26,7 +26,7 @@ const extremes=['最明部','最暗部'],allLights=[...lights,...extremes],stopF
 const cameraLibraryKey='カメラ仕様',cameraSensorKey='Sensor';
 const cameraNameKey=name=>String(name??'').trim().toLowerCase().replace(/\s+/g,'');
 const cameraListValues=v=>Array.isArray(v)?[...new Set(v.filter(x=>typeof x==='string').map(x=>x.trim()).filter(Boolean))]:[];
-// ARRI Formats and Resolutions Overview v6.1, p.2, ALEXA 35 Premium, SUP 1.3/4.0+.
+// ARRI Formats and Resolutions Overview v6.3 (2026-07-15), p.2, ALEXA 35 Premium, SUP 6.1+.
 const arriProResCodecs=['ProRes 4444 XQ','ProRes 4444','ProRes 422 HQ'];
 const alexa35RecordingModes=[
  ['4.6K 3:2 Open Gate',['4.6K (4608×3164)'],['4.6K (4608×3164)']],
@@ -34,7 +34,7 @@ const alexa35RecordingModes=[
  ['4K 16:9',['4K (4096×2304)'],['4K (4096×2304)','UHD (3840×2160)','2K (2048×1152)','HD (1920×1080)']],
  ['4K 2:1',['4K (4096×2048)'],['4K (4096×2048)']],
  ['3.8K 16:9',['UHD (3840×2160)'],['UHD (3840×2160)']],
- ['3.3K 6:5',['3.3K (3328×2790)'],['3.3K (3328×2790)','4K 2.39:1 Ana 2x (4096×1716)']],
+ ['3.3K 6:5',['3.3K (3328×2790)'],['3.3K (3328×2790)','3.8K 2.39:1 Ana 2x (3840×1608)']],
  ['3K 1:1',['3K (3072×3072)'],['3K (3072×3072)','3.8K 2:1 Ana 2x (3840×1920)']],
  ['2.7K 8:9',[],['UHD 16:9 Ana 2x (3840×2160)']],
  ['2K 16:9 S16',[],['2K (2048×1152)']]
