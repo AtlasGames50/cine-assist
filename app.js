@@ -160,6 +160,50 @@ const officialCameraFormats={
  'E2F6':[...fmtNative(['H.265'],[['6K Open Gate',6064,4040],['6K DCI',6144,3240],['6K UHD',5760,3240],['4K UHD',3840,2160]]),fmtRow('',['H.264','ProRes','ZRAW'],[])]
 };
 
+ // Manufacturer-specific codec variants. Keep quality within the existing Codec field.
+const codecQualityVariants={
+ 'V-RAPTOR 8K':{'REDCODE RAW (R3D)':['HQ','MQ','LQ','ELQ'].map(q=>'REDCODE RAW '+q)},
+ 'KOMODO-X 6K':{'REDCODE RAW (R3D)':['HQ','MQ','LQ','ELQ'].map(q=>'REDCODE RAW '+q)},
+ 'KOMODO 6K':{'REDCODE RAW (R3D)':['HQ','MQ','LQ'].map(q=>'REDCODE RAW '+q)},
+ 'GEMINI 5K':{'REDCODE RAW (R3D)':Array.from({length:21},(_,i)=>'REDCODE RAW '+(i+2)+':1')},
+ 'AMIRA':{'ProRes':['ProRes 4444 XQ','ProRes 4444','ProRes 422 HQ','ProRes 422','ProRes 422 LT']},
+ 'ポケシネ6K':{'ProRes':['ProRes 422 HQ','ProRes 422','ProRes 422 LT','ProRes 422 Proxy']},
+ 'ポケシネ4K':{'ProRes':['ProRes 422 HQ','ProRes 422','ProRes 422 LT','ProRes 422 Proxy']},
+ 'BURANO':{'XAVC H-I XQ':['XAVC H-I HQ'],'XAVC':['XAVC-I','XAVC-L']},
+ 'DJI Ronin 4D-8K':{'Apple ProRes RAW':['Apple ProRes RAW HQ','Apple ProRes RAW']},
+ 'DJI Ronin 4D-6K':{'Apple ProRes RAW':['Apple ProRes RAW HQ']}
+};
+for(const [n,ratios] of Object.entries({
+ 'ポケシネ6K':['3:1','5:1','8:1','12:1'],'ポケシネ4K':['3:1','5:1','8:1','12:1'],
+ 'PYXIS6K':['3:1','5:1','8:1','12:1'],'PYXIS12K':['3:1','8:1','12:1','18:1'],
+ 'URSA CINE12K LF':['3:1','8:1','12:1','18:1'],'URSA MINI PRO12K':['5:1','8:1','12:1','18:1']
+})){
+ codecQualityVariants[n]={...codecQualityVariants[n],'Blackmagic RAW':[...ratios,'Q0','Q1','Q3','Q5'].map(q=>'Blackmagic RAW '+q)};
+}
+for(const [name,variants] of Object.entries(codecQualityVariants)){
+ if(!officialCameraFormats[name])continue;
+ officialCameraFormats[name]=officialCameraFormats[name].map(row=>({...row,codecs:cameraListValues(row.codecs.flatMap(codec=>variants[codec]||[codec]))}));
+}
+const isR3dCodec=c=>/^REDCODE RAW(?: \(R3D\)| (?:HQ|MQ|LQ|ELQ|\d+:1))$/.test(c||'');
+const isBrawCodec=c=>/^Blackmagic RAW(?: (?:\d+:1|Q[0135]))?$/.test(c||'');
+// RED technical specifications: documented quality checkpoints, not interpolated maxima.
+function redQualityCeiling(n,s,c,cap){
+ if(n!=='V-RAPTOR 8K'||cap===null)return cap;
+ const q=c.split(' ').at(-1);
+ if(s==='8K 17:9'&&['HQ','MQ'].includes(q))return Math.min(cap,60);
+ if(s==='6K 17:9'&&q==='HQ')return Math.min(cap,96);
+ return cap;
+}
+// DJI FAQ lists the exact sensor-frame-rate-dependent RAW quality changes.
+// Only existing, confirmed 8K / 6K native rows are asserted here.
+function djiRawRates(n,s,c){
+ if(n==='DJI Ronin 4D-8K'&&s==='Full Frame 8K 17:9'){
+  if(c==='Apple ProRes RAW HQ')return [23.976,24,25];
+  if(c==='Apple ProRes RAW')return [29.97,30,48,50,59.94,60,72,75];
+ }
+ if(n==='DJI Ronin 4D-6K'&&s==='Full Frame 6K 17:9'&&c==='Apple ProRes RAW HQ')return [23.976,24,25,29.97,30,48,50,59.94,60];
+ return null;
+}
 function cameraPresetKey(k,name=String(state.data['カメラ名']||'')){return [cameraSensorKey,'センサーサイズ','Recフォーマット'].includes(k)?name+':'+k:k}
 function cameraLibraryEdits(){return (Array.isArray(state.presets[cameraLibraryKey])?state.presets[cameraLibraryKey]:[]).filter(v=>v&&typeof v.id==='string'&&typeof v.name==='string'&&v.name.trim()&&Array.isArray(v.sensor)&&Array.isArray(v.s)&&Array.isArray(v.r))}
 function cameraLibrary(){
@@ -373,17 +417,19 @@ function cameraPublishedCeiling(p,d){
   if(c==='ARRIRAW')return s==='3.4K Open Gate'?30:48;
   return ({'3.2K 16:9':60,'2.8K 16:9':200,'2K 16:9 (2868×1612)':200,'2.8K 4:3':50,'2.39:1 2K Ana.':120,'HD Ana.':120,'S16 16:9':200})[s]??null;
  }
+ const djiRates=djiRawRates(n,s,c);
+ if(djiRates&&d[cameraMediaKey]==='DJI PROSSD 1TB'&&officialCameraFormats[n].some(m=>m.sensor===s&&m.codecs.includes(c)&&m.resolutions.includes(r)))return Math.max(...djiRates);
  if(n==='Venice 2 8K'||n==='Venice 2 6K')return (n==='Venice 2 8K'?venice8Limits:venice6Limits)[c]?.[s]?.[axsMedia.indexOf(d[cameraMediaKey])]??null;
  if(n==='BURANO'&&c==='X-OCN LT'&&d[cameraMediaKey]==='CFexpress Type B VPG400')return buranoLimits[s]??null;
  if(n==='FX6'&&/^XAVC-[IL]$/.test(c))return r===fmtDCI?60:r===fmtUHD?120:r===fmtHD?240:null;
  if(n==='GFX ETERNA 55')return gfxResolutionCeiling(r);
  if(n==='E2F8'&&c==='H.265')return ({'8K 2.4:1':30,'8K UHD':30,'6K DCI':30,'6K UHD':30,'4K UHD':60})[s]??null;
- if(c==='Blackmagic RAW'&&blackmagicSensorCeilings[n])return blackmagicSensorCeilings[n][s]??null;
+ if(isBrawCodec(c)&&blackmagicSensorCeilings[n])return blackmagicSensorCeilings[n][s]??null;
  if(n==='AMIRA'&&c==='ARRIRAW'&&s==='2.8K 16:9')return 48;
- if(n==='GEMINI 5K'&&c==='REDCODE RAW (R3D)')return ({'5K Full Height 1.7:1':75,'5K FF':96,'5K 2.4:1 (WS)':120,'4K FF':120,'4K 2.4:1 (WS)':150,'3K FF':150,'3K 2.4:1 (WS)':200,'2K FF':240,'2K 2.4:1 (WS)':300})[s]??null;
- if(Object.hasOwn(redFpsCeilings,n)&&c==='REDCODE RAW (R3D)'){
+ if(n==='GEMINI 5K'&&isR3dCodec(c))return ({'5K Full Height 1.7:1':75,'5K FF':96,'5K 2.4:1 (WS)':120,'4K FF':120,'4K 2.4:1 (WS)':150,'3K FF':150,'3K 2.4:1 (WS)':200,'2K FF':240,'2K 2.4:1 (WS)':300})[s]??null;
+ if(Object.hasOwn(redFpsCeilings,n)&&isR3dCodec(c)){
   const row=officialCameraFormats[n].find(a=>a.sensor===s&&a.codecs.includes(c)&&a.resolutions.includes(r));
-  return row?redFpsCeilings[n][s]??null:null;
+  return row?redQualityCeiling(n,s,c,redFpsCeilings[n][s]??null):null;
  }
  if(i<0)return null;
  if(n==='Alexa35 Xtreme'){
@@ -435,15 +481,18 @@ function cameraFpsLimit(p,d){
 function cameraFpsChoices(p){
  const d=state.data,n=p.source||p.name,base=dataOptions.FPS,exact=cameraFpsLimit(p,d),ceiling=cameraPublishedCeiling(p,d),red24=['V-RAPTOR 8K','KOMODO-X 6K'].includes(n),max=exact??(red24&&d[cameraBaseKey]!=='24'?null:ceiling);
  if(n==='FX3'&&exact!==null)return fx3ShootingRates(d).map(String);
+ const djiRates=djiRawRates(n,d[cameraSensorKey],d[cameraCodecKey]);if(ceiling!==null&&djiRates)return djiRates.map(String);
  return max===null?base:[...new Set([...base.filter(x=>Number(x)<=max),String(max),...(Number(d[cameraBaseKey])<=max&&d[cameraBaseKey]?[d[cameraBaseKey]]:[])])].sort((a,b)=>Number(a)-Number(b));
 }
 function cameraFpsNote(p){
  const d=state.data,exact=cameraFpsLimit(p,d),cap=cameraPublishedCeiling(p,d),max=exact??cap,fps=Number(d.FPS),n=p.source||p.name;
- const over=max!==null&&fps>max&&(!['V-RAPTOR 8K','KOMODO-X 6K'].includes(n)||d[cameraBaseKey]==='24'),discrete=n==='FX3'&&exact!==null&&d.FPS&&!fx3ShootingRates(d).includes(fps);
+ const djiRates=cap!==null?djiRawRates(n,d[cameraSensorKey],d[cameraCodecKey]):null;
+ const over=max!==null&&fps>max&&(!['V-RAPTOR 8K','KOMODO-X 6K'].includes(n)||d[cameraBaseKey]==='24'),discrete=!!d.FPS&&((n==='FX3'&&exact!==null&&!fx3ShootingRates(d).includes(fps))||(djiRates&&!djiRates.includes(fps)));
+ const legacyQuality=Object.hasOwn(codecQualityVariants[n]||{},d[cameraCodecKey]||'')&&!officialCameraFormats[n]?.some(m=>m.codecs.includes(d[cameraCodecKey]));
  const ready=cameraFormatKeys.every(k=>d[k]),invalid=ready&&((baseRatesByCamera[n]&&!cameraBaseValues(p,d).includes(d[cameraBaseKey]))||!cameraMediaAllows(p,d[cameraMediaKey],d[cameraCodecKey],d[cameraSensorKey])||!cameraBaseAllows(p,d[cameraBaseKey],d[cameraSensorKey],d[cameraCodecKey],d[cameraResKey]));
- const msg=invalid?'登録条件と不一致（実機を確認）':!ready?'Sensor・Codec・Resolution・Media・Base FPSを選択':exact!==null?'Max '+exact+' fps':cap!==null?(['V-RAPTOR 8K','KOMODO-X 6K'].includes(n)?'24fps基準の公称上限 '+cap+' fps（圧縮率・メディア別未確認）':'公称上限 '+cap+' fps（全条件の上限は未確認・FPS候補は参考）'):'Max FPS：未確認（FPS候補は参考値）';
+ const msg=legacyQuality?'Codecの記録品質を選択してください（旧データは保持）':invalid?'登録条件と不一致（実機を確認）':!ready?'Sensor・Codec・Resolution・Media・Base FPSを選択':exact!==null?'Max '+exact+' fps':cap!==null?(['V-RAPTOR 8K','KOMODO-X 6K'].includes(n)?'24fps基準の公称・確認済み上限 '+cap+' fps（品質・メディア別の全条件は未確認）':'公称上限 '+cap+' fps（全条件の上限は未確認・FPS候補は参考）'):'Max FPS：未確認（FPS候補は参考値）';
  const note=(n==='Alexa35'||n==='Alexa35 Xtreme')&&max>60?' / HFRライセンス必要':n==='FX3'&&exact!==null?' / S&Q、画質設定・カード条件あり':'';
- return '<small id="dCameraFpsNote" style="display:block;font-size:11px;color:'+(over||discrete||invalid?'#c03939':'#626b6b')+'">'+esc(msg+note+(over?' / 設定値が上限超過':discrete?' / S&Q候補外':''))+'</small>';
+ return '<small id="dCameraFpsNote" style="display:block;font-size:11px;color:'+(over||discrete||invalid?'#c03939':'#626b6b')+'">'+esc(msg+note+(over?' / 設定値が上限超過':discrete?' / 確認済みFPS候補外':''))+'</small>';
 }
 function cameraInputLines(value){return cameraListValues(String(value??'').split(/\r?\n/))}
 function cameraRegistrationMarkup(){
