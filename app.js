@@ -3077,7 +3077,7 @@ $('projectImportFile').onchange=async e=>{let file=e.target.files[0];e.target.va
 $('newProject').onclick=()=>{$('ack').checked=false;$('clear').disabled=true;$('confirm').showModal()};$('ack').onchange=()=>{$('clear').disabled=!$('ack').checked};$('cancel').onclick=()=>$('confirm').close();async function resetProject(){if(transferBusy)return;resetting=true;$('clear').disabled=true;try{await waitProjectWrites();localStorage.setItem('cine-assist-reset-pending','1');document.querySelector('#factor iframe')?.remove();localStorage.removeItem(KEY);await mediaOp('readwrite',s=>s.clear());clearFileRasters();await clearStoredFileRasters().catch(e=>console.warn('Project cache cleanup',e));for(let key of [KEY,'cine-factor-settings','cine-factor-photos-v2','cine-factor-memo-photos-v8'])localStorage.removeItem(key);localStorage.removeItem('cine-assist-reset-pending');location.reload()}catch(e){$('status').textContent='初期化失敗';alert('初期化を完了できませんでした。再読み込みで再試行します。')}}$('clear').onclick=()=>{if($('ack').checked)resetProject()};if(localStorage.getItem('cine-assist-reset-pending')){resetProject()}else{renderData();tab(Math.max(0,Math.min(4,state.tab||0)))};if('serviceWorker'in navigator&&isSecureContext){
  const status=$('status');
  const checkOffline=()=>{const worker=navigator.serviceWorker.controller;if(!worker)return;const ch=new MessageChannel();const timer=setTimeout(()=>ch.port1.close(),3000);ch.port1.onmessage=e=>{clearTimeout(timer);ch.port1.close();const d=e.data;if(d?.core){status.title=d.pdf?'オフライン起動準備済み（PDFの追加フォント等を除く）':'オフライン起動準備済み（PDF閲覧は未準備）';status.setAttribute('aria-label',status.title);if(!projectSaveTask&&!projectWriteError&&!/失敗|エラー|容量/.test(status.textContent))status.textContent=d.pdf?'端末内保存済み・オフライン準備済み':'端末内保存済み・起動準備済み（PDF未準備）'}else if(!projectSaveTask&&!projectWriteError&&!/失敗|エラー|容量/.test(status.textContent))status.textContent='オフライン準備未完了'};worker.postMessage({type:'OFFLINE_CHECK'},[ch.port2])};
- navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(checkOffline).catch(()=>{status.title='オフライン利用の準備に失敗しました';if(!/失敗|エラー|容量/.test(status.textContent))status.textContent=status.title});
+ navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(()=>navigator.serviceWorker.ready).then(checkOffline).catch(()=>{status.title='オフライン利用の準備に失敗しました';if(!/失敗|エラー|容量/.test(status.textContent))status.textContent=status.title});
  navigator.serviceWorker.addEventListener('controllerchange',checkOffline);
  if(navigator.storage?.persist){const requestPersistence=()=>{navigator.storage.persist().catch(()=>{})};document.addEventListener('pointerup',requestPersistence,{once:true});}
 }
@@ -3131,17 +3131,74 @@ window.NoggyCleanTransient=async()=>{
   }finally{cleanerBusy=false}
 };
 
-async function reloadWithSavedProject(){
+const reloadNoticeKey='noggy-reload-notice-v1';
+let reloadNoticeTimer=0;
+function showReloadNotice(message,temporary=false){
+ const el=$('reloadNotice');if(!el)return;
+ clearTimeout(reloadNoticeTimer);el.textContent=message;el.hidden=!message;
+ if(temporary)reloadNoticeTimer=setTimeout(()=>{el.hidden=true},6500);
+}
+function reloadDeadline(p,ms){
+ let timer;return Promise.race([p,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('更新確認の応答がありません。')),ms)})]).finally(()=>clearTimeout(timer));
+}
+async function prepareReloadProject(){
  if(resetting||projectBusy||transferBusy||cleanerBusy)throw Error('保存・転記・整理の処理中は再読み込みできません。');
  document.activeElement?.blur?.();
+ const frame=document.querySelector('#factor iframe');
+ const prepare=frame?.contentWindow?.NoggyFactorPrepareReload;
+ if(typeof prepare==='function'){const r=prepare();if(!r?.ok)throw Error(r?.reason||'ファクターの保存に失敗しました。')}
  flushCustomView();
  for(const id of ['mainMedia','subMedia'])if($(id)?._saveFileView?.()===false)throw Error('作業内容を保存できませんでした。');
  if(!await saveCommitted())throw Error('撮影データを保存できなかったため、再読み込みを中止しました。クリーナーやプロジェクト保存を利用してください。');
+}
+async function findWaitingUpdate(reg){
+ if(reg.waiting)return reg.waiting;
+ if(navigator.onLine===false)return null;
+ await reloadDeadline(reg.update(),18000);
+ const end=Date.now()+18000;
+ while(reg.installing&&!reg.waiting&&Date.now()<end)await new Promise(resolve=>setTimeout(resolve,200));
+ if(reg.installing&&!reg.waiting)throw Error('更新ファイルの取得がまだ完了していません。');
+ return reg.waiting||null;
+}
+function requestWorkerActivation(worker,sw){
+ return new Promise((resolve,reject)=>{
+  const old=sw.controller,channel=new MessageChannel();let result=null,done=false;
+  const finish=(err,value)=>{if(done)return;done=true;clearTimeout(timer);sw.removeEventListener('controllerchange',check);channel.port1.close();if(err)reject(err);else resolve(value)};
+  const check=()=>{if(sw.controller===worker&&sw.controller!==old)finish(null,result||{ok:true})};
+  const timer=setTimeout(()=>{check();if(!done)finish(Error('更新の切り替えを確認できませんでした。作業内容は保存されています。別の画面を閉じてから再度お試しください。'))},12000);
+  sw.addEventListener('controllerchange',check);
+  channel.port1.onmessage=e=>{
+   result=e.data;if(!result?.ok){finish(Error(result?.reason||'更新を適用できませんでした。'));return}check();
+  };
+  try{worker.postMessage({type:'NOGGY_APPLY_UPDATE'},[channel.port2]);check()}catch(e){finish(e)}
+ });
+}
+async function reloadWithSavedProject(){
+ showReloadNotice('作業内容を保存中…');
+ await prepareReloadProject();
+ let notice='再読み込みしました。',reg=null,waiting=null;
+ const sw=navigator.serviceWorker;
+ if(sw?.controller){
+  showReloadNotice('アプリの更新を確認中…');
+  try{reg=await reloadDeadline(sw.getRegistration(),5000);if(reg)waiting=await findWaitingUpdate(reg);
+   if(!waiting)notice=navigator.onLine===false?'オフライン：現在のバージョンで再読み込みしました。':'再読み込みしました。新しい更新は検出されませんでした。';
+  }catch(e){console.warn('Update check',e);notice='更新を確認できなかったため、現在のバージョンで再読み込みしました。';waiting=null}
+ }
+ if(waiting){
+  // Save again immediately before consenting to a controller change.
+  await prepareReloadProject();
+  showReloadNotice('更新を適用中…');
+  await requestWorkerActivation(waiting,sw);
+  notice='新しいバージョンを適用しました。';
+ }else await prepareReloadProject();
+ try{sessionStorage.setItem(reloadNoticeKey,notice)}catch{}
+ showReloadNotice('再読み込み中…');
  location.reload();
 }
 const reloadButton=$('reloadApp');
 if(reloadButton){
  reloadButton.disabled=false;
+ try{const notice=sessionStorage.getItem(reloadNoticeKey);sessionStorage.removeItem(reloadNoticeKey);if(notice)showReloadNotice(notice,true)}catch{}
  reloadButton.onclick=async()=>{
   if(reloadButton.disabled)return;
   reloadButton.disabled=true;reloadButton.setAttribute('aria-busy','true');
@@ -3149,7 +3206,7 @@ if(reloadButton){
   const previous=targets.map(el=>el.inert);
   targets.forEach(el=>el.inert=true);
   try{await reloadWithSavedProject()}
-  catch(e){targets.forEach((el,i)=>el.inert=previous[i]);reloadButton.disabled=false;reloadButton.removeAttribute('aria-busy');alert(e.message||'再読み込みを中止しました。')}
+  catch(e){targets.forEach((el,i)=>el.inert=previous[i]);reloadButton.disabled=false;reloadButton.removeAttribute('aria-busy');showReloadNotice('');alert(e.message||'再読み込みを中止しました。')}
  };
 }
 
