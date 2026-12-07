@@ -869,6 +869,8 @@ function dselect(k,opts,format=x=>x){let v=String(dval(k));if(k===cameraBaseKey&
 function dseg(k,opts,def){let v=dval(k,def)||def;return '<div class="d-seg">'+opts.map(([x,n])=>'<button type="button" data-dseg="'+esc(k)+'" data-value="'+esc(x)+'" class="'+(v===x?'chosen':'')+'">'+esc(n)+'</button>').join('')+'</div>'}
 function dmode(k){let v=dval(k+' mode',dval('END '+k)?'MOVE':'FIX');return '<select class="d-input" aria-label="'+esc(k)+' 移動方式" data-dmode="'+esc(k)+'"><option value="FIX" '+(v!=='MOVE'?'selected':'')+'>FIX</option><option value="MOVE" '+(v==='MOVE'?'selected':'')+'>START / END</option></select>'}
 function moving(k){return dval(k+' mode',dval(k==='mm数'?'END mm数/Z値':'END '+k)?'MOVE':'FIX')==='MOVE'}
+function dExposureCell(k,n,control,prep='',note=''){return '<div class="d-exposure-cell">'+dlabel(k,n)+'<div class="d-exposure-prep">'+prep+'</div><div class="d-exposure-control">'+control+'</div><div class="d-exposure-note">'+note+'</div></div>'}
+function dExposurePair(left,right){return '<div class="d-exposure-pair">'+left+right+'</div>'}
 function dfield(k,n=k,control=din(k)){return '<div class="d-field">'+dlabel(k,n)+control+'</div>'}
 function dplain(k,n,control=din(k)){return '<div class="d-field"><div class="d-sub">'+esc(n)+'</div>'+control+'</div>'}
 function dmove(k,n,unit){return '<div class="d-box d-field d-motion">'+dlabel(k,n,'<span class="d-unit">'+esc(unit)+'</span>')+dmode(k)+(moving(k)?'<div class="d-grid two">'+dplain(k,'START')+dplain('END '+k,'END')+'</div>':din(k))+'</div>'}
@@ -1014,12 +1016,20 @@ p.innerHTML='<div class="d-title d-project-title"><div class="d-title-name"><h1>
 '<div class="d-box d-grid three">'+['Cut#','Take','バミリNo.'].map(k=>dfield(k)).join('')+'</div>'+
 '<div class="d-land-section d-land-setting">'+heading('CAMERA / カメラ')+'<div class="d-grid two d-camera-fields">'+['カメラ名',cameraSensorKey,'センサーサイズ','Recフォーマット'].map(k=>dfield(k,dataDisplayName(k),dselect(k,cameraChoices(k)))).join('')+cameraMediaMarkup(profile)+cameraRecMarkup(profile)+'</div>'+
 '<div class="d-box d-stops"><div class="d-grid three">'+dfield('Total Stop')+['High','Low'].map(k=>'<div class="d-field"><div class="d-sub">'+k+'</div><output id="d'+k+'">−</output></div>').join('')+'</div><div class="d-grid two" style="margin-top:10px">'+['白飛びまで','黒潰れまで'].map((k,i)=>'<div class="d-field"><div class="d-sub">'+k+'</div><div style="background:white;border-radius:9px;text-align:center;padding:4px"><output id="dRemain'+(i?'L':'H')+'">−</output><small style="font-size:10px;color:#626b6b;display:block"></small></div></div>').join('')+'</div><small id="dStopWarning" hidden style="color:#c03939">最明部・最暗部の測光値を確認してください。</small></div><hr>'+
-heading('EXPOSURE / 撮影設定')+'<div class="d-grid two">'+
-dfield(cameraBaseKey,'Base FPS',dselect(cameraBaseKey,cameraChoices(cameraBaseKey))+(baseRatesByCamera[profile.source||profile.name]?'':'<small style="font-size:11px;color:#626b6b">共通候補・機種の対応は未確認</small>'))+dfield('FPS','FPS',dselect('FPS',cameraFpsChoices(profile))+cameraFpsNote(profile))+dfield('感度 ISO/EI','感度 ISO / EI',((profile.b||[]).length>1?'<div class="d-sub">Base ISO</div>'+dseg('Base ISO',profile.b.map(x=>[x,x]),'__none__'):'')+dselect('感度 ISO/EI',dataOptions['感度 ISO/EI']))+
-'<div class="d-field">'+dlabel('シャッター')+dseg('シャッター方式',[['Angle','角度'],['Speed','速度']],'Angle')+dselect('シャッター',sh==='Speed'?speedOptions:angleOptions,x=>sh==='Speed'?x:x+'°')+'</div>'+
-'<div class="d-field">'+dlabel('色温度 K','色温度 / Tint')+'<div class="d-grid two">'+dplain('色温度 K','K',dselect('色温度 K',dataOptions['色温度 K'],x=>x+'K'))+dplain('Tint','Tint')+'</div></div>'+
-dfield('絞り T/F','絞り T/F',dselect('絞り T/F',dataOptions['絞り T/F']))+
-dfield('ND','ND',dselect('ND',dataOptions.ND,x=>x+'（ND'+2**Math.round(Number(x)/.3)+' / −'+Math.round(Number(x)/.3)+'step）'))+dfield('コンバーター','Converter',dselect('コンバーター',converterCatalog.map(x=>x[0]),v=>converterLabel(converterCatalog.find(x=>x[0]===v))))+['フィルター 1','フィルター 2'].map(k=>dfield(k,k,dselect(k,state.presets['フィルター']||[]))).join('')+'</div><hr>'+
+heading('EXPOSURE / 撮影設定')+'<div class="d-exposure-grid">'+
+dExposurePair(
+ dExposureCell(cameraBaseKey,'Base FPS',dselect(cameraBaseKey,cameraChoices(cameraBaseKey)),'',baseRatesByCamera[profile.source||profile.name]?'':'<small style="font-size:11px;color:#626b6b">共通候補・機種の対応は未確認</small>'),
+ dExposureCell('FPS','FPS',dselect('FPS',cameraFpsChoices(profile)),'',cameraFpsNote(profile)))+
+dExposurePair(
+ dExposureCell('感度 ISO/EI','感度 ISO / EI',dselect('感度 ISO/EI',dataOptions['感度 ISO/EI']),((profile.b||[]).length>1?'<div class="d-exposure-baseiso"><span class="d-sub">Base ISO</span>'+dseg('Base ISO',profile.b.map(x=>[x,x]),'__none__')+'</div>':'')),
+ dExposureCell('シャッター','シャッター',dselect('シャッター',sh==='Speed'?speedOptions:angleOptions,x=>sh==='Speed'?x:x+'°'),dseg('シャッター方式',[['Angle','角度'],['Speed','速度']],'Angle')))+
+dExposurePair(
+ dExposureCell('色温度 K','色温度 / Tint','<div class="d-grid two d-exposure-wb">'+dselect('色温度 K',dataOptions['色温度 K'],x=>x+'K')+din('Tint')+'</div>','<div class="d-grid two"><span class="d-sub">K</span><span class="d-sub">Tint</span></div>'),
+ dExposureCell('絞り T/F','絞り T/F',dselect('絞り T/F',dataOptions['絞り T/F'])))+
+dExposurePair(
+ dExposureCell('ND','ND',dselect('ND',dataOptions.ND,x=>x+'(ND'+2**Math.round(Number(x)/.3)+'/-'+Math.round(Number(x)/.3)+'step)')),
+ dExposureCell('コンバーター','Converter',dselect('コンバーター',converterCatalog.map(x=>x[0]),v=>converterLabel(converterCatalog.find(x=>x[0]===v)))))+
+dExposurePair(...['フィルター 1','フィルター 2'].map(k=>dExposureCell(k,k,dselect(k,state.presets['フィルター']||[]))))+'</div><hr>'+
 '</div><div class="d-land-section d-land-position">'+heading('LENS / POSITION')+dfield('レンズ名','Lens',lensSelect())+
 '<div class="d-box d-field">'+dlabel('mm数',mm)+(lensFlexible?'<div class="d-grid two">'+dseg('mm数/Z値',[['mm数','mm数'],['Z値','Z値']],'mm数')+'<select class="d-input" data-dmode="mm数"><option value="FIX" '+(!mv?'selected':'')+'>FIX</option><option value="MOVE" '+(mv?'selected':'')+'>START / END</option></select></div>':'')+
 (lens?.type==='単玉'?'<output class="d-input" style="display:flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums">'+esc(lens.min+'mm')+'</output>':mv?'<div class="d-grid two">'+dplain('mm数','START '+mm,mmInput('mm数'))+dplain('END mm数/Z値','END '+mm,mmInput('END mm数/Z値'))+'</div>':mmInput('mm数'))+'</div>'+
