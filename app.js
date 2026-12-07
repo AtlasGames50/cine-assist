@@ -57,6 +57,33 @@ const fmtVenice6=[['6K 3:2',6048,4032],['6K 1.85:1',6054,3272],['6K 17:9',6054,3
 const fmtVenice8=[['8.6K 3:2',8640,5760],['8.6K 17:9',8640,4556],['8.2K 2.39:1',8192,3432],['8.2K 17:9',8192,4320],['8.1K 16:9',8100,4556],['7.6K 16:9',7680,4320],['5.8K 4:3',5792,4276],['5.8K 6:5',5792,4854],['5.8K 17:9',5792,3056],['5.5K 2.39:1',5480,2296],['5.4K 16:9',5434,3056]];
 const fmtVenicePro=(dci,uhd)=>[...dci.map(n=>fmtRow(n,fmtSonyPro,fmtDCI)),...uhd.map(n=>fmtRow(n,fmtSonyPro,fmtUHD))];
 const fmtLF12=[['12K 3:2 Open Gate',12288,8040],['12K 16:9',12288,6912],['12K 17:9',12288,6480],['12K 2.4:1',12288,5112],['12K 6:5',9648,8040],['9K S35 3:2',9408,6264],['9K S35 16:9',8688,4896],['9K S35 17:9',9312,4896],['9K S35 2.4:1',9312,3864],['9K S35 6:5',7680,6408],['8K 3:2 Open Gate',8192,5360],['8K 16:9',8192,4608],['8K 17:9',8192,4320],['8K 2.4:1',8192,3408],['8K 6:5',6432,5360],['4K 3:2 Open Gate',4096,2680],['4K 16:9',4096,2304],['4K 17:9',4096,2160],['4K 2.4:1',4096,1704],['4K 6:5',3216,2680]];
+// RED official Sensor Format Specifications / All Formats / DSMC2 GEMINI Formats.
+// V-RAPTOR 955-0199 v1.3 Rev B, KOMODO-X 955-0219 v2.1 Rev B,
+// KOMODO 955-0196 v1.7 Rev B, GEMINI v7.4. 8K 4:3 1.8x omitted
+// because its published pixel width and millimetre dimensions conflict.
+// ProRes: ProRes Resolution / Project Format; only documented combinations.
+const redVerifiedSensorFormats={"V-RAPTOR 8K":[["8K 17:9",8192,4320],["8K 2:1",8192,4096],["8K 2.4:1",8192,3456],["8K 16:9",7680,4320],["8K 1:1",4320,4320],["8K 4:3 2x",5760,4320],["8K 6:5 2x",5184,4320],["8K 1:1 2x",4320,4320],["8K 3:2 1.8x",6480,4320],["8K 3:2 1.6x",6480,4320],["8K 16:9 1.5x",7680,4320],["8K 17:9 1.3x",8192,4320],["8K 16:9 1.3x",7680,4320],["8K 17:9 1.25x",8192,4320],["7K 17:9",7168,3780],["7K 2:1",7168,3584],["7K 2.4:1",7168,3002],["7K 16:9",6720,3780],["7K 1:1",3780,3780],["7K 4:3 2x",5040,3780],["7K 6:5 2x",4536,3780],["7K 1:1 2x",3780,3780],["7K 3:2 1.8x",5670,3780],["7K 4:3 1.8x",5040,3780],["7K 3:2 1.6x",5670,3780],["6K 17:9",6144,3240],["6K 2:1",6144,3072],["6K 2.4:1",6144,2592],["6K 16:9",5760,3240],["6K 1:1",3240,3240],["6K 16:9 1.5x",5760,3240],["6K 17:9 1.3x",6144,3240],["6K 16:9 1.3x",5760,3240],["6K 17:9 1.25x",6144,3240],["5K 17:9",5120,2700],["5K 2:1",5120,2560],["5K 2.4:1",5120,2160],["5K 16:9",4800,2700],["5K 1:1",2700,2700],["4K 17:9",4096,2160],["4K 2:1",4096,2048],["4K 2.4:1",4096,1728],["4K 16:9",3840,2160],["4K 1:1",2160,2160],["3K 17:9",3072,1620],["3K 2:1",3072,1536],["3K 2.4:1",3072,1296],["3K 16:9",2880,1620],["3K 1:1",1620,1620],["2K 17:9",2048,1080],["2K 2:1",2048,1024],["2K 2.4:1",2048,864],["2K 16:9",1920,1080],["2K 1:1",1080,1080],["4K 8:1",4096,512]],"KOMODO-X 6K":[["6K 17:9",6144,3240],["6K 2:1",6144,3072],["6K 2.4:1",6144,2592],["6K 16:9",5760,3240],["6K 1:1",3240,3240],["6K 4:3 2x",4320,3240],["6K 6:5 2x",3888,3240],["6K 1:1 2x",3240,3240],["6K 3:2 1.8x",4860,3240],["6K 4:3 1.8x",4320,3240],["6K 3:2 1.6x",4860,3240],["6K 16:9 1.5x",5760,3240],["6K 17:9 1.3x",6144,3240],["6K 17:9 1.25x",6144,3240],["5K 17:9",5120,2700],["5K 16:9",4800,2700],["4K 17:9",4096,2160],["4K 16:9",3840,2160],["2K 17:9",2048,1080]],"KOMODO 6K":[["6K 17:9",6144,3240],["6K 2:1",6144,3072],["6K 2.4:1",6144,2574],["6K 16:9",5760,3240],["6K 4:3 2x",4320,3240],["6K 6:5 2x",3888,3240],["6K 3:2 1.8x",4860,3240],["6K 4:3 1.8x",4320,3240],["6K 3:2 1.6x",4860,3240],["6K 16:9 1.5x",5760,3240],["6K 17:9 1.3x",6144,3240],["6K 17:9 1.25x",6144,3240],["5K 17:9",5120,2700],["4K 17:9",4096,2160],["4K 16:9",3840,2160],["2K 17:9",2048,1080]],"GEMINI 5K":[["5K Full Height 1.7:1",5120,3000],["5K Full Height 6:5",3600,3000],["5K FF",5120,2700],["5K 2:1",5120,2560],["5K 2.4:1 (WS)",5120,2160],["5K 16:9 (HD)",4800,2700],["5K 4:1",5120,1280],["5K 8:1",5120,640],["4.5K FF",4608,2412],["4.5K 2:1",4608,2304],["4.5K 2.4:1 (WS)",4608,1944],["4.5K 16:9 (HD)",4224,2376],["4.5K 3:2",4320,2880],["4.5K 4:1",4608,1152],["4.5K 8:1",4608,576],["4K FF",4096,2160],["4K 2:1",4096,2048],["4K 2.4:1 (WS)",4096,1728],["4K 16:9 (HD)",3840,2160],["4K 3:2",3840,2560],["4K 4:3",3840,2880],["4K 6:5",2592,2160],["4K 4:1",4096,1024],["4K 8:1",4096,512],["3.5K FF",3584,1876],["3.5K 2:1",3584,1792],["3.5K 2.4:1 (WS)",3584,1512],["3.5K 16:9 (HD)",3456,1944],["3.5K 3:2",3360,2240],["3.5K 4:3",3360,2520],["3.5K 5:4",3360,2688],["3.5K 4:1",3584,896],["3.5K 8:1",3584,448],["3K FF",3072,1620],["3K 2:1",3072,1536],["3K 2.4:1 (WS)",3072,1296],["3K 16:9 (HD)",2880,1620],["3K 3:2",2880,1920],["3K 4:3",2880,2160],["3K 5:4",2880,2304],["3K 6:5",1944,1620],["3K 4:1",3072,768],["3K 8:1",3072,384],["2.5K FF",2560,1340],["2.5K 2:1",2560,1280],["2.5K 2.4:1 (WS)",2560,1080],["2.5K 16:9 (HD)",2304,1296],["2.5K 3:2",2400,1600],["2.5K 4:3",2400,1800],["2.5K 5:4",2400,1920],["2.5K 4:1",2560,640],["2.5K 8:1",2560,320],["2K FF",2048,1080],["2K 2:1",2048,1024],["2K 2.4:1 (WS)",2048,864],["2K 16:9 (HD)",1920,1080],["2K 3:2",1920,1280],["2K 4:3",1920,1440],["2K 5:4",1920,1536],["2K 6:5",1296,1080],["2K 4:1",2048,512],["2K 8:1",2048,256]]};
+function redVerifiedModes(name){
+ const result=[],gemini=name==='GEMINI 5K',komodo=name==='KOMODO 6K';
+ const pro422=['ProRes 422 HQ','ProRes 422','ProRes 422 LT'],pro444=['ProRes 4444 XQ','ProRes 4444'];
+ for(const [sensor,w,h] of redVerifiedSensorFormats[name]){
+  result.push(fmtRow(sensor,fmtRED,fmtRes(sensor.split(' ')[0],w,h)));
+  if(gemini){
+   // Apple ProRes Information: 4K 422, 2K 422/4444; below 4K output scales to 2K.
+   // Only full-format windows are linked here; other aspect ratio outputs remain manual.
+   if(/ FF$/.test(sensor)){
+    result.push(fmtRow(sensor,pro444,fmt2K));
+    result.push(fmtRow(sensor,pro422,parseFloat(sensor)>=4?[fmtDCI,fmt2K]:[fmt2K]));
+   }
+  }else{
+   // 4K ProRes requires >=4K 17:9. Guides allow scaled aspect ratios,
+   // but unusual anamorphic windows are not asserted without a specific test.
+   const res=/ 17:9$/.test(sensor)?(w>=4096?[fmtDCI,fmtUHD,fmt2K,fmtHD]:[fmt2K,fmtHD]):/ 16:9$/.test(sensor)?(w>=3840?[fmtUHD,fmtHD]:[fmtHD]):[];
+   if(res.length)result.push(fmtRow(sensor,komodo?['ProRes 422 HQ','ProRes 422']:[...pro444,...pro422],res));
+  }
+ }
+ return result
+}
 const officialCameraFormats={
  'Alexa35':alexa35RecordingModes,
  // ARRI AFRO v6.3, pp. 2–4; Premium. Codec/licence/FPS variants are not exhaustive.
@@ -69,10 +96,10 @@ const officialCameraFormats={
  'AMIRA':[fmtRow('3.2K 16:9',['ProRes'],[fmtRes('3.2K',3200,1800),fmtUHD]),fmtRow('2.8K 16:9',['ProRes'],[fmtRes('2K',2048,1152),fmtHD]),fmtRow('S16 16:9',['ProRes'],fmtHD),fmtRow('', ['MPEG-2 HD'],fmtHD)],
  'Alexa 265':fmtNative(['ARRIRAW'],[['6.5K Open Gate',6560,3100,'6.5K'],['5.1K',5120,3100],['4.5K',4448,3096]]),
  // RED official tech specs / operation guides: R3D sensor windows; ProRes output rules.
- 'V-RAPTOR 8K':[...fmtNative(fmtRED,[...fmtRed17,...fmtRed24]),...fmtRed17.map(([n,w])=>fmtRow(n,fmtREDPro,w>=4096?[fmtDCI,fmtUHD,fmt2K,fmtHD]:[fmt2K,fmtHD]))],
- 'KOMODO-X 6K':[...fmtNative(fmtRED,fmtKomodo),fmtRow('',fmtREDPro,[fmtDCI,fmtUHD])],
- 'KOMODO 6K':[...fmtNative(fmtRED,fmtKomodo),fmtRow('',['ProRes 422 HQ','ProRes 422'],[fmtDCI,fmt2K])],
- 'GEMINI 5K':[...fmtNative(fmtRED,[['5K Full Height',5120,3000],['5K 17:9',5120,2700],['4K 17:9',4096,2160],['3K 17:9',3072,1620],['2K 17:9',2048,1080],['5K 2.4:1',5120,2160],['4K 2.4:1',4096,1728],['3K 2.4:1',3072,1296],['2K 2.4:1',2048,864]]),fmtRow('',['ProRes 422 HQ','ProRes 422','ProRes 422 LT'],[fmtDCI,fmt2K]),fmtRow('',['ProRes 4444 XQ','ProRes 4444'],fmt2K)],
+ 'V-RAPTOR 8K':redVerifiedModes('V-RAPTOR 8K'),
+ 'KOMODO-X 6K':redVerifiedModes('KOMODO-X 6K'),
+ 'KOMODO 6K':redVerifiedModes('KOMODO 6K'),
+ 'GEMINI 5K':redVerifiedModes('GEMINI 5K'),
  // Sony operation manuals: Imager Mode / Recording Format tables.
  'Venice 2 6K':[...fmtNative(fmtXOCN,fmtVenice6),...fmtVenicePro(['6K 17:9','6K 2.39:1','4K 6:5','4K 17:9','4K 17:9 SV','4K 2.39:1'],['5.7K 16:9','3.8K 16:9','3.8K 16:9 SV'])],
  'Venice 2 8K':[...fmtNative(fmtXOCN,fmtVenice8),...fmtVenicePro(['8.2K 17:9','5.8K 6:5','5.8K 17:9'],['7.6K 16:9','5.4K 16:9'])],
