@@ -1,4 +1,4 @@
-const CACHE='cine-assist-dev-250';
+const CACHE='cine-assist-dev-251';
 const ASSETS=['./','./index.html','./style.css','./app.js','./numeric-ink.js','./flick-keyboard.js','./joyo-dictionary.js','./mozc-dict-00.js','./mozc-dict-01.js','./mozc-dict-02.js','./mozc-dict-03.js','./mozc-dict-04.js','./mozc-dict-05.js','./mozc-dict-06.js','./mozc-dict-07.js','./mozc-dict-08.js','./mozc-dict-09.js','./mozc-dictionary-LICENSE.txt','./names-surnames.js','./names-given-a.js','./names-given-b.js','./manual.html','./manifest.json','./noggy-logo.svg','./noggy-icon-180-v3.png','./noggy-icon-192-v3.png','./noggy-icon-512-v3.png','./factor/index.html','./factor/icon-192.png','./factor/icon-512.png','./factor/manifest.json'];
 const PDF=['https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.mjs','https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.mjs'];
 const url=u=>new URL(u,self.registration.scope).href;
@@ -43,20 +43,22 @@ self.addEventListener('fetch',e=>{
 // A cleaner request is served by the controlling worker, not by a page guessing
 // which cache belongs to the current or installing app. Keep the current release,
 // any newer installing release, and one complete fallback release.
-async function cleanOldAppCaches(){
+async function cleanOldAppCaches(maximum=false){
  const current=Number(CACHE.split('-').pop()),currentCache=await caches.open(CACHE);
  const ready=(await Promise.all(ASSETS.map(a=>currentCache.match(url(a))))).every(Boolean);
  if(!ready)return {ok:false,deleted:0,reason:'オフライン起動用キャッシュの準備が完了していません。'};
+ const pdfReady=(await Promise.all(PDF.map(a=>currentCache.match(a)))).every(Boolean);
+ const removeFallback=maximum&&pdfReady;
  const old=(await caches.keys()).filter(k=>/^cine-assist-dev-\d+$/.test(k)&&Number(k.split('-').pop())<current).sort((a,b)=>Number(b.split('-').pop())-Number(a.split('-').pop()));
  let fallback=false,deleted=0;
  for(const k of old){
    const cache=await caches.open(k),complete=(await Promise.all(ASSETS.filter(a=>!a.includes('noggy-')&&!a.includes('mozc-')).map(a=>cache.match(url(a))))).every(Boolean);
-   if(complete&&!fallback){fallback=true;continue}
+   if(complete&&!fallback&&!removeFallback){fallback=true;continue}
    if(await caches.delete(k))deleted++;
  }
- return {ok:true,deleted,retainedFallback:fallback}
+ return {ok:true,deleted,retainedFallback:fallback,reason:maximum&&!pdfReady?'PDF閲覧用キャッシュが未準備のため予備キャッシュを保持しました。':''}
 }
 self.addEventListener('message',e=>{
  if(e.data?.type!=='CLEAN_TRANSIENT_CACHE'||!e.ports[0])return;
- e.waitUntil((async()=>{let result;try{result=await cleanOldAppCaches()}catch{result={ok:false,deleted:0,reason:'キャッシュの整理に失敗しました。'}}e.ports[0].postMessage(result)})())
+ e.waitUntil((async()=>{let result;try{result=await cleanOldAppCaches(e.data.maximum===true)}catch{result={ok:false,deleted:0,reason:'キャッシュの整理に失敗しました。'}}e.ports[0].postMessage(result)})())
 });
