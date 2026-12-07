@@ -1474,9 +1474,20 @@ function customLayout(keys){
 }
 const customBlank=v=>String(displayBlank(v)??'').trim();
 function customMotion(d,key,unit){const start=customBlank(lPosVal(d,key,unit)),end=customBlank(lPosVal(d,key,unit,true));const move=key==='mm数'&&d['レンズ種別']==='単玉'?false:d[key+' mode']!=='FIX'&&(d[key+' mode']==='MOVE'||!!end);return {start,end:move?end:'',move}}
+function customLensDisplayName(fullName,focal,type,move){
+ // Only suppress a focal-length token already shown separately, never a zoom range.
+ if(move||type==='Zoom'||!fullName||!focal)return fullName;
+ const norm=v=>String(v).normalize('NFKC');
+ const current=norm(focal).match(/^(\d+(?:\.\d+)?)\s*mm$/i);
+ if(!current||/\d+(?:\.\d+)?\s*[-–—~〜～−]\s*\d+(?:\.\d+)?\s*mm/i.test(norm(fullName)))return fullName;
+ const target=Number(current[1]);
+ const name=fullName.replace(/(^|[^0-9０-９.．])([0-9０-９]+(?:[.．][0-9０-９]+)?)\s*[mｍＭM]{2}(?![a-zA-Z])/g,(all,prefix,num)=>Number(norm(num))===target?prefix:all).replace(/\s{2,}/g,' ').replace(/^[\s/|・:]+|[\s/|・:]+$/g,'').trim();
+ return name;
+}
 function customLensValues(d){
  const fullName=customBlank(lVal(d,'レンズ名')),m=customMotion(d,'mm数','mm');
- return {name:fullName,fullName,start:m.start,end:m.end,move:m.move}
+ const name=customLensDisplayName(fullName,m.start,d['レンズ種別'],m.move);
+ return {name,fullName,start:m.start,end:m.end,move:m.move}
 }
 function customInk(v,cls=''){return '<span class="l-compact-text'+(cls?' '+cls:'')+'">'+esc(v)+'</span>'}
 function customLabel(v){return customInk(v,'l-custom-label-ink')}
