@@ -1209,8 +1209,10 @@ html body #list .l-custom-table .l-compact-value .l-compact-ink,html body #list 
 #list .l-custom-tight .l-custom-position-block,#list .l-custom-tight .l-custom-setting-item{gap:.14em}
 #list button.l-custom-memo-edit{width:100%;height:100%;min-width:0;min-height:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;overflow:hidden;touch-action:manipulation}
 #list button.l-custom-memo-edit:focus-visible{outline:2px solid #47878b;outline-offset:-2px}
-#list .l-custom-fit[data-custom-fit="memo"] .l-custom-inner{text-align:left}
+#list .l-custom-fit[data-custom-fit="memo"]{position:relative;align-items:center}
+#list .l-custom-fit[data-custom-fit="memo"] .l-custom-inner{text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;line-height:1.12}
 #list .l-custom-fit.l-custom-memo-overflow{align-items:flex-start}
+#list .l-custom-fit.l-custom-memo-overflow::after{content:'…';position:absolute;bottom:0;right:0;background:#f5f9fa;color:#286f70;font-size:9px;line-height:1;padding:1px 2px;pointer-events:none}
 #list .l-custom-exposure-pair{column-gap:.15em}
 .l-custom-part-options fieldset{border:1px solid #d7e3e4;border-radius:8px;padding:6px;margin:5px 0}
 .l-custom-part-options fieldset[hidden]{display:none!important}
@@ -1682,11 +1684,36 @@ function fitCustomAlignedGroup(areas,kind){
  }
 }
 
+// Find the largest font that fits the entire memo, without changing the cut-row height.
+function largestMemoFont(max,min,fits){
+ if(fits(max))return {size:max,overflow:false};
+ if(!fits(min))return {size:min,overflow:true};
+ let lo=Math.round(min*4),hi=Math.floor(max*4);
+ while(lo<hi){const mid=Math.ceil((lo+hi)/2);if(fits(mid/4))lo=mid;else hi=mid-1}
+ return {size:lo/4,overflow:false};
+}
+function fitCustomMemo(area,inner,width,height,limit){
+ const text=inner.textContent||'',max=Math.min(14,limit),min=Math.min(3,max);
+ inner.style.width=width+'px';inner.style.maxWidth=width+'px';inner.style.height='auto';
+ inner.classList.add('l-custom-wrap');
+ const fits=size=>{
+  inner.style.fontSize=size+'px';
+  const b=inner.getBoundingClientRect();
+  // The browser measures actual line breaks (including Japanese, explicit newlines and mixed-width text).
+  return Math.max(b.width,inner.scrollWidth)<=width+.6&&Math.max(b.height,inner.scrollHeight)<=height-.25;
+ };
+ const chosen=largestMemoFont(max,min,fits);
+ inner.style.fontSize=chosen.size+'px';
+ area.classList.toggle('l-custom-memo-overflow',chosen.overflow);
+ area.title=text+(chosen.overflow?'\n（セルの表示上限。タップして全文を確認）':'');
+ area.dataset.memoFont=String(chosen.size);
+}
 function fitCustomArea(area){
  const inner=area.firstElementChild;if(!inner||!area.clientWidth||!area.clientHeight)return;
  const kind=area.dataset.customFit,style=getComputedStyle(area),width=Math.max(1,area.clientWidth-(parseFloat(style.paddingLeft)||0)-(parseFloat(style.paddingRight)||0)),height=Math.max(1,area.clientHeight-(parseFloat(style.paddingTop)||0)-(parseFloat(style.paddingBottom)||0));
  const table=area.closest('.l-custom-table'),limit=parseFloat(getComputedStyle(table||area).getPropertyValue('--custom-font'))||12;
- const signature=width+'|'+height+'|'+limit;if(area._customFitSignature===signature)return;area._customFitSignature=signature;area.classList.remove('l-custom-memo-overflow');
+ const signature=width+'|'+height+'|'+limit+(kind==='memo'?'|'+inner.textContent:'');if(area._customFitSignature===signature)return;area._customFitSignature=signature;area.classList.remove('l-custom-memo-overflow');
+ if(kind==='memo'){fitCustomMemo(area,inner,width,height,limit);return}
  if(kind==='lens'){fitCustomLens(area,inner,width,height,limit);return}
  if(kind==='filter'){
   inner.style.width=width+'px';inner.style.maxWidth=width+'px';inner.style.height=height+'px';
@@ -1702,12 +1729,11 @@ function fitCustomArea(area){
  function prepare(size,mode){inner.style.fontSize=size+'px';inner.style.width='max-content';inner.style.maxWidth='none';inner.style.height='auto';inner.classList.toggle('l-custom-wrap',mode==='wrap');inner.classList.toggle('l-custom-exposure-stack',mode==='stack'&&kind==='exposure');inner.classList.toggle('l-custom-tight',size<9);if(kind==='position')position(mode);if(kind==='setting')setting(mode);if(mode==='wrap'){inner.style.width=width+'px';inner.style.maxWidth=width+'px'}}
  function fits(){const b=inner.getBoundingClientRect();return Math.max(b.width,inner.scrollWidth)<=width+.6&&Math.max(b.height,inner.scrollHeight)<=height+.6}
  let modes=kind==='position'?plans:kind==='setting'?['pair','split',...(settings.length<=4?['stack']:[])]:kind==='exposure'?['line','stack']:['line','wrap'];
- let chosen=null;const min=kind==='memo'?8:5;
+ let chosen=null;const min=5;
  for(let size=base;size>=min-.01&&!chosen;size-=.5){for(const mode of modes){prepare(size,mode);if(fits()){chosen={size,mode};break}}}
  if(!chosen){const mode=kind==='position'?plans.at(-1):kind==='setting'?'split':kind==='exposure'?'stack':'wrap';prepare(min,mode);chosen={size:min,mode}}
  // With room remaining, distribute spacing rather than stretch letter widths.
  if(kind==='setting'||kind==='position'){inner.style.width=width+'px';inner.style.height=height+'px';inner.style.maxWidth=width+'px'}
- if(kind==='memo'&&!fits())area.classList.add('l-custom-memo-overflow');
  area.title=inner.textContent||'';
 }
 
