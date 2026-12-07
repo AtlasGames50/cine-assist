@@ -8,6 +8,19 @@
  }
  project.stampSizeDefaults65=true;return true
 }
+// Normalize camera format labels only; do not alter free-text notes or other user content.
+function ogFormatLabel(v){return typeof v==='string'?v.replace(/\bopen\s+gate\b/gi,'OG'):v}
+function migrateOGFormats(project){
+ const normalizeData=d=>{if(!d||typeof d!=='object')return;for(const k of ['Sensor','センサーサイズ'])if(Object.hasOwn(d,k))d[k]=ogFormatLabel(d[k])};
+ const normalizeList=a=>Array.isArray(a)?[...new Set(a.map(ogFormatLabel))]:a;
+ normalizeData(project.data);normalizeData(project.reedit?.original?.data);
+ for(const record of project.records||[]){normalizeData(record.data);normalizeData(record.editData)}
+ for(const [k,v] of Object.entries(project.presets||{})){
+  if(k==='Sensor'||k==='センサーサイズ'||k.endsWith(':Sensor')||k.endsWith(':センサーサイズ'))project.presets[k]=normalizeList(v);
+  if(k==='カメラ仕様'&&Array.isArray(v))for(const p of v){if(!p||typeof p!=='object')continue;for(const k of ['sensor','s'])if(Array.isArray(p[k]))p[k]=normalizeList(p[k]);for(const m of p.modes||[]){m.sensor=ogFormatLabel(m.sensor);m.resolutions=normalizeList(m.resolutions)}}
+ }
+}
+migrateOGFormats(state);
 migrateStampSizes(state);
 const statusObserver=new MutationObserver(()=>{const el=$('status');el.dataset.error=String(/失敗|エラー|容量/.test(el.textContent))});statusObserver.observe($('status'),{childList:true,characterData:true,subtree:true});$('status').dataset.error=String(/失敗|エラー|容量/.test($('status').textContent));
 let resetting=false,lastSavedJSON=null;try{lastSavedJSON=localStorage.getItem(KEY)}catch(e){}function save(){if(resetting)return false;try{state.dataManual=[...manualFields];const json=JSON.stringify(state);if(json!==lastSavedJSON){localStorage.setItem(KEY,json);lastSavedJSON=json}const el=$('status');if(!el.textContent.startsWith('端末内保存済み'))el.textContent='端末内保存済み';return true}catch(e){$('status').textContent='保存失敗：空き容量を確認してください';return false}}const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const uid=()=>crypto.randomUUID?.()||Date.now()+'-'+Math.random();const sections=['factor','data','list','diagram','files'];const labels=['ファクター','データ','リスト','マップ','ノート'];const icons=['<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 6h8v4H8z M8 14h2m4 0h2m-8 4h2m4 0h2"/>','<rect x="5" y="5" width="14" height="17" rx="2"/><rect x="9" y="2" width="6" height="5" rx="1"/><path d="M8 11h8m-8 4h8m-8 4h5"/>','<path d="M8 5h13M8 12h13M8 19h13M3 5h1M3 12h1M3 19h1"/>','<path d="m2 5 7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17m6-14v17"/>','<rect x="5" y="3" width="15" height="18" rx="2"/><path d="M3 7h4M3 12h4M3 17h4M10 8h6m-6 4h6m-6 4h4"/>'];function tab(i){if(state.tab===2&&i!==2)flushCustomView();if(state.tab===4&&i!==4)suspendFileWorkspace();if(state.tab===1&&i!==1)releaseDataPhotoPreviews();if(state.tab===2&&i!==2)releaseListPreviews();state.tab=i;sections.forEach((s,j)=>$(s).hidden=i!==j);$('nav').innerHTML=labels.map((n,j)=>`<button class="${i===j?'active':''}" data-tab="${j}" aria-current="${i===j?'page':'false'}"><svg viewBox="0 0 24 24">${icons[j]}</svg>${n}</button>`).join('');$('nav').querySelectorAll('button').forEach(b=>b.onclick=()=>tab(+b.dataset.tab));if(i===1){if($('dProjectName'))$('dProjectName').value=editProjectName();if($('dShootDate'))$('dShootDate').value=editShootDate();}if(i===1&&dataPhotosReleased)renderDataPhotos();if(i===1)requestAnimationFrame(()=>{if($('data')._fitNumbers)$('data')._fitNumbers();$('data')._sideResize?.()});if(i===2)renderList();if(i===3)renderDiagram();if(i===4)showFileWorkspace();save()}const fields=[['撮影情報',['Cut#','Take','バミリNo.']],['カメラ',['カメラ名','センサーサイズ','Recフォーマット']],['露出',['FPS','感度 ISO/EI','Base ISO','シャッター方式','シャッター','色温度 K','Tint','絞り T/F','ND','フィルター 1','フィルター 2']],['レンズ・位置',['レンズ名','レンズ種別','mm数/Z値','mm数','END mm数/Z値','Kh cm','END Kh cm','Lh cm','END Lh cm','Tilt °','END Tilt °','Roll °','END Roll °','距離単位','距離','END 距離']]];const lights=['キー','ベース','抑え','反射','フロント','バック','サイド（右）','サイド（左）','トップ','フット'];const presetFields=['カメラ名','レンズ名','フィルター'];const ratios=['1/128','1/96','1/80','1/64','1/48','1/40','1/32','1/24','1/20','1/16','1/12','1/10','1/8','1/6','1/5','1/4','1/3','1/2.5','1/2','1/1.5','1/1.25','N','1.25','1.5','2','2.5','3','4','5','6','8','10','12','16','20','24','32','40','48','64','80','96','128'];const options={'FPS':['23.976','24','25','29.97','30','47.952','50','59.94','60','100','119.88','120'],'感度 ISO/EI':['100','200','400','500','640','800','1000','1250','1600','3200','6400'],'シャッター方式':['Angle','Speed'],'シャッター':['180','172.8','144','90','45','360'],'絞り T/F':Array.from({length:28},(_,i)=>(2**(i/6)).toFixed(2).replace(/\.?0+$/,'')),'ND':Array.from({length:10},(_,i)=>(i*.3).toFixed(1)),'レンズ種別':['単玉','Zoom'],'mm数/Z値':['mm数','Z値'],'距離単位':['Feet','cm']};function field(n){let v=state.data[n]??'',opts=[...(options[n]||[]),...(state.presets[n]||[])];return `<label class="field"><span><input type="checkbox" data-keep="${esc(n)}" ${state.keep[n]?'checked':''}> ${esc(n)}</span><input data-field="${esc(n)}" ${opts.length?`list="dl${encodeURIComponent(n)}"`:''} value="${esc(v)}" placeholder="" ${['High','Low'].includes(n)?'readonly':''}>${opts.length?`<datalist id="dl${encodeURIComponent(n)}">${opts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`:''}</label>`}
@@ -20,7 +33,7 @@ const dataOptions={
 'ND':Array.from({length:9},(_,i)=>((i+1)*.3).toFixed(1))};
 const angleOptions=['360','270','216','180','172.8','144','120','90','72','60','45','30','22.5','15','11.25'];
 const speedOptions=['24','25','30','32','40','48','50','60','64','80','96','100','120','125','160','200','240','250','320','400','480','500','640','800','1000','2000','4000','8000'].map(x=>'1/'+x);
-const cameraProfiles={"Alexa35":{"s":["4.6K 3:2 Open Gate","4.6K 16:9","4K 16:9","4K 2:1","3.8K 16:9","2K S16"],"r":["ARRIRAW","ProRes 4444 XQ","ProRes 4444","ProRes 422 HQ"],"b":["800"],"h":9.3,"l":7.7},"Alexa Mini":{"s":["3.4K Open Gate","2.8K 4:3","2.8K 16:9","3.2K 16:9"],"r":["ARRIRAW","ProRes 4444 XQ","ProRes 4444","ProRes 422 HQ","ProRes 422","ProRes 422 LT"],"b":["800"],"h":7.4,"l":6.6},"Alexa Mini LF":{"b":["800"]},"Alexa LF":{"b":["800"]},"Alexa35 Xtreme":{"b":["800"],"h":9.3,"l":7.7},"AMIRA":{"b":["800"],"h":7.4,"l":6.6},"Alexa 265":{},"V-RAPTOR 8K":{},"KOMODO-X 6K":{},"KOMODO 6K":{},"GEMINI 5K":{},"Venice 2 6K":{"s":["6K 3:2","6K 17:9","6K 1.85:1","6K 2.39:1","4K 4:3","4K 6:5","4K 17:9"],"r":["X-OCN XT","X-OCN ST","X-OCN LT","ProRes 4444","ProRes 422 HQ"],"b":["500","2500"],"h":6,"l":9,"eiRanges":{"500":[125,2000],"2500":[640,10000]}},"Venice 2 8K":{"s":["8.6K 3:2","8.2K 17:9","8.2K 2.39:1","5.8K 6:5","5.8K 4:3"],"r":["X-OCN XT","X-OCN ST","X-OCN LT","ProRes 4444","ProRes 422 HQ"],"b":["800","3200"],"t":16,"h":6,"l":10,"eiRanges":{"800":[200,3200],"3200":[800,12800]}},"Venice":{"b":["500","2500"]},"BURANO":{"b":["800","3200"],"h":6,"l":10,"eiRanges":{"800":[160,3200],"3200":[800,12800]}},"FX6":{"b":["800","12800"]},"FX3":{"s":["Full Frame 4K","Full Frame HD"],"r":["XAVC S-I 4K","XAVC S 4K","XAVC HS 4K","XAVC S HD","XAVC S-I HD"],"b":["800","12800"]},"FX5":{},"FX9":{"b":["800","4000"]},"GFX ETERNA 55":{},"DJI Ronin 4D-8K":{},"DJI Ronin 4D-6K":{},"ポケシネ6K":{},"ポケシネ4K":{},"URSA CINE12K LF":{},"URSA MINI PRO12K":{},"PYXIS12K":{},"PYXIS6K":{},"PHANTOM Flex 4K":{},"E2F8":{},"E2F6":{}};
+const cameraProfiles={"Alexa35":{"s":["4.6K 3:2 OG","4.6K 16:9","4K 16:9","4K 2:1","3.8K 16:9","2K S16"],"r":["ARRIRAW","ProRes 4444 XQ","ProRes 4444","ProRes 422 HQ"],"b":["800"],"h":9.3,"l":7.7},"Alexa Mini":{"s":["3.4K OG","2.8K 4:3","2.8K 16:9","3.2K 16:9"],"r":["ARRIRAW","ProRes 4444 XQ","ProRes 4444","ProRes 422 HQ","ProRes 422","ProRes 422 LT"],"b":["800"],"h":7.4,"l":6.6},"Alexa Mini LF":{"b":["800"]},"Alexa LF":{"b":["800"]},"Alexa35 Xtreme":{"b":["800"],"h":9.3,"l":7.7},"AMIRA":{"b":["800"],"h":7.4,"l":6.6},"Alexa 265":{},"V-RAPTOR 8K":{},"KOMODO-X 6K":{},"KOMODO 6K":{},"GEMINI 5K":{},"Venice 2 6K":{"s":["6K 3:2","6K 17:9","6K 1.85:1","6K 2.39:1","4K 4:3","4K 6:5","4K 17:9"],"r":["X-OCN XT","X-OCN ST","X-OCN LT","ProRes 4444","ProRes 422 HQ"],"b":["500","2500"],"h":6,"l":9,"eiRanges":{"500":[125,2000],"2500":[640,10000]}},"Venice 2 8K":{"s":["8.6K 3:2","8.2K 17:9","8.2K 2.39:1","5.8K 6:5","5.8K 4:3"],"r":["X-OCN XT","X-OCN ST","X-OCN LT","ProRes 4444","ProRes 422 HQ"],"b":["800","3200"],"t":16,"h":6,"l":10,"eiRanges":{"800":[200,3200],"3200":[800,12800]}},"Venice":{"b":["500","2500"]},"BURANO":{"b":["800","3200"],"h":6,"l":10,"eiRanges":{"800":[160,3200],"3200":[800,12800]}},"FX6":{"b":["800","12800"]},"FX3":{"s":["Full Frame 4K","Full Frame HD"],"r":["XAVC S-I 4K","XAVC S 4K","XAVC HS 4K","XAVC S HD","XAVC S-I HD"],"b":["800","12800"]},"FX5":{},"FX9":{"b":["800","4000"]},"GFX ETERNA 55":{},"DJI Ronin 4D-8K":{},"DJI Ronin 4D-6K":{},"ポケシネ6K":{},"ポケシネ4K":{},"URSA CINE12K LF":{},"URSA MINI PRO12K":{},"PYXIS12K":{},"PYXIS6K":{},"PHANTOM Flex 4K":{},"E2F8":{},"E2F6":{}};
 
 const extremes=['最明部','最暗部'],allLights=[...lights,...extremes],stopFields=['Total Stop','High','Low','白飛びまで','黒潰れまで'];
 const cameraLibraryKey='カメラ仕様',cameraSensorKey='Sensor';
@@ -29,7 +42,7 @@ const cameraListValues=v=>Array.isArray(v)?[...new Set(v.filter(x=>typeof x==='s
 // ARRI Formats and Resolutions Overview v6.3 (2026-07-15), p.2, ALEXA 35 Premium, SUP 6.1+.
 const arriProResCodecs=['ProRes 4444 XQ','ProRes 4444','ProRes 422 HQ'];
 const alexa35RecordingModes=[
- ['4.6K 3:2 Open Gate',['4.6K (4608×3164)'],['4.6K (4608×3164)']],
+ ['4.6K 3:2 OG',['4.6K (4608×3164)'],['4.6K (4608×3164)']],
  ['4.6K 16:9',['4.6K (4608×2592)'],['4K (4096×2304)']],
  ['4K 16:9',['4K (4096×2304)'],['4K (4096×2304)','UHD (3840×2160)','2K (2048×1152)','HD (1920×1080)']],
  ['4K 2:1',['4K (4096×2048)'],['4K (4096×2048)']],
@@ -56,7 +69,7 @@ const fmtKomodo=fmtRed17.filter(x=>[6144,5120,4096,2048].includes(x[1]));
 const fmtVenice6=[['6K 3:2',6048,4032],['6K 1.85:1',6054,3272],['6K 17:9',6054,3192],['6K 2.39:1',6048,2534],['5.7K 16:9',5674,3192],['4K 6:5',4096,3432],['4K 4:3',4096,3024],['4K 4:3 SV',4552,3360],['4K 17:9',4096,2160],['4K 17:9 SV',4552,2400],['4K 2.39:1',4096,1716],['3.8K 16:9',3840,2160],['3.8K 16:9 SV',4268,2400]];
 const fmtVenice8=[['8.6K 3:2',8640,5760],['8.6K 17:9',8640,4556],['8.2K 2.39:1',8192,3432],['8.2K 17:9',8192,4320],['8.1K 16:9',8100,4556],['7.6K 16:9',7680,4320],['5.8K 4:3',5792,4276],['5.8K 6:5',5792,4854],['5.8K 17:9',5792,3056],['5.5K 2.39:1',5480,2296],['5.4K 16:9',5434,3056]];
 const fmtVenicePro=(dci,uhd)=>[...dci.map(n=>fmtRow(n,fmtSonyPro,fmtDCI)),...uhd.map(n=>fmtRow(n,fmtSonyPro,fmtUHD))];
-const fmtLF12=[['12K 3:2 Open Gate',12288,8040],['12K 16:9',12288,6912],['12K 17:9',12288,6480],['12K 2.4:1',12288,5112],['12K 6:5',9648,8040],['9K S35 3:2',9408,6264],['9K S35 16:9',8688,4896],['9K S35 17:9',9312,4896],['9K S35 2.4:1',9312,3864],['9K S35 6:5',7680,6408],['8K 3:2 Open Gate',8192,5360],['8K 16:9',8192,4608],['8K 17:9',8192,4320],['8K 2.4:1',8192,3408],['8K 6:5',6432,5360],['4K 3:2 Open Gate',4096,2680],['4K 16:9',4096,2304],['4K 17:9',4096,2160],['4K 2.4:1',4096,1704],['4K 6:5',3216,2680]];
+const fmtLF12=[['12K 3:2 OG',12288,8040],['12K 16:9',12288,6912],['12K 17:9',12288,6480],['12K 2.4:1',12288,5112],['12K 6:5',9648,8040],['9K S35 3:2',9408,6264],['9K S35 16:9',8688,4896],['9K S35 17:9',9312,4896],['9K S35 2.4:1',9312,3864],['9K S35 6:5',7680,6408],['8K 3:2 OG',8192,5360],['8K 16:9',8192,4608],['8K 17:9',8192,4320],['8K 2.4:1',8192,3408],['8K 6:5',6432,5360],['4K 3:2 OG',4096,2680],['4K 16:9',4096,2304],['4K 17:9',4096,2160],['4K 2.4:1',4096,1704],['4K 6:5',3216,2680]];
 // RED official Sensor Format Specifications / All Formats / DSMC2 GEMINI Formats.
 // V-RAPTOR 955-0199 v1.3 Rev B, KOMODO-X 955-0219 v2.1 Rev B,
 // KOMODO 955-0196 v1.7 Rev B, GEMINI v7.4. 8K 4:3 1.8x omitted
@@ -88,11 +101,11 @@ const officialCameraFormats={
  'Alexa35':alexa35RecordingModes,
  // ARRI AFRO v6.3, pp. 2–4; Premium. Codec/licence/FPS variants are not exhaustive.
  'Alexa35 Xtreme':[
- ...fmtNative(['ARRIRAW','ARRICORE','ProRes 4444 XQ','ProRes 4444','ProRes 422 HQ'],[['4.6K 3:2 Open Gate',4608,3164,'4.6K'],['4.6K 16:9',4608,2592,'4.6K'],['4K 16:9',4096,2304,'4K'],['3.8K 16:9',3840,2160,'UHD'],['3.8K 2.39:1',3840,1608,'3.8K'],['3.3K 6:5',3328,2790,'3.3K'],['2K 16:9 S16',2048,1152,'2K'],['HD 16:9 S16',1920,1080,'HD']]),
+ ...fmtNative(['ARRIRAW','ARRICORE','ProRes 4444 XQ','ProRes 4444','ProRes 422 HQ'],[['4.6K 3:2 OG',4608,3164,'4.6K'],['4.6K 16:9',4608,2592,'4.6K'],['4K 16:9',4096,2304,'4K'],['3.8K 16:9',3840,2160,'UHD'],['3.8K 2.39:1',3840,1608,'3.8K'],['3.3K 6:5',3328,2790,'3.3K'],['2K 16:9 S16',2048,1152,'2K'],['HD 16:9 S16',1920,1080,'HD']]),
  fmtRow('4K 16:9',arriProResCodecs,[fmtUHD,fmtRes('2K',2048,1152),fmtHD]),fmtRow('3.3K 6:5',arriProResCodecs,fmtRes('3.8K 2.39:1 Ana 2x',3840,1608))],
  // ARRI technical data: active image area, file image content, and recording frame rates.
  'Alexa Mini':[
- ...fmtNative(['ARRIRAW'],[['3.4K Open Gate',3424,2202,'3.4K'],['2.8K 16:9',2880,1620,'2.8K']]),
+ ...fmtNative(['ARRIRAW'],[['3.4K OG',3424,2202,'3.4K'],['2.8K 16:9',2880,1620,'2.8K']]),
  fmtRow('3.2K 16:9',fmtMiniPro,[fmtRes('3.2K',3200,1800),fmtUHD]),
  fmtRow('2.8K 16:9',fmtMiniPro,fmtHD),fmtRow('2K 16:9 (2868×1612)',fmtMiniPro,fmtRes('2K',2048,1152)),
  fmtRow('2.8K 4:3',fmtMiniPro,fmtRes('2.8K',2880,2160)),
@@ -100,8 +113,8 @@ const officialCameraFormats={
  fmtRow('HD Ana.',fmtMiniPro,fmtHD),fmtRow('S16 16:9',fmtMiniPro,fmtHD)],
  // ALEXA Mini LF Recording Formats Sheet, 2023-01-24, p.2. Pixel counts are image content, not padded file containers.
  'Alexa Mini LF':[
- ...fmtNative(['ARRIRAW'],[['4.5K LF 3:2 Open Gate',4448,3096,'4.5K'],['4.5K LF 2.39:1',4448,1856,'4.5K'],['3.8K LF 16:9',3840,2160,'UHD'],['2.8K LF 1:1',2880,2880,'2.8K'],['3.4K S35 3:2',3424,2202,'3.4K']]),
- fmtRow('4.5K LF 3:2 Open Gate',arriProResCodecs,fmtRes('4.5K',4448,3096)),
+ ...fmtNative(['ARRIRAW'],[['4.5K LF 3:2 OG',4448,3096,'4.5K'],['4.5K LF 2.39:1',4448,1856,'4.5K'],['3.8K LF 16:9',3840,2160,'UHD'],['2.8K LF 1:1',2880,2880,'2.8K'],['3.4K S35 3:2',3424,2202,'3.4K']]),
+ fmtRow('4.5K LF 3:2 OG',arriProResCodecs,fmtRes('4.5K',4448,3096)),
  fmtRow('4.5K LF 2.39:1',arriProResCodecs,fmtRes('4.5K',4448,1856)),
  fmtRow('4.3K LF 16:9',arriProResCodecs,[fmtUHD,fmtHD]),
  fmtRow('3.8K LF 16:9',arriProResCodecs,[fmtUHD,fmtRes('2K',2048,1152),fmtHD]),
@@ -110,12 +123,12 @@ const officialCameraFormats={
  fmtRow('2.8K S35 4:3',arriProResCodecs,fmtRes('2.8K',2880,2160)),
  fmtRow('2.8K S35 16:9',arriProResCodecs,fmtHD)],
  'Alexa LF':[
- ...fmtNative(['ARRIRAW'],[['LF Open Gate',4448,3096,'4.5K'],['LF 2.39:1',4448,1856,'4.5K'],['LF 16:9',3840,2160,'UHD']]),
- fmtRow('LF Open Gate',[...arriProResCodecs,'ProRes 422'],fmtRes('4.5K',4448,3096)),
+ ...fmtNative(['ARRIRAW'],[['LF OG',4448,3096,'4.5K'],['LF 2.39:1',4448,1856,'4.5K'],['LF 16:9',3840,2160,'UHD']]),
+ fmtRow('LF OG',[...arriProResCodecs,'ProRes 422'],fmtRes('4.5K',4448,3096)),
  fmtRow('LF 2.39:1',[...arriProResCodecs,'ProRes 422'],fmtRes('4.5K',4448,1856)),
  fmtRow('LF 16:9',[...arriProResCodecs,'ProRes 422'],[fmtUHD,fmtRes('2K',2048,1152),fmtHD])],
  'AMIRA':[fmtRow('2.8K 16:9',['ARRIRAW'],fmtRes('2.8K',2880,1620)),fmtRow('3.2K 16:9',['ProRes'],[fmtRes('3.2K',3200,1800),fmtUHD]),fmtRow('2.8K 16:9',['ProRes'],[fmtRes('2K',2048,1152),fmtHD]),fmtRow('S16 16:9',['ProRes'],fmtHD),fmtRow('', ['MPEG-2 HD'],fmtHD)],
- 'Alexa 265':fmtNative(['ARRIRAW'],[['6.5K Open Gate',6560,3100,'6.5K'],['5.1K',5120,3100],['4.5K',4448,3096]]),
+ 'Alexa 265':fmtNative(['ARRIRAW'],[['6.5K OG',6560,3100,'6.5K'],['5.1K',5120,3100],['4.5K',4448,3096]]),
  // RED official tech specs / operation guides: R3D sensor windows; ProRes output rules.
  'V-RAPTOR 8K':redVerifiedModes('V-RAPTOR 8K'),
  'KOMODO-X 6K':redVerifiedModes('KOMODO-X 6K'),
@@ -142,7 +155,7 @@ const officialCameraFormats={
  ...['FF 5K 3:2','FF 5K 17:9','FF 5K 16:9','FFc 3.8K 16:9'].map(n=>fmtRow(n,['X-OCN LT','X-OCN C1','X-OCN C2'],[])),
  ...['FFc 4.5K 17:9','FFc 4.5K 16:9'].map(n=>fmtRow(n,['HDMI RAW (external)'],[]))],
  // FUJIFILM official recording-format table; only confirmed mode links.
- 'GFX ETERNA 55':[...fmtNative([],[['GF 4K Open Gate',3840,2880],['GF DCI 4K',4096,2160],['Premista DCI 4K',4096,2160],['35mm DCI 4K',4096,2160],['S35 DCI 4K',4096,2160]]),fmtRow('GF 4K 16:9',['ProRes 422 HQ'],fmtUHD),fmtRow('',['H.265 4:2:2 Long GOP','H.265 4:2:2 All-Intra'],[fmtRes('8K DCI',8192,4320),fmtRes('8K UHD',7680,4320),fmtRes('8K 2.76:1',8192,2968),fmtRes('6.3K 16:9',6382,3590),fmtRes('5.8K 2.39:1',5824,2436),fmtRes('5.4K 17:9',5440,2868),fmtRes('4.8K 3:2',4776,3184),fmtRes('4.8K 16:9',4776,2688),fmtRes('4.6K 1.38:1',4664,3380),fmtRes('4K 1.195:1',4040,3380),fmtDCI,fmtUHD]),fmtRow('',['ProRes 422','ProRes 422 LT'],[])],
+ 'GFX ETERNA 55':[...fmtNative([],[['GF 4K OG',3840,2880],['GF DCI 4K',4096,2160],['Premista DCI 4K',4096,2160],['35mm DCI 4K',4096,2160],['S35 DCI 4K',4096,2160]]),fmtRow('GF 4K 16:9',['ProRes 422 HQ'],fmtUHD),fmtRow('',['H.265 4:2:2 Long GOP','H.265 4:2:2 All-Intra'],[fmtRes('8K DCI',8192,4320),fmtRes('8K UHD',7680,4320),fmtRes('8K 2.76:1',8192,2968),fmtRes('6.3K 16:9',6382,3590),fmtRes('5.8K 2.39:1',5824,2436),fmtRes('5.4K 17:9',5440,2868),fmtRes('4.8K 3:2',4776,3184),fmtRes('4.8K 16:9',4776,2688),fmtRes('4.6K 1.38:1',4664,3380),fmtRes('4K 1.195:1',4040,3380),fmtDCI,fmtUHD]),fmtRow('',['ProRes 422','ProRes 422 LT'],[])],
  // DJI Ronin 4D official specs / FAQ: verified RAW dimensions.
  'DJI Ronin 4D-8K':[fmtRow('Full Frame 8K 17:9',['Apple ProRes RAW'],fmtRes('8K',8192,4320)),fmtRow('',['ProRes 422 HQ','H.264'],[])],
  'DJI Ronin 4D-6K':[fmtRow('Full Frame 6K 17:9',['Apple ProRes RAW'],fmtRes('6K',6008,3168)),fmtRow('',['ProRes 4444 XQ','ProRes 422 HQ','ProRes 422 LT','H.264'],[])],
@@ -152,12 +165,12 @@ const officialCameraFormats={
  'URSA CINE12K LF':fmtNative(fmtBRAW,fmtLF12),
  'PYXIS12K':fmtNative(fmtBRAW,fmtLF12),
  'URSA MINI PRO12K':fmtNative(fmtBRAW,[['12K DCI',12288,6480],['12K 16:9',11520,6480],['12K 2.4:1',12288,5112],['12K 6:5 Anamorphic',7680,6408],['8K DCI',8192,4320],['8K 16:9',7680,4320],['8K 2.4:1',8192,3408],['8K 6:5 Anamorphic',5120,4272],['6K S16',6144,3240],['4K DCI',4096,2160],['4K S16',4096,2160],['4K UHD',3840,2160],['4K 2.4:1',4096,1704],['4K 6:5 Anamorphic',2560,2136]]),
- 'PYXIS6K':fmtNative(fmtBRAW,[['6K 3:2 Open Gate',6048,4032],['6K 6:5',4832,4032],['6K 16:9',6048,3408],['6K 17:9',6048,3200],['6K 2.4:1',6048,2520],['4K 4:3',4096,3072],['4K 16:9',4096,2304],['4K 17:9',4096,2160],['S16 16:9',2112,1184],['HD',1920,1080]]),
+ 'PYXIS6K':fmtNative(fmtBRAW,[['6K 3:2 OG',6048,4032],['6K 6:5',4832,4032],['6K 16:9',6048,3408],['6K 17:9',6048,3200],['6K 2.4:1',6048,2520],['4K 4:3',4096,3072],['4K 16:9',4096,2304],['4K 17:9',4096,2160],['S16 16:9',2112,1184],['HD',1920,1080]]),
  // Phantom Flex4K manual: native RAW and verified scaled ProRes output.
  'PHANTOM Flex 4K':[...fmtNative(['Cine RAW'],[['4K 16:9',4096,2304],['4K DCI',4096,2160],['4K 1.85:1',4096,2216],['4K 2.39:1',4096,1712],['Anamorphic',2752,2304],['2K 4:3',2048,1536],['2K 16:9',2048,1152],['2K DCI',2048,1080]]),fmtRow('4K 16:9',['ProRes 422 HQ'],[fmtRes('4K',4096,2304),fmtRes('2K',2048,1152)])],
  // Z CAM official E2-F8 specs / E2-F6 manual: H.265 verified; other profiles not linked.
  'E2F8':[...fmtNative(['H.265'],[['8K 2.4:1',8192,3456],['8K UHD',7680,4320],['6K DCI',6144,3240],['6K UHD',5760,3240],['4K UHD',3840,2160],['S16 16:9',3392,1908]]),fmtRow('',['H.264','ProRes','ZRAW'],[])],
- 'E2F6':[...fmtNative(['H.265'],[['6K Open Gate',6064,4040],['6K DCI',6144,3240],['6K UHD',5760,3240],['4K UHD',3840,2160]]),fmtRow('',['H.264','ProRes','ZRAW'],[])]
+ 'E2F6':[...fmtNative(['H.265'],[['6K OG',6064,4040],['6K DCI',6144,3240],['6K UHD',5760,3240],['4K UHD',3840,2160]]),fmtRow('',['H.264','ProRes','ZRAW'],[])]
 };
 
  // Manufacturer-specific codec variants. Keep quality within the existing Codec field.
@@ -282,16 +295,16 @@ function gfxResolutionCeiling(r){
 }
 // Public camera/sensor ceilings, NOT a guarantee for a particular card/quality setting.
 const blackmagicSensorCeilings={
- 'PYXIS12K':{'12K 3:2 Open Gate':40,'12K 16:9':45,'12K 17:9':50,'12K 2.4:1':60,'12K 6:5':40,'9K S35 3:2':50,'9K S35 16:9':65,'9K S35 17:9':65,'9K S35 2.4:1':80,'9K S35 6:5':50,'8K 3:2 Open Gate':72,'8K 16:9':84,'8K 17:9':90,'8K 2.4:1':112,'8K 6:5':72,'4K 3:2 Open Gate':72,'4K 16:9':84,'4K 17:9':90,'4K 2.4:1':112,'4K 6:5':72},
- 'URSA CINE12K LF':{'12K 3:2 Open Gate':80,'12K 17:9':100,'12K 2.4:1':120,'9K S35 3:2':100,'8K 3:2 Open Gate':144,'4K 3:2 Open Gate':144,'8K 2.4:1':224,'4K 2.4:1':224},
+ 'PYXIS12K':{'12K 3:2 OG':40,'12K 16:9':45,'12K 17:9':50,'12K 2.4:1':60,'12K 6:5':40,'9K S35 3:2':50,'9K S35 16:9':65,'9K S35 17:9':65,'9K S35 2.4:1':80,'9K S35 6:5':50,'8K 3:2 OG':72,'8K 16:9':84,'8K 17:9':90,'8K 2.4:1':112,'8K 6:5':72,'4K 3:2 OG':72,'4K 16:9':84,'4K 17:9':90,'4K 2.4:1':112,'4K 6:5':72},
+ 'URSA CINE12K LF':{'12K 3:2 OG':80,'12K 17:9':100,'12K 2.4:1':120,'9K S35 3:2':100,'8K 3:2 OG':144,'4K 3:2 OG':144,'8K 2.4:1':224,'4K 2.4:1':224},
  'URSA MINI PRO12K':{'12K DCI':60,'12K 2.4:1':75,'8K DCI':120,'4K DCI':120,'8K 2.4:1':160,'4K 2.4:1':160,'6K S16':120,'4K S16':240},
- 'PYXIS6K':{'6K 3:2 Open Gate':36,'6K 6:5':36,'6K 16:9':46,'6K 17:9':48,'6K 2.4:1':60,'4K 4:3':50,'4K 16:9':60,'4K 17:9':60,'S16 16:9':100,'HD':120},
+ 'PYXIS6K':{'6K 3:2 OG':36,'6K 6:5':36,'6K 16:9':46,'6K 17:9':48,'6K 2.4:1':60,'4K 4:3':50,'4K 16:9':60,'4K 17:9':60,'S16 16:9':100,'HD':120},
  'ポケシネ4K':{'4K DCI':60,'2.6K 16:9':120}
 };
 function cameraBaseAllows(p,base,sensor,codec,resolution){
  if(!base)return true;
  const n=p.source||p.name||'';
- if(n==='E2F6'&&['6K Open Gate','6K DCI','6K UHD'].includes(sensor)&&Number(base)>29.97)return false;
+ if(n==='E2F6'&&['6K OG','6K DCI','6K UHD'].includes(sensor)&&Number(base)>29.97)return false;
  if(n==='E2F8'&&/^[86]K /.test(sensor||'')&&Number(base)>29.97)return false;
  if(n==='FX6'&&base==='24'&&resolution&&resolution!==fmtDCI)return false;
  if(n==='GFX ETERNA 55'&&resolution){const cap=gfxResolutionCeiling(resolution);if(cap!==null&&Number(base)>cap)return false;}
@@ -365,7 +378,7 @@ const redFpsCeilings={
 };
 // ALEXA 35 Xtreme: native formats, 2TB / 1TB / Express, normal operation only.
 const arriXtremeFpsTable={
- '4.6K 3:2 Open Gate':[[80,35],[120,80],[120,120,120],[120,90,90],[120,60,60]],
+ '4.6K 3:2 OG':[[80,35],[120,80],[120,120,120],[120,90,90],[120,60,60]],
  '4.6K 16:9':[[95,45],[150,100],[150,150,150],[150,110,110],[140,70,70]],
  '4K 16:9':[[125,55],[150,125],[150,150,150],[150,135,135],[150,90,90]],
  '3.8K 16:9':[[140,65],[150,145],[150,150,150],[150,150,150],[150,105,105]],
@@ -376,7 +389,7 @@ const arriXtremeFpsTable={
 };
 const arri35FpsTable=[
  // sensor, resolution, ARRIRAW [2TB,1TB], ProRes [2TB,1TB,Express], XQ override for 1TB/Express
- ['4.6K 3:2 Open Gate','4.6K (4608×3164)',[75,35],[60,60,60]],
+ ['4.6K 3:2 OG','4.6K (4608×3164)',[75,35],[60,60,60]],
  ['4.6K 16:9','4.6K (4608×2592)',[75,45],null],
  ['4.6K 16:9','4K (4096×2304)',null,[75,75,75]],
  ['4K 16:9','4K (4096×2304)',[120,55],[100,100,100],90],
@@ -407,7 +420,7 @@ function cameraMediaAllows(p,media,codec,sensor=''){
 }
 // ARRI: image content vs sensor photosites are kept separate. For Mini LF both drives have the same listed fps.
 function miniLfCeiling(s,r){
- const m={'4.5K LF 3:2 Open Gate':40,'4.5K LF 2.39:1':60,'2.8K LF 1:1':60,'3.4K S35 3:2':60,'3.2K S35 16:9':75,'2.8K S35 4:3':75,'2.8K S35 16:9':100};
+ const m={'4.5K LF 3:2 OG':40,'4.5K LF 2.39:1':60,'2.8K LF 1:1':60,'3.4K S35 3:2':60,'3.2K S35 16:9':75,'2.8K S35 4:3':75,'2.8K S35 16:9':100};
  if(s==='4.3K LF 16:9')return r===fmtHD?75:48;
  if(s==='3.8K LF 16:9')return r===fmtUHD?60:90;
  return m[s]??null;
@@ -418,8 +431,8 @@ function cameraPublishedCeiling(p,d){
  if(['Alexa Mini','Alexa Mini LF','Alexa LF'].includes(n)){
   if(!officialCameraFormats[n].some(m=>m.sensor===s&&m.codecs.includes(c)&&m.resolutions.includes(r)))return null;
   if(n==='Alexa Mini LF')return miniLfCeiling(s,r);
-  if(n==='Alexa LF')return c==='ARRIRAW'?({'LF Open Gate':90,'LF 2.39:1':150,'LF 16:9':90})[s]??null:({'LF Open Gate':60,'LF 2.39:1':100,'LF 16:9':60})[s]??null;
-  if(c==='ARRIRAW')return s==='3.4K Open Gate'?30:48;
+  if(n==='Alexa LF')return c==='ARRIRAW'?({'LF OG':90,'LF 2.39:1':150,'LF 16:9':90})[s]??null:({'LF OG':60,'LF 2.39:1':100,'LF 16:9':60})[s]??null;
+  if(c==='ARRIRAW')return s==='3.4K OG'?30:48;
   return ({'3.2K 16:9':60,'2.8K 16:9':200,'2K 16:9 (2868×1612)':200,'2.8K 4:3':50,'2.39:1 2K Ana.':120,'HD Ana.':120,'S16 16:9':200})[s]??null;
  }
  const djiRates=djiRawRates(n,s,c);
@@ -452,7 +465,7 @@ function cameraPublishedCeiling(p,d){
  }
  if(n==='Alexa 265'&&c==='ARRIRAW'){
   const row=officialCameraFormats['Alexa 265'].find(a=>a.sensor===s&&a.resolutions.includes(r));
-  if(row&&i<2)return ({'6.5K Open Gate':[60,29],'5.1K':[60,37],'4.5K':[60,43]})[s]?.[i]??null;
+  if(row&&i<2)return ({'6.5K OG':[60,29],'5.1K':[60,37],'4.5K':[60,43]})[s]?.[i]??null;
  }
  return null;
 }
@@ -522,7 +535,7 @@ function mediaCapacityChoices(d){
  if(m==='RED MINI-MAG 480/512/960GB/1TB')return ['480','512','960','1000'];
  return ['32','64','120','128','160','192','240','256','320','480','512','640','960','1000','1280','1920','2000','4000','8000'];
 }
-const arriRaw24GBh={'4.6K 3:2 Open Gate':2009,'4.6K 16:9':1648,'4K 16:9':1304,'4K 2:1':1160,'3.8K 16:9':1144,'3.3K 6:5':1283,'3K 1:1':1304};
+const arriRaw24GBh={'4.6K 3:2 OG':2009,'4.6K 16:9':1648,'4K 16:9':1304,'4K 2:1':1160,'3.8K 16:9':1144,'3.3K 6:5':1283,'3K 1:1':1304};
 const arriPro24GBh={'4608×3164':[633,945,1414],'4096×2304':[413,615,918],'4096×2048':[368,547,817],'3840×2160':[364,541,808],'2048×1152':[109,160,236],'3328×2790':[406,605,904],'3072×3072':[413,615,918],'3840×1608':[310,460,686],'3840×1920':[324,482,719]};
 const redRecReference={
  'V-RAPTOR 8K':{'8K 17:9':[425,298,186,100],'6K 17:9':[239,168,105,65]},
@@ -606,7 +619,7 @@ function cameraModeMarkup(mode={sensor:'',codecs:[],resolutions:[]}){
  return '<div class="d-camera-mode"><div class="d-camera-mode-top"><label>Sensor<input class="d-input" data-camera-sensor lang="ja" inputmode="text" data-noggy-japanese="1" placeholder="例：4K 16:9" value="'+esc(mode.sensor)+'"></label><button type="button" data-camera-mode-delete aria-label="組み合わせを削除">削除</button></div><label>Codec<textarea class="d-input" rows="2" data-camera-codecs lang="ja" inputmode="text" data-noggy-japanese="1" placeholder="例：ARRIRAW">'+esc((mode.codecs||[]).join('\n'))+'</textarea></label><label>Resolution<textarea class="d-input" rows="2" data-camera-resolutions lang="ja" inputmode="text" data-noggy-japanese="1" placeholder="例：4K (4096×2304)">'+esc(mode.resolutions.join('\n'))+'</textarea></label></div>'
 }
 function readCameraModes(container){
- const map=new Map();for(const row of container.querySelectorAll('.d-camera-mode')){const sensor=row.querySelector('[data-camera-sensor]').value.trim(),codecs=cameraInputLines(row.querySelector('[data-camera-codecs]').value),resolutions=cameraInputLines(row.querySelector('[data-camera-resolutions]').value);if(!sensor&&!codecs.length&&!resolutions.length)continue;const key=JSON.stringify([sensor,[...codecs].sort()]);const previous=map.get(key);map.set(key,{sensor,codecs,resolutions:cameraListValues([...(previous?.resolutions||[]),...resolutions])})}return [...map.values()]
+ const map=new Map();for(const row of container.querySelectorAll('.d-camera-mode')){const sensor=ogFormatLabel(row.querySelector('[data-camera-sensor]').value.trim()),codecs=cameraInputLines(row.querySelector('[data-camera-codecs]').value),resolutions=cameraInputLines(row.querySelector('[data-camera-resolutions]').value).map(ogFormatLabel);if(!sensor&&!codecs.length&&!resolutions.length)continue;const key=JSON.stringify([sensor,[...codecs].sort()]);const previous=map.get(key);map.set(key,{sensor,codecs,resolutions:cameraListValues([...(previous?.resolutions||[]),...resolutions])})}return [...map.values()]
 }
 function cameraSetFormat(k,value){if(k===cameraMediaKey&&state.data[k]!==value){delete state.data[mediaCapacityKey];manualFields.delete(mediaCapacityKey)}if(value)state.data[k]=value;else delete state.data[k];manualFields.delete(k);manualEditing.delete(k);manualOriginal.delete(k)}
 function changeCameraFormat(changed){
@@ -695,7 +708,7 @@ function isFeetField(k){return /^(END )?距離$/.test(k)&&dval('距離単位','F
 function dAffix(k){let b=k.replace(/^END /,'');if(b==='シャッター')return dval('シャッター方式','Angle')==='Speed'?['1/','']:['','°'];if(b==='mm数'||b==='mm数/Z値')return dval('mm数/Z値','mm数')==='Z値'?['Z','']:['','mm'];if(b==='Kh cm'||b==='Lh cm')return ['','cm'];if(b==='Tilt °'||b==='Roll °')return ['','°'];if(b==='距離')return ['',dval('距離単位','Feet')==='cm'?'cm':''];if(b==='色温度 K'||/ K$/.test(b))return ['','K'];return ['','']}
 function signedNotation(v){v=String(v??'').trim().replace(/^−/,'-').replace(/^＋/,'+');if(!v||v==='-'||v==='+')return v;return /^[+-]/.test(v)?v:'+'+v}
 function dRawInput(k,v){let [pre,post]=dAffix(k);v=String(v??'');if(pre&&v.startsWith(pre))v=v.slice(pre.length);if(post&&v.endsWith(post))v=v.slice(0,-post.length);if(k.endsWith('比率'))v=v.replace(/[×x]$/i,'');return isFeetField(k)?feetNotation(v):dSigned(k)?signedNotation(v):v}
-function dStoreInput(k,v){if(k==='シャッター'&&dval('シャッター方式','Angle')==='Speed')return v?'1/'+v.replace(/^1\//,''):'';return isFeetField(k)?feetNotation(v):dSigned(k)?signedNotation(v):v}
+function dStoreInput(k,v){if(k===cameraSensorKey||k===cameraResKey)return ogFormatLabel(v);if(k==='シャッター'&&dval('シャッター方式','Angle')==='Speed')return v?'1/'+v.replace(/^1\//,''):'';return isFeetField(k)?feetNotation(v):dSigned(k)?signedNotation(v):v}
 function din(k,placeholder='',mode='text'){let numeric=dNumeric(k),signed=dSigned(k),[pre,post]=dAffix(k),v=dRawInput(k,dval(k));let sign=v.startsWith('-')?'-':'+';if(signed)v=v.replace(/^[+-]/,'');let integer=/^(感度 ISO\/EI|色温度 K|Tint)$/.test(k)||/ (K|Tint)$/.test(k);let input='<input class="d-input" aria-label="'+esc(k)+'" data-dfield="'+esc(k)+'" inputmode="'+(numeric?(integer?'numeric':'decimal'):mode)+'" value="'+esc(v)+'" placeholder="'+esc(placeholder)+'" '+(numeric?'autocomplete="off"':'lang="ja" data-noggy-japanese="1"')+(isFeetField(k)?' data-ink-feet="1"':'')+'>';if(!pre&&!post&&!signed)return input;return '<div class="d-number-wrap'+(signed?' d-signed':'')+'">'+'<div class="d-affix">'+(signed?'<button type="button" class="d-sign" data-sign="'+esc(k)+'" aria-label="正負を切り替え" aria-pressed="'+(sign==='-')+'">'+sign+'</button>':'')+(pre?'<span>'+esc(pre)+'</span>':'')+input+(post?'<span>'+esc(post)+'</span>':'')+'</div></div>'}
 function dManualLabel(k,v){v=String(v??'').trim();if(!v)return '手入力';if(k==='シャッター')return dval('シャッター方式','Angle')==='Speed'?(v.startsWith('1/')?v:'1/'+v):(v.endsWith('°')?v:v+'°');if(k==='mm数'||k==='END mm数/Z値')return v.endsWith('mm')?v:v+'mm';if(k.endsWith('比率'))return v==='N'||v.includes('/')||/[×x]$/i.test(v)?v.replace(/x$/i,'×'):Number.isFinite(Number(v))?v+'×':v;return v}
 function dManualEditor(k,placeholder='手入力'){return '<div class="d-manual-editor" data-manual-editor="'+esc(k)+'">'+din(k,placeholder)+'</div>'}
