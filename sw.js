@@ -1,11 +1,14 @@
-const CACHE='cine-assist-dev-252';
+const CACHE='cine-assist-dev-253';
 const ASSETS=['./','./index.html','./style.css','./app.js','./numeric-ink.js','./flick-keyboard.js','./joyo-dictionary.js','./mozc-dict-00.js','./mozc-dict-01.js','./mozc-dict-02.js','./mozc-dict-03.js','./mozc-dict-04.js','./mozc-dict-05.js','./mozc-dict-06.js','./mozc-dict-07.js','./mozc-dict-08.js','./mozc-dict-09.js','./mozc-dictionary-LICENSE.txt','./names-surnames.js','./names-given-a.js','./names-given-b.js','./manual.html','./manifest.json','./noggy-logo.svg','./noggy-icon-180-v3.png','./noggy-icon-192-v3.png','./noggy-icon-512-v3.png','./factor/index.html','./factor/icon-192.png','./factor/icon-512.png','./factor/manifest.json'];
 const PDF=['https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.mjs','https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.mjs'];
 const url=u=>new URL(u,self.registration.scope).href;
 self.addEventListener('install',e=>e.waitUntil((async()=>{
  const c=await caches.open(CACHE);
  try{await c.addAll(ASSETS.map(u=>new Request(url(u),{cache:'reload'})))}catch(err){await caches.delete(CACHE);throw err}
- await Promise.allSettled(PDF.map(u=>c.add(new Request(u,{mode:'cors',cache:'reload'}))));
+ await Promise.allSettled(PDF.map(async u=>{
+  try{await c.add(new Request(u,{mode:'cors',cache:'reload'}))}
+  catch(e){for(const k of await caches.keys()){if(k===CACHE||!/^cine-assist-dev-\d+$/.test(k))continue;const hit=await (await caches.open(k)).match(u);if(hit){await c.put(u,hit);break}}}
+ }));
 })()));
 // Do not force activation while a previous version is in use.
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
@@ -61,4 +64,29 @@ async function cleanOldAppCaches(maximum=false){
 self.addEventListener('message',e=>{
  if(e.data?.type!=='CLEAN_TRANSIENT_CACHE'||!e.ports[0])return;
  e.waitUntil((async()=>{let result;try{result=await cleanOldAppCaches(e.data.maximum===true)}catch{result={ok:false,deleted:0,reason:'キャッシュの整理に失敗しました。'}}e.ports[0].postMessage(result)})())
+});
+
+// Explicit activation is requested only by a page that has committed its project.
+async function allowRequestedUpdate(source){
+ if(!source?.id)return {ok:false,reason:'更新元の画面を確認できません。'};
+ const scope=new URL(self.registration.scope);
+ const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+ const others=windows.filter(w=>{
+  if(w.id===source.id||w.frameType==='nested')return false;
+  try{const u=new URL(w.url);return u.origin===scope.origin&&u.pathname.startsWith(scope.pathname)}catch{return false}
+ });
+ if(others.length)return {ok:false,reason:'別のNoggy Assist画面が開いています。そちらを閉じてから再度リロードしてください。'};
+ const cache=await caches.open(CACHE);
+ if(!(await Promise.all(ASSETS.map(a=>cache.match(url(a))))).every(Boolean))return {ok:false,reason:'更新ファイルが揃っていません。現在のバージョンを維持します。'};
+ const pdfReady=(await Promise.all(PDF.map(a=>cache.match(a)))).every(Boolean);
+ if(!pdfReady){for(const k of await caches.keys()){if(k===CACHE||!/^cine-assist-dev-\d+$/.test(k))continue;const old=await caches.open(k);if((await Promise.all(PDF.map(a=>old.match(a)))).every(Boolean))return {ok:false,reason:'PDF閲覧用データの準備が完了していません。現在のバージョンを維持します。'}}}
+ return {ok:true,version:CACHE};
+}
+self.addEventListener('message',e=>{
+ if(e.data?.type!=='NOGGY_APPLY_UPDATE'||!e.ports[0])return;
+ e.waitUntil((async()=>{
+  try{const result=await allowRequestedUpdate(e.source);if(!result.ok){e.ports[0].postMessage(result);return}
+   await self.skipWaiting();e.ports[0].postMessage(result);
+  }catch(err){e.ports[0].postMessage({ok:false,reason:'更新を適用できませんでした。'});}
+ })());
 });
