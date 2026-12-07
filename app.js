@@ -39,12 +39,78 @@ const alexa35RecordingModes=[
  ['2.7K 8:9',[],['UHD 16:9 Ana 2x (3840×2160)']],
  ['2K 16:9 S16',[],['2K (2048×1152)']]
 ].flatMap(([sensor,raw,prores])=>[...(raw.length?[{sensor,codecs:['ARRIRAW'],resolutions:raw}]:[]),...(prores.length?[{sensor,codecs:arriProResCodecs,resolutions:prores}]:[])]);
+
+// Manufacturer recording-format tables, checked 2026-12-07.
+// Only documented links are represented. An empty sensor/codec denotes an
+// unclassified candidate, NOT confirmation that every combination is supported.
+const fmtRes=(label,w,h)=>label+' ('+w+'×'+h+')';
+const fmtRow=(sensor,codecs,resolutions)=>({sensor,codecs:Array.isArray(codecs)?codecs:[codecs],resolutions:Array.isArray(resolutions)?resolutions:[resolutions]});
+const fmtNative=(codec,entries)=>entries.map(([sensor,w,h,label])=>fmtRow(sensor,codec,fmtRes(label||sensor,w,h)));
+const fmtDCI=fmtRes('4K DCI',4096,2160),fmtUHD=fmtRes('UHD',3840,2160),fmt2K=fmtRes('2K',2048,1080),fmtHD=fmtRes('HD',1920,1080);
+const fmtRED=['REDCODE RAW (R3D)'],fmtREDPro=['ProRes 4444 XQ','ProRes 4444','ProRes 422 HQ','ProRes 422','ProRes 422 LT'];
+const fmtXOCN=['X-OCN XT','X-OCN ST','X-OCN LT'],fmtSonyPro=['ProRes 4444','ProRes 422 HQ'],fmtBRAW=['Blackmagic RAW'];
+const fmtMiniPro=['ProRes 4444 XQ','ProRes 4444','ProRes 422 HQ','ProRes 422','ProRes 422 LT'];
+const fmtRed17=[[8192,4320],[7168,3780],[6144,3240],[5120,2700],[4096,2160],[3072,1620],[2048,1080]].map(([w,h])=>[w/1024+'K 17:9',w,h]);
+const fmtRed24=[[8192,3456],[7168,3024],[6144,2592],[5120,2160],[4096,1728],[3072,1296],[2048,864]].map(([w,h])=>[w/1024+'K 2.4:1',w,h]);
+const fmtKomodo=fmtRed17.filter(x=>[6144,5120,4096,2048].includes(x[1]));
+const fmtVenice6=[['6K 3:2',6048,4032],['6K 1.85:1',6054,3272],['6K 17:9',6054,3192],['6K 2.39:1',6048,2534],['5.7K 16:9',5674,3192],['4K 6:5',4096,3432],['4K 4:3',4096,3024],['4K 4:3 SV',4552,3360],['4K 17:9',4096,2160],['4K 17:9 SV',4552,2400],['4K 2.39:1',4096,1716],['3.8K 16:9',3840,2160],['3.8K 16:9 SV',4268,2400]];
+const fmtVenice8=[['8.6K 3:2',8640,5760],['8.6K 17:9',8640,4556],['8.2K 2.39:1',8192,3432],['8.2K 17:9',8192,4320],['8.1K 16:9',8100,4556],['7.6K 16:9',7680,4320],['5.8K 4:3',5792,4276],['5.8K 6:5',5792,4854],['5.8K 17:9',5792,3056],['5.5K 2.39:1',5480,2296],['5.4K 16:9',5434,3056]];
+const fmtVenicePro=(dci,uhd)=>[...dci.map(n=>fmtRow(n,fmtSonyPro,fmtDCI)),...uhd.map(n=>fmtRow(n,fmtSonyPro,fmtUHD))];
+const fmtLF12=[['12K 3:2 Open Gate',12288,8040],['12K 16:9',12288,6912],['12K 17:9',12288,6480],['12K 2.4:1',12288,5112],['12K 6:5',9648,8040],['9K S35 3:2',9408,6264],['9K S35 16:9',8688,4896],['9K S35 17:9',9312,4896],['9K S35 2.4:1',9312,3864],['9K S35 6:5',7680,6408],['8K 3:2 Open Gate',8192,5360],['8K 16:9',8192,4608],['8K 17:9',8192,4320],['8K 2.4:1',8192,3408],['8K 6:5',6432,5360],['4K 3:2 Open Gate',4096,2680],['4K 16:9',4096,2304],['4K 17:9',4096,2160],['4K 2.4:1',4096,1704],['4K 6:5',3216,2680]];
+const officialCameraFormats={
+ 'Alexa35':alexa35RecordingModes,
+ // ARRI AFRO v6.3, pp. 2–4; Premium. Codec/licence/FPS variants are not exhaustive.
+ 'Alexa35 Xtreme':[
+ ...fmtNative(['ARRIRAW','ARRICORE','ProRes 4444 XQ','ProRes 4444','ProRes 422 HQ'],[['4.6K 3:2 Open Gate',4608,3164,'4.6K'],['4.6K 16:9',4608,2592,'4.6K'],['4K 16:9',4096,2304,'4K'],['3.8K 16:9',3840,2160,'UHD'],['3.8K 2.39:1',3840,1608,'3.8K'],['3.3K 6:5',3328,2790,'3.3K'],['2K 16:9 S16',2048,1152,'2K'],['HD 16:9 S16',1920,1080,'HD']]),
+ fmtRow('4K 16:9',arriProResCodecs,[fmtUHD,fmtRes('2K',2048,1152),fmtHD]),fmtRow('3.3K 6:5',arriProResCodecs,fmtRes('3.8K 2.39:1 Ana 2x',3840,1608))],
+ 'Alexa Mini':[
+ ...fmtNative(['ARRIRAW'],[['3.4K Open Gate',3424,2202,'3.4K'],['2.8K 16:9',2880,1620,'2.8K']]),
+ fmtRow('3.2K 16:9',fmtMiniPro,[fmtRes('3.2K',3200,1800),fmtUHD]),fmtRow('2.8K 16:9',fmtMiniPro,[fmtRes('2K',2048,1152),fmtHD]),fmtRow('S16 16:9',fmtMiniPro,fmtHD)],
+ 'AMIRA':[fmtRow('3.2K 16:9',['ProRes'],[fmtRes('3.2K',3200,1800),fmtUHD]),fmtRow('2.8K 16:9',['ProRes'],[fmtRes('2K',2048,1152),fmtHD]),fmtRow('S16 16:9',['ProRes'],fmtHD),fmtRow('', ['MPEG-2 HD'],fmtHD)],
+ 'Alexa 265':fmtNative(['ARRIRAW'],[['6.5K Open Gate',6560,3100,'6.5K'],['5.1K',5120,3100],['4.5K',4448,3096]]),
+ // RED official tech specs / operation guides: R3D sensor windows; ProRes output rules.
+ 'V-RAPTOR 8K':[...fmtNative(fmtRED,[...fmtRed17,...fmtRed24]),...fmtRed17.map(([n,w])=>fmtRow(n,fmtREDPro,w>=4096?[fmtDCI,fmtUHD,fmt2K,fmtHD]:[fmt2K,fmtHD]))],
+ 'KOMODO-X 6K':[...fmtNative(fmtRED,fmtKomodo),fmtRow('',fmtREDPro,[fmtDCI,fmtUHD])],
+ 'KOMODO 6K':[...fmtNative(fmtRED,fmtKomodo),fmtRow('',['ProRes 422 HQ','ProRes 422'],[fmtDCI,fmt2K])],
+ 'GEMINI 5K':[...fmtNative(fmtRED,[['5K Full Height',5120,3000],['5K 17:9',5120,2700],['4K 17:9',4096,2160],['3K 17:9',3072,1620],['2K 17:9',2048,1080],['5K 2.4:1',5120,2160],['4K 2.4:1',4096,1728],['3K 2.4:1',3072,1296],['2K 2.4:1',2048,864]]),fmtRow('',['ProRes 422 HQ','ProRes 422','ProRes 422 LT'],[fmtDCI,fmt2K]),fmtRow('',['ProRes 4444 XQ','ProRes 4444'],fmt2K)],
+ // Sony operation manuals: Imager Mode / Recording Format tables.
+ 'Venice 2 6K':[...fmtNative(fmtXOCN,fmtVenice6),...fmtVenicePro(['6K 17:9','6K 2.39:1','4K 6:5','4K 17:9','4K 17:9 SV','4K 2.39:1'],['5.7K 16:9','3.8K 16:9','3.8K 16:9 SV'])],
+ 'Venice 2 8K':[...fmtNative(fmtXOCN,fmtVenice8),...fmtVenicePro(['8.2K 17:9','5.8K 6:5','5.8K 17:9'],['7.6K 16:9','5.4K 16:9'])],
+ 'Venice':[...fmtNative(fmtXOCN.map(c=>c+' (AXS-R7)'),fmtVenice6.filter(x=>!x[0].includes('SV'))),fmtRow('4K 17:9',['RAW SQ (AXS-R7)'],fmtDCI),fmtRow('3.8K 16:9',['RAW SQ (AXS-R7)'],fmtUHD),fmtRow('',['ProRes 4444','ProRes 422 HQ','ProRes 422','ProRes 422 Proxy'],fmtHD),fmtRow('',['XAVC'],[fmtDCI,fmtUHD]),fmtRow('',['MPEG HD422'],fmtHD)],
+ 'BURANO':[
+ ...fmtNative(['X-OCN LT'],[['FF 8.6K 16:9',8632,4856],['FF 8.6K 17:9',8632,4552],['FFc 6K 16:9',6052,3404],['FFc 6K 17:9',6052,3192],['FFc 3.8K 16:9',3840,2160],['S35 5.8K 16:9',5760,3240],['S35 5.8K 17:9',5760,3036],['S35c 4K 17:9',4096,2160],['S35 4.3K 4:3',4256,3192]]),
+ fmtRow('FF 8.6K 16:9',['XAVC H-I XQ','XAVC H-I SQ','XAVC H-L'],fmtRes('8K UHD',7680,4320)),fmtRow('FF 8.6K 17:9',['XAVC H-I XQ','XAVC H-I SQ','XAVC H-L'],fmtRes('8K DCI',8192,4320)),
+ ...[['FFc 3.8K 16:9',[fmtUHD]],['FFc 6K 16:9',[fmtUHD,fmtHD]],['FFc 6K 17:9',[fmtDCI]],['S35 5.8K 16:9',[fmtUHD,fmtHD]],['S35 5.8K 17:9',[fmtDCI]],['S35c 4K 17:9',[fmtDCI]],['S35 1.9K 16:9',[fmtHD]]].map(([n,v])=>fmtRow(n,['XAVC'],v))],
+ 'FX3':[fmtRow('Full Frame 16:9',['XAVC HS 4K','XAVC S 4K','XAVC S-I 4K'],fmtUHD),fmtRow('Full Frame 17:9',['XAVC S-I DCI 4K'],fmtDCI),fmtRow('Full Frame 16:9',['XAVC S HD','XAVC S-I HD'],fmtHD)],
+ 'FX6':[fmtRow('Full Frame',['XAVC-I'],[fmtDCI,fmtUHD,fmtHD]),fmtRow('Full Frame',['XAVC-L'],[fmtUHD,fmtHD])],
+ 'FX9':[['FF 6K',[fmtDCI,fmtUHD,fmtHD],[fmtUHD,fmtHD]],['FFcrop 5K',[fmtDCI,fmtUHD,fmtHD],[fmtUHD,fmtHD]],['S35 4K',[fmtDCI,fmtUHD,fmtHD],[fmtUHD,fmtHD]],['FF 2K',[fmtHD],[fmtHD]],['S35 2K',[fmtHD],[fmtHD]],['S16 2K',[fmtHD],[fmtHD]]].flatMap(([n,i,l])=>[fmtRow(n,['XAVC-I'],i),fmtRow(n,['XAVC-L'],l)]),
+ // FX5: record-codec/resolution table verified; sensor-specific links not established.
+ 'FX5':[...['FF 5K 3:2','FF 5K 17:9','FF 5K 16:9','FFc 4.5K 17:9','FFc 4.5K 16:9','FFc 3.8K 16:9','S35 3.2K 16:9'].map(n=>fmtRow(n,[],[])),fmtRow('',['XAVC HS-L 422','XAVC HS-L 420'],fmtUHD),fmtRow('',['XAVC S-I'],[fmtDCI,fmtUHD,fmtHD]),fmtRow('',['XAVC S-L 422','XAVC S-L 420'],[fmtUHD,fmtHD])],
+ // FUJIFILM official recording-format table; only confirmed mode links.
+ 'GFX ETERNA 55':[...fmtNative([],[['GF 4K Open Gate',3840,2880],['GF DCI 4K',4096,2160],['Premista DCI 4K',4096,2160],['35mm DCI 4K',4096,2160],['S35 DCI 4K',4096,2160]]),fmtRow('GF 4K 16:9',['ProRes 422 HQ'],fmtUHD),fmtRow('',['H.265 4:2:2 Long GOP','H.265 4:2:2 All-Intra','ProRes 422','ProRes 422 LT'],[])],
+ // DJI Ronin 4D official specs / FAQ: verified RAW dimensions.
+ 'DJI Ronin 4D-8K':[fmtRow('Full Frame 8K 17:9',['Apple ProRes RAW'],fmtRes('8K',8192,4320)),fmtRow('',['ProRes 422 HQ','H.264'],[])],
+ 'DJI Ronin 4D-6K':[fmtRow('Full Frame 6K 17:9',['Apple ProRes RAW'],fmtRes('6K',6008,3168)),fmtRow('',['ProRes 4444 XQ','ProRes 422 HQ','ProRes 422 LT','H.264'],[])],
+ // Blackmagic official technical specifications / shooting resolutions.
+ 'ポケシネ6K':[...fmtNative(fmtBRAW,[['6K 16:9',6144,3456],['6K 2.4:1',6144,2560],['5.7K 17:9',5744,3024],['4K DCI',4096,2160],['3.7K 6:5',3728,3104],['2.8K 17:9',2880,1512]]),fmtRow('',['ProRes'],[fmtDCI,fmtUHD,fmtHD])],
+ 'ポケシネ4K':[...fmtNative(fmtBRAW,[['4K DCI',4096,2160],['4K UHD',3840,2160],['2.8K 4:3',2880,2160],['2.6K 16:9',2688,1512]]),fmtRow('4K UHD',['ProRes'],fmtUHD),fmtRow('',['ProRes'],[fmtDCI,fmtHD])],
+ 'URSA CINE12K LF':fmtNative(fmtBRAW,fmtLF12),
+ 'PYXIS12K':fmtNative(fmtBRAW,fmtLF12),
+ 'URSA MINI PRO12K':fmtNative(fmtBRAW,[['12K DCI',12288,6480],['12K 16:9',11520,6480],['12K 2.4:1',12288,5112],['12K 6:5 Anamorphic',7680,6408],['8K DCI',8192,4320],['8K 16:9',7680,4320],['8K 2.4:1',8192,3408],['8K 6:5 Anamorphic',5120,4272],['6K S16',6144,3240],['4K DCI',4096,2160],['4K S16',4096,2160],['4K UHD',3840,2160],['4K 2.4:1',4096,1704],['4K 6:5 Anamorphic',2560,2136]]),
+ 'PYXIS6K':fmtNative(fmtBRAW,[['6K 3:2 Open Gate',6048,4032],['6K 6:5',4832,4032],['6K 16:9',6048,3408],['6K 17:9',6048,3200],['6K 2.4:1',6048,2520],['4K 4:3',4096,3072],['4K 16:9',4096,2304],['4K 17:9',4096,2160],['S16 16:9',2112,1184],['HD',1920,1080]]),
+ // Phantom Flex4K manual: native RAW and verified scaled ProRes output.
+ 'PHANTOM Flex 4K':[...fmtNative(['Cine RAW'],[['4K 16:9',4096,2304],['4K DCI',4096,2160],['4K 1.85:1',4096,2216],['4K 2.39:1',4096,1712],['Anamorphic',2752,2304],['2K 4:3',2048,1536],['2K 16:9',2048,1152],['2K DCI',2048,1080]]),fmtRow('4K 16:9',['ProRes 422 HQ'],[fmtRes('4K',4096,2304),fmtRes('2K',2048,1152)])],
+ // Z CAM official E2-F8 specs / E2-F6 manual: H.265 verified; other profiles not linked.
+ 'E2F8':[...fmtNative(['H.265'],[['8K 2.4:1',8192,3456],['8K UHD',7680,4320],['6K DCI',6144,3240],['6K UHD',5760,3240],['4K UHD',3840,2160],['S16 16:9',3392,1908]]),fmtRow('',['H.264','ProRes','ZRAW'],[])],
+ 'E2F6':[...fmtNative(['H.265'],[['6K Open Gate',6064,4040],['6K DCI',6144,3240],['6K UHD',5760,3240],['4K UHD',3840,2160]]),fmtRow('',['H.264','ProRes','ZRAW'],[])]
+};
+
 function cameraPresetKey(k,name=String(state.data['カメラ名']||'')){return [cameraSensorKey,'センサーサイズ','Recフォーマット'].includes(k)?name+':'+k:k}
 function cameraLibraryEdits(){return (Array.isArray(state.presets[cameraLibraryKey])?state.presets[cameraLibraryKey]:[]).filter(v=>v&&typeof v.id==='string'&&typeof v.name==='string'&&v.name.trim()&&Array.isArray(v.sensor)&&Array.isArray(v.s)&&Array.isArray(v.r))}
 function cameraLibrary(){
  const overrides=new Map(cameraLibraryEdits().map(x=>[x.id,x])),baseNames=Object.keys(cameraProfiles),legacy=cameraListValues(state.presets['カメラ名']).filter(n=>!baseNames.some(b=>cameraNameKey(b)===cameraNameKey(n)));
  const merge=(n,k,v)=>cameraListValues([...(v||[]),...cameraListValues(state.presets[cameraPresetKey(k,n)])]);
- const rows=[...baseNames,...legacy].map(n=>{const base=Object.hasOwn(cameraProfiles,n)?cameraProfiles[n]:{},id='base:'+n,edit=overrides.get(id);overrides.delete(id);const official=n==='Alexa35'?alexa35RecordingModes:null;const extra=cameraListValues(state.presets[cameraPresetKey('センサーサイズ',n)]);return {...base,id,name:n,source:n,sensor:merge(n,cameraSensorKey,official?official.map(x=>x.sensor):base.sensor),s:merge(n,'センサーサイズ',official?official.flatMap(x=>x.resolutions):base.s),r:merge(n,'Recフォーマット',base.r),...(official?{modes:[...official,...(extra.length?[{sensor:'',resolutions:extra}]:[])]}:{}),...edit}});
+ const rows=[...baseNames,...legacy].map(n=>{const base=Object.hasOwn(cameraProfiles,n)?cameraProfiles[n]:{},id='base:'+n,edit=overrides.get(id);overrides.delete(id);const official=Object.hasOwn(officialCameraFormats,n)?officialCameraFormats[n]:null;const extra=cameraListValues(state.presets[cameraPresetKey('センサーサイズ',n)]);return {...base,id,name:n,source:n,sensor:merge(n,cameraSensorKey,official?official.map(x=>x.sensor):base.sensor),s:merge(n,'センサーサイズ',official?official.flatMap(x=>x.resolutions):base.s),r:merge(n,'Recフォーマット',official?official.flatMap(x=>x.codecs):base.r),...(official?{officialFormats:!edit,modes:[...official,...(extra.length?[{sensor:'',resolutions:extra}]:[])]}:{}),...edit}});
  return [...rows,...overrides.values()]
 }
 function cameraProfile(){const name=cameraNameKey(state.data['カメラ名']);if(!name)return {};const all=cameraLibrary();return all.find(x=>cameraNameKey(x.name)===name)||all.find(x=>x.source&&cameraNameKey(x.source)===name)||{}}
@@ -62,11 +128,11 @@ function cameraFormatValues(p,key,values={},ignoreResolution=false){
  const modes=cameraSensorModes(p),sensor=String(values[cameraSensorKey]||''),codec=String(values['Recフォーマット']||''),resolution=String(values['センサーサイズ']||'');
  const generalCodecs=cameraListValues(p.r),allCodecs=cameraListValues([...generalCodecs,...modes.flatMap(m=>m.codecs)]);
  const unassignedCodecs=generalCodecs.filter(c=>!modes.some(m=>m.codecs.includes(c)));
- const codecsFor=m=>m.codecs.length?m.codecs:(unassignedCodecs.length?unassignedCodecs:generalCodecs);
+ const codecsFor=m=>m.codecs.length?m.codecs:(p.officialFormats?[]:(unassignedCodecs.length?unassignedCodecs:generalCodecs));
  if(key===cameraSensorKey)return cameraListValues(modes.map(m=>m.sensor));
  if(!modes.length)return key==='Recフォーマット'?allCodecs:cameraListValues(p.s);
- const selected=modes.filter(m=>(!sensor||m.sensor===sensor)&&(!codec||key==='Recフォーマット'||!m.codecs.length&&(!codecsFor(m).length||codecsFor(m).includes(codec))||m.codecs.includes(codec))&&(ignoreResolution||!resolution||key==='センサーサイズ'||!m.resolutions.length||m.resolutions.includes(resolution)));
- if(key==='Recフォーマット')return cameraListValues(selected.flatMap(codecsFor));
+ const selected=modes.filter(m=>(!sensor||m.sensor===sensor)&&(!codec||key==='Recフォーマット'||!m.codecs.length&&!p.officialFormats&&(!codecsFor(m).length||codecsFor(m).includes(codec))||m.codecs.includes(codec))&&(ignoreResolution||!resolution||key==='センサーサイズ'||!m.resolutions.length||m.resolutions.includes(resolution)));
+ if(key==='Recフォーマット')return cameraListValues([...selected.flatMap(codecsFor),...(!sensor?unassignedCodecs:[])]);
  return cameraListValues(selected.flatMap(m=>m.resolutions));
 }
 function cameraChoices(k){
@@ -78,7 +144,7 @@ function cameraChoices(k){
 function cameraInputLines(value){return cameraListValues(String(value??'').split(/\r?\n/))}
 function cameraRegistrationMarkup(){
  const x=cameraDraft||{name:'',sensor:[],s:[],r:[],modes:[]},modes=cameraSensorModes(x),unused=cameraListValues(x.r).filter(c=>!modes.some(m=>m.codecs.includes(c)));
- return '<div class="d-camera-registration"><label>カメラ名<input id="presetCameraName" class="d-input" lang="ja" inputmode="text" data-noggy-japanese="1" placeholder="カメラ名" value="'+esc(x.name)+'"></label><div class="d-camera-mode-heading"><strong>Sensor / Codec / Resolution</strong><button type="button" id="addCameraMode">＋ 組み合わせ</button></div><div id="cameraModeRows">'+(modes.length?modes:[{sensor:'',codecs:[],resolutions:[]}]).map(cameraModeMarkup).join('')+'</div><small class="d-preset-help">Sensorと対応するCodec・Resolutionを登録。Codec、Resolutionは1行に1件。同じSensorで記録方式が異なる場合は組み合わせを追加してください。</small><label>未分類Codec<textarea class="d-input" rows="2" id="presetCameraCodec" lang="ja" inputmode="text" data-noggy-japanese="1" placeholder="対応関係が未登録のCodec">'+esc(unused.join('\n'))+'</textarea></label><small class="d-preset-help">対応関係がわからない候補は未分類のまま保持します。</small><div class="d-preset-actions"><button id="presetCameraSave">'+(cameraDraft?'更新':'追加')+'</button>'+(cameraDraft?'<button id="presetCameraCancel">キャンセル</button>':'')+'</div></div><div class="d-camera-preset-list">'+cameraLibrary().map(y=>'<div class="d-preset-row d-camera-preset-row"><span>'+esc(y.name)+'<small>Sensor '+cameraListValues(cameraSensorModes(y).map(m=>m.sensor)).length+' / Resolution '+cameraListValues(cameraSensorModes(y).flatMap(m=>m.resolutions)).length+' / Codec '+y.r.length+'</small></span><button data-camera-edit="'+esc(y.id)+'">編集</button>'+(!y.source||!Object.hasOwn(cameraProfiles,y.source)?'<button data-camera-delete="'+esc(y.id)+'">削除</button>':'')+'</div>').join('')+'</div>';
+ return '<div class="d-camera-registration"><label>カメラ名<input id="presetCameraName" class="d-input" lang="ja" inputmode="text" data-noggy-japanese="1" placeholder="カメラ名" value="'+esc(x.name)+'"></label><div class="d-camera-mode-heading"><strong>Sensor / Codec / Resolution</strong><button type="button" id="addCameraMode">＋ 組み合わせ</button></div><div id="cameraModeRows">'+(modes.length?modes:[{sensor:'',codecs:[],resolutions:[]}]).map(cameraModeMarkup).join('')+'</div><small class="d-preset-help">Sensorと対応するCodec・Resolutionを登録。Codec、Resolutionは1行に1件。同じSensorで記録方式が異なる場合は組み合わせを追加してください。</small><label>未分類Codec<textarea class="d-input" rows="2" id="presetCameraCodec" lang="ja" inputmode="text" data-noggy-japanese="1" placeholder="対応関係が未登録のCodec">'+esc(unused.join('\n'))+'</textarea></label><small class="d-preset-help">対応関係がわからない候補は未分類のまま保持します。標準機種はメーカー公式資料で確認できた範囲のみ収録（全FPS・ファームウェア・ライセンス条件は未網羅）。Sensorが空欄の行は対応Sensor未確認です。</small><div class="d-preset-actions"><button id="presetCameraSave">'+(cameraDraft?'更新':'追加')+'</button>'+(cameraDraft?'<button id="presetCameraCancel">キャンセル</button>':'')+'</div></div><div class="d-camera-preset-list">'+cameraLibrary().map(y=>'<div class="d-preset-row d-camera-preset-row"><span>'+esc(y.name)+'<small>Sensor '+cameraListValues(cameraSensorModes(y).map(m=>m.sensor)).length+' / Resolution '+cameraListValues(cameraSensorModes(y).flatMap(m=>m.resolutions)).length+' / Codec '+y.r.length+'</small></span><button data-camera-edit="'+esc(y.id)+'">編集</button>'+(!y.source||!Object.hasOwn(cameraProfiles,y.source)?'<button data-camera-delete="'+esc(y.id)+'">削除</button>':'')+'</div>').join('')+'</div>';
 }
 function cameraModeMarkup(mode={sensor:'',codecs:[],resolutions:[]}){
  return '<div class="d-camera-mode"><div class="d-camera-mode-top"><label>Sensor<input class="d-input" data-camera-sensor lang="ja" inputmode="text" data-noggy-japanese="1" placeholder="例：4K 16:9" value="'+esc(mode.sensor)+'"></label><button type="button" data-camera-mode-delete aria-label="組み合わせを削除">削除</button></div><label>Codec<textarea class="d-input" rows="2" data-camera-codecs lang="ja" inputmode="text" data-noggy-japanese="1" placeholder="例：ARRIRAW">'+esc((mode.codecs||[]).join('\n'))+'</textarea></label><label>Resolution<textarea class="d-input" rows="2" data-camera-resolutions lang="ja" inputmode="text" data-noggy-japanese="1" placeholder="例：4K (4096×2304)">'+esc(mode.resolutions.join('\n'))+'</textarea></label></div>'
