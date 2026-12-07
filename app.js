@@ -170,6 +170,7 @@ const codecQualityVariants={
  'ポケシネ6K':{'ProRes':['ProRes 422 HQ','ProRes 422','ProRes 422 LT','ProRes 422 Proxy']},
  'ポケシネ4K':{'ProRes':['ProRes 422 HQ','ProRes 422','ProRes 422 LT','ProRes 422 Proxy']},
  'BURANO':{'XAVC H-I XQ':['XAVC H-I HQ'],'XAVC':['XAVC-I','XAVC-L']},
+ 'GFX ETERNA 55':{'H.265 4:2:2 Long GOP':[720,360,200,100,50].map(v=>'H.265 4:2:2 Long GOP '+v+'Mbps'),'H.265 4:2:2 All-Intra':[720,360].map(v=>'H.265 4:2:2 All-Intra '+v+'Mbps')},
  'DJI Ronin 4D-8K':{'Apple ProRes RAW':['Apple ProRes RAW HQ','Apple ProRes RAW']},
  'DJI Ronin 4D-6K':{'Apple ProRes RAW':['Apple ProRes RAW HQ']}
 };
@@ -249,7 +250,7 @@ const mediaByCamera={
  'Venice 2 6K':axsMedia,'Venice 2 8K':axsMedia,'Venice':['AXS（AXS-R7）','SxS'],
  'BURANO':['CFexpress Type B VPG400','CFexpress Type B VPG200','CFexpress Type B（Non-VPG）'],
  'FX3':fx3Media,'FX6':['CFexpress Type A','SDXC'],'FX5':['CFexpress Type A VPG400','CFexpress Type A VPG200','SDXC V90','SDXC V60','SDXC V30'],'FX9':['XQD'],
- 'GFX ETERNA 55':['CFexpress Type B','SDXC V90','SDXC V60'],
+ 'GFX ETERNA 55':['CFexpress Type B','SDXC V90','SDXC V60','SDXC V30'],
  'DJI Ronin 4D-8K':['DJI PROSSD 1TB','CFexpress 2.0 Type B','USB-C SSD'],
  'DJI Ronin 4D-6K':['DJI PROSSD 1TB','CFexpress 2.0 Type B','USB-C SSD'],
  'ポケシネ6K':['CFast 2.0','SD UHS-II','USB-C外部SSD'],'ポケシネ4K':['CFast 2.0','SD UHS-II','USB-C外部SSD'],'URSA MINI PRO12K':['CFast 2.0','SD UHS-II','USB-C外部SSD','URSA Mini Recorder SSD'],
@@ -322,7 +323,11 @@ function cameraDocumentedMediaAllows(p,media,codec,sensor){
  if(n==='BURANO'&&codec==='X-OCN LT')return media==='CFexpress Type B VPG400';
  // Sony ILME-FX5/FX5B Recommended Memory Cards: X-OCN format, all documented project rates.
  if(n==='FX5'&&/^X-OCN /.test(codec||''))return media==='CFexpress Type A VPG400';
- if(n==='GFX ETERNA 55'&&/^ProRes/.test(codec))return media==='CFexpress Type B';
+ if(n==='GFX ETERNA 55'){
+  if(/^ProRes/.test(codec))return media==='CFexpress Type B';
+  if(/720Mbps$/.test(codec))return ['CFexpress Type B','SDXC V90'].includes(media);
+  if(/360Mbps$/.test(codec))return ['CFexpress Type B','SDXC V90','SDXC V60'].includes(media);
+ }
  if(n.startsWith('DJI Ronin 4D')&&/^Apple ProRes RAW|^ProRes 4444/.test(codec))return media==='DJI PROSSD 1TB';
  if(n==='FX3'&&/^XAVC S-I/.test(codec)&&media==='SDXC V60')return false;
  const table=n==='Venice 2 8K'?venice8Limits:n==='Venice 2 6K'?venice6Limits:null;
