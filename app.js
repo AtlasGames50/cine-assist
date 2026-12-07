@@ -162,6 +162,23 @@ const cameraMediaKey='Media',cameraCodecKey='Recフォーマット',cameraResKey
 const cameraCoreKeys=[cameraSensorKey,cameraCodecKey,cameraResKey];
 const cameraFormatKeys=[...cameraCoreKeys,cameraMediaKey];
 const compactMedia=['CODEX Compact Drive 2TB','CODEX Compact Drive 1TB','CODEX Compact Drive Express 1TB'];
+// RED limits are camera ceilings with qualified media, not card-model or quality guarantees.
+const redFpsCeilings={
+ 'V-RAPTOR 8K':{'8K 17:9':120,'8K 2.4:1':150,'7K 17:9':140,'6K 17:9':160,'6K 2.4:1':200,'5K 17:9':192,'5K 2.4:1':240,'4K 17:9':240,'4K 2.4:1':300,'3K 17:9':320,'3K 2.4:1':400,'2K 17:9':480,'2K 2.4:1':600},
+ 'KOMODO-X 6K':{'6K 17:9':80,'5K 17:9':96,'4K 17:9':120,'2K 17:9':240},
+ 'KOMODO 6K':{'6K 17:9':40,'5K 17:9':48,'4K 17:9':60,'2K 17:9':120}
+};
+// ALEXA 35 Xtreme: native formats, 2TB / 1TB / Express, normal operation only.
+const arriXtremeFpsTable={
+ '4.6K 3:2 Open Gate':[[80,35],[120,80],[120,120,120],[120,90,90],[120,60,60]],
+ '4.6K 16:9':[[95,45],[150,100],[150,150,150],[150,110,110],[150,70,70]],
+ '4K 16:9':[[125,55],[150,125],[150,150,150],[150,135,135],[150,90,90]],
+ '3.8K 16:9':[[140,65],[150,145],[150,150,150],[150,150,150],[150,105,105]],
+ '3.8K 2.39:1':[[190,85],[240,195],[240,240,240],[240,210,210],[240,140,140]],
+ '3.3K 6:5':[[120,55],[120,120],[120,120,120],[120,120,120],[120,90,90]],
+ '2K 16:9 S16':[[330,230],[330,330],[330,330,330],[330,330,330],[330,330,330]],
+ 'HD 16:9 S16':[[330,260],[330,330],[330,330,330],[330,330,330],[330,330,330]]
+};
 const arri35FpsTable=[
  // sensor, resolution, ARRIRAW [2TB,1TB], ProRes [2TB,1TB,Express], XQ override for 1TB/Express
  ['4.6K 3:2 Open Gate','4.6K (4608×3164)',[75,35],[60,60,60]],
@@ -184,6 +201,8 @@ function cameraMediaValues(p,codec=''){
  const n=p.source||p.name;
  if(n==='Alexa35'||n==='Alexa35 Xtreme')return compactMedia.filter((m,i)=>i!==2||!codec||/^ProRes /.test(codec));
  if(n==='Alexa 265')return compactMedia.slice(0,2);
+ if(n==='V-RAPTOR 8K'||n==='KOMODO-X 6K')return ['CFexpress Type B（RED認定）'];
+ if(n==='KOMODO 6K')return ['CFast 2.0（RED認定）'];
  return [];
 }
 function cameraMediaAllows(p,media,codec){
@@ -193,7 +212,18 @@ function cameraMediaAllows(p,media,codec){
 }
 function cameraFpsLimit(p,d){
  const n=p.source||p.name,s=d[cameraSensorKey],c=d[cameraCodecKey],r=d[cameraResKey],i=compactMedia.indexOf(d[cameraMediaKey]);
- if(!s||!c||!r||i<0||!cameraMediaValues(p,c).includes(d[cameraMediaKey]))return null;
+ if(!s||!c||!r||!cameraMediaValues(p,c).includes(d[cameraMediaKey]))return null;
+ if(Object.hasOwn(redFpsCeilings,n)&&c==='REDCODE RAW (R3D)'){
+  const row=officialCameraFormats[n].find(a=>a.sensor===s&&a.codecs.includes(c)&&a.resolutions.includes(r));
+  return row?redFpsCeilings[n][s]??null:null;
+ }
+ if(i<0)return null;
+ if(n==='Alexa35 Xtreme'){
+  const row=officialCameraFormats[n][Object.keys(arriXtremeFpsTable).indexOf(s)];
+  const codecIndex=['ARRIRAW','ARRICORE','ProRes 422 HQ','ProRes 4444','ProRes 4444 XQ'].indexOf(c);
+  if(row?.sensor===s&&row.resolutions.includes(r)&&codecIndex>=0)return arriXtremeFpsTable[s]?.[codecIndex]?.[i]??null;
+  return null;
+ }
  if(n==='Alexa35'){
   const row=arri35FpsTable.find(a=>a[0]===s&&a[1]===r);if(!row)return null;
   if(c==='ARRIRAW')return row[2]?.[i]??null;
@@ -227,7 +257,8 @@ function cameraFpsChoices(p){
 }
 function cameraFpsNote(p){
  const d=state.data,max=cameraFpsLimit(p,d),fps=Number(d.FPS),over=max!==null&&fps>max;
- const msg=max===null?'Max FPS：未確認（対応表・Mediaを確認）':'Max '+max+' fps'+(over?' / 設定値が上限超過':'')+((p.source||p.name)==='Alexa35'&&max>60?'（High Speed / Premiumライセンス必要）':'');
+ const n=p.source||p.name,red=Object.hasOwn(redFpsCeilings,n),xtreme=n==='Alexa35 Xtreme';
+ const msg=max===null?'Max FPS：未確認（対応表・Mediaを確認）':(red?'公称上限 ': 'Max ')+max+' fps'+(over?' / 設定値が上限超過':'')+(red?'（認定メディア・圧縮率・Project FPS条件あり）':'')+(xtreme&&d[cameraCodecKey]==='ARRICORE'?'（通常モード、Sensor Overdrive未反映）':'')+((n==='Alexa35'||xtreme)&&max>60?'（High Speed / Premiumライセンス必要）':'');
  return '<small id="dCameraFpsNote" style="display:block;font-size:11px;color:'+(over?'#c03939':'#626b6b')+'">'+esc(msg)+'</small>';
 }
 function cameraInputLines(value){return cameraListValues(String(value??'').split(/\r?\n/))}
