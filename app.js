@@ -1081,14 +1081,14 @@ function flushCustomView(){
 const listColors=[['デフォルト','#fff','#e4f1f1','#47878b','#a5b7ba'],['ブルー','#edf3fa','#d5e3f3','#a4b9d0','#a4b9d0'],['グリーン','#eef5e9','#dbe8d1','#a9bda0','#a9bda0'],['イエロー','#faf7e7','#eee6c5','#cfc39b','#cfc39b'],['オレンジ','#faf0e6','#efdbc6','#cdb39c','#cdb39c'],['ピンク','#faedf0','#efd7de','#cda9b5','#cda9b5'],['パープル','#f2edf8','#e3d9ef','#b9a9ce','#b9a9ce'],['グレー','#eeeff1','#dfe1e5','#afb4bd','#afb4bd']];
 // Label tints keyed to the existing cut palette. [SETTING background/ink, POSITION background/ink].
 const customLabelPalettes=[
- ['#e4f1ed','#17655d','#e6eef6','#345e8b'],
- ['#dce8f5','#305a86','#d5e3f3','#30577e'],
- ['#e0ecd8','#46643c','#dbe8d1','#405f38'],
- ['#f1eacb','#725a21','#eee6c5','#705a29'],
- ['#f4e2d2','#854e2e','#efdbc6','#764c32'],
- ['#f3dfe6','#864b62','#efd7de','#7d485c'],
- ['#e9e0f3','#695184','#e3d9ef','#614c7e'],
- ['#e2e5e9','#4d5968','#dfe1e5','#485361']
+ ['#cfe6df','#17655d','#d3e2f2','#345e8b'],
+ ['#cadcf1','#284d75','#c2d5ed','#284a70'],
+ ['#cfe1c4','#3b5732','#c7dcbb','#37542e'],
+ ['#e9dfa9','#66501a','#e5d79e','#624d20'],
+ ['#ebd1b8','#744025','#e7c9ae','#68422c'],
+ ['#ebcbd7','#753e53','#e7c1cf','#6c394d'],
+ ['#ddcfea','#594175','#d7c7e8','#503c6f'],
+ ['#d2d8df','#414d5c','#ccd2da','#404b59']
 ];
 function customLabelPaletteStyle(color){
  const p=customLabelPalettes[Number(color||0)]||customLabelPalettes[0];
@@ -1249,8 +1249,8 @@ html body #list .l-custom-table .l-compact-value .l-compact-ink,html body #list 
    No vertical padding or fixed font size; keep 60px rows and existing fitting. */
 #list .l-custom-fit[data-custom-fit="setting"] .l-custom-setting-item>.l-custom-label-ink,
 #list .l-custom-fit[data-custom-fit="position"] .l-custom-position-block>.l-custom-label-ink{display:inline-block;flex:none;box-sizing:content-box;padding:0 .14em;border-radius:.24em;font-weight:600;line-height:inherit}
-#list .l-custom-fit[data-custom-fit="setting"] .l-custom-setting-item>.l-custom-label-ink{background-color:var(--custom-setting-label-bg,#e4f1ed);color:var(--custom-setting-label-ink,#17655d)}
-#list .l-custom-fit[data-custom-fit="position"] .l-custom-position-block>.l-custom-label-ink{background-color:var(--custom-position-label-bg,#e6eef6);color:var(--custom-position-label-ink,#345e8b)}
+#list .l-custom-fit[data-custom-fit="setting"] .l-custom-setting-item>.l-custom-label-ink{background-color:var(--custom-setting-label-bg,#cfe6df);color:var(--custom-setting-label-ink,#17655d)}
+#list .l-custom-fit[data-custom-fit="position"] .l-custom-position-block>.l-custom-label-ink{background-color:var(--custom-position-label-bg,#d3e2f2);color:var(--custom-position-label-ink,#345e8b)}
 #list .l-custom-fit .l-custom-aperture-ink{font-weight:700}
 #list .l-custom-fit .l-custom-nd-ink{font-weight:500}
 
