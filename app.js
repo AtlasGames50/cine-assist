@@ -3131,4 +3131,26 @@ window.NoggyCleanTransient=async()=>{
   }finally{cleanerBusy=false}
 };
 
+async function reloadWithSavedProject(){
+ if(resetting||projectBusy||transferBusy||cleanerBusy)throw Error('保存・転記・整理の処理中は再読み込みできません。');
+ document.activeElement?.blur?.();
+ flushCustomView();
+ for(const id of ['mainMedia','subMedia'])if($(id)?._saveFileView?.()===false)throw Error('作業内容を保存できませんでした。');
+ if(!await saveCommitted())throw Error('撮影データを保存できなかったため、再読み込みを中止しました。クリーナーやプロジェクト保存を利用してください。');
+ location.reload();
+}
+const reloadButton=$('reloadApp');
+if(reloadButton){
+ reloadButton.disabled=false;
+ reloadButton.onclick=async()=>{
+  if(reloadButton.disabled)return;
+  reloadButton.disabled=true;reloadButton.setAttribute('aria-busy','true');
+  const targets=[document.querySelector('main'),$('nav'),...document.querySelectorAll('.project-header-actions > :not(#reloadApp)')].filter(Boolean);
+  const previous=targets.map(el=>el.inert);
+  targets.forEach(el=>el.inert=true);
+  try{await reloadWithSavedProject()}
+  catch(e){targets.forEach((el,i)=>el.inert=previous[i]);reloadButton.disabled=false;reloadButton.removeAttribute('aria-busy');alert(e.message||'再読み込みを中止しました。')}
+ };
+}
+
 })().catch(e=>{console.error('Noggy Assist startup',e);const status=document.getElementById('status');if(status){status.textContent='起動失敗：保存データを読み込めません。';status.dataset.error='true'}alert('保存データの読み込みに失敗しました。データは削除していません。別のタブを閉じ、再読み込みしてください。')});
