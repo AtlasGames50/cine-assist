@@ -1230,6 +1230,10 @@ html body #list .l-custom-table .l-compact-value .l-compact-ink,html body #list 
 #list .l-custom-aligned [data-position-block="pos5"]>.l-custom-label-ink{display:inline-block;min-width:2.1em;flex:none}
 #list .l-custom-fit .l-custom-aligned .l-compact-text:not(.l-custom-label-ink){font-weight:600}
 #list .l-custom-fit .l-custom-aligned .l-custom-label-ink{font-weight:600}
+/* Custom list: distinguish setting and position labels from their recorded values.
+   Direct children only, so START/END markers and other columns are unchanged. */
+#list .l-custom-fit[data-custom-fit="setting"] .l-custom-setting-item>.l-custom-label-ink{color:#08736d;font-weight:600}
+#list .l-custom-fit[data-custom-fit="position"] .l-custom-position-block>.l-custom-label-ink{color:#285ca0;font-weight:600}
 #list .l-custom-fit .l-custom-aperture-ink{font-weight:700}
 #list .l-custom-fit .l-custom-nd-ink{font-weight:500}
 
