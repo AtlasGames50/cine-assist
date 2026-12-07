@@ -286,7 +286,7 @@ const redFpsCeilings={
 // ALEXA 35 Xtreme: native formats, 2TB / 1TB / Express, normal operation only.
 const arriXtremeFpsTable={
  '4.6K 3:2 Open Gate':[[80,35],[120,80],[120,120,120],[120,90,90],[120,60,60]],
- '4.6K 16:9':[[95,45],[150,100],[150,150,150],[150,110,110],[150,70,70]],
+ '4.6K 16:9':[[95,45],[150,100],[150,150,150],[150,110,110],[140,70,70]],
  '4K 16:9':[[125,55],[150,125],[150,150,150],[150,135,135],[150,90,90]],
  '3.8K 16:9':[[140,65],[150,145],[150,150,150],[150,150,150],[150,105,105]],
  '3.8K 2.39:1':[[190,85],[240,195],[240,240,240],[240,210,210],[240,140,140]],
@@ -345,6 +345,8 @@ function cameraPublishedCeiling(p,d){
   const row=officialCameraFormats[n][Object.keys(arriXtremeFpsTable).indexOf(s)];
   const codecIndex=['ARRIRAW','ARRICORE','ProRes 422 HQ','ProRes 4444','ProRes 4444 XQ'].indexOf(c);
   if(row?.sensor===s&&row.resolutions.includes(r)&&codecIndex>=0)return arriXtremeFpsTable[s]?.[codecIndex]?.[i]??null;
+  if(arriProResCodecs.includes(c)&&s==='4K 16:9'&&[fmtUHD,fmtRes('2K',2048,1152),fmtHD].includes(r))return 150;
+  if(arriProResCodecs.includes(c)&&s==='3.3K 6:5'&&r==='3.8K 2.39:1 Ana 2x (3840×1608)')return 120;
   return null;
  }
  if(n==='Alexa35'){
@@ -393,9 +395,10 @@ function cameraFpsChoices(p){
 function cameraFpsNote(p){
  const d=state.data,exact=cameraFpsLimit(p,d),cap=cameraPublishedCeiling(p,d),max=exact??cap,fps=Number(d.FPS),n=p.source||p.name;
  const over=max!==null&&fps>max,discrete=n==='FX3'&&exact!==null&&d.FPS&&!fx3ShootingRates(d).includes(fps);
- const ready=cameraFormatKeys.every(k=>d[k]),msg=!ready?'Sensor・Codec・Resolution・Media・Base FPSを選択':exact!==null?'Max '+exact+' fps':cap!==null?'公称上限 '+cap+' fps（全条件の上限は未確認）':'Max FPS：未確認（FPS候補は参考値）';
- const note=(n==='Alexa35'||n==='Alexa35 Xtreme')&&max>60?' / HFRライセンス必要':n==='FX3'&&exact!==null?' / S&Q、画質設定条件あり':'';
- return '<small id="dCameraFpsNote" style="display:block;font-size:11px;color:'+(over||discrete?'#c03939':'#626b6b')+'">'+esc(msg+note+(over?' / 設定値が上限超過':discrete?' / S&Q候補外':''))+'</small>';
+ const ready=cameraFormatKeys.every(k=>d[k]),invalid=ready&&((baseRatesByCamera[n]&&!cameraBaseValues(p,d).includes(d[cameraBaseKey]))||!cameraMediaAllows(p,d[cameraMediaKey],d[cameraCodecKey],d[cameraSensorKey])||!cameraBaseAllows(p,d[cameraBaseKey],d[cameraSensorKey],d[cameraCodecKey],d[cameraResKey]));
+ const msg=invalid?'登録条件と不一致（実機を確認）':!ready?'Sensor・Codec・Resolution・Media・Base FPSを選択':exact!==null?'Max '+exact+' fps':cap!==null?'公称上限 '+cap+' fps（全条件の上限は未確認・FPS候補は参考）':'Max FPS：未確認（FPS候補は参考値）';
+ const note=(n==='Alexa35'||n==='Alexa35 Xtreme')&&max>60?' / HFRライセンス必要':n==='FX3'&&exact!==null?' / S&Q、画質設定・カード条件あり':'';
+ return '<small id="dCameraFpsNote" style="display:block;font-size:11px;color:'+(over||discrete||invalid?'#c03939':'#626b6b')+'">'+esc(msg+note+(over?' / 設定値が上限超過':discrete?' / S&Q候補外':''))+'</small>';
 }
 function cameraInputLines(value){return cameraListValues(String(value??'').split(/\r?\n/))}
 function cameraRegistrationMarkup(){
@@ -640,7 +643,7 @@ p.innerHTML='<div class="d-title d-project-title"><div class="d-title-name"><h1>
 '<div class="d-land-section d-land-setting">'+heading('CAMERA / カメラ')+'<div class="d-grid two d-camera-fields">'+['カメラ名',cameraSensorKey,'センサーサイズ','Recフォーマット',cameraMediaKey].map(k=>dfield(k,dataDisplayName(k),dselect(k,cameraChoices(k)))).join('')+'</div>'+
 '<div class="d-box d-stops"><div class="d-grid three">'+dfield('Total Stop')+['High','Low'].map(k=>'<div class="d-field"><div class="d-sub">'+k+'</div><output id="d'+k+'">−</output></div>').join('')+'</div><div class="d-grid two" style="margin-top:10px">'+['白飛びまで','黒潰れまで'].map((k,i)=>'<div class="d-field"><div class="d-sub">'+k+'</div><div style="background:white;border-radius:9px;text-align:center;padding:4px"><output id="dRemain'+(i?'L':'H')+'">−</output><small style="font-size:10px;color:#626b6b;display:block"></small></div></div>').join('')+'</div><small id="dStopWarning" hidden style="color:#c03939">最明部・最暗部の測光値を確認してください。</small></div><hr>'+
 heading('EXPOSURE / 撮影設定')+'<div class="d-grid two">'+
-dfield(cameraBaseKey,'Base FPS',dselect(cameraBaseKey,cameraChoices(cameraBaseKey)))+dfield('FPS','FPS',dselect('FPS',cameraFpsChoices(profile))+cameraFpsNote(profile))+dfield('感度 ISO/EI','感度 ISO / EI',((profile.b||[]).length>1?'<div class="d-sub">Base ISO</div>'+dseg('Base ISO',profile.b.map(x=>[x,x]),'__none__'):'')+dselect('感度 ISO/EI',dataOptions['感度 ISO/EI']))+
+dfield(cameraBaseKey,'Base FPS',dselect(cameraBaseKey,cameraChoices(cameraBaseKey))+(cameraChoices(cameraBaseKey).length?'':'<small style="font-size:11px;color:#626b6b">対応表未確認・手入力</small>'))+dfield('FPS','FPS',dselect('FPS',cameraFpsChoices(profile))+cameraFpsNote(profile))+dfield('感度 ISO/EI','感度 ISO / EI',((profile.b||[]).length>1?'<div class="d-sub">Base ISO</div>'+dseg('Base ISO',profile.b.map(x=>[x,x]),'__none__'):'')+dselect('感度 ISO/EI',dataOptions['感度 ISO/EI']))+
 '<div class="d-field">'+dlabel('シャッター')+dseg('シャッター方式',[['Angle','角度'],['Speed','速度']],'Angle')+dselect('シャッター',sh==='Speed'?speedOptions:angleOptions,x=>sh==='Speed'?x:x+'°')+'</div>'+
 '<div class="d-field">'+dlabel('色温度 K','色温度 / Tint')+'<div class="d-grid two">'+dplain('色温度 K','K',dselect('色温度 K',dataOptions['色温度 K'],x=>x+'K'))+dplain('Tint','Tint')+'</div></div>'+
 dfield('絞り T/F','絞り T/F',dselect('絞り T/F',dataOptions['絞り T/F']))+
