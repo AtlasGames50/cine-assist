@@ -1,4 +1,4 @@
-const CACHE='cine-assist-dev-246';
+const CACHE='cine-assist-dev-247';
 const ASSETS=['./','./index.html','./style.css','./app.js','./numeric-ink.js','./flick-keyboard.js','./joyo-dictionary.js','./mozc-dict-00.js','./mozc-dict-01.js','./mozc-dict-02.js','./mozc-dict-03.js','./mozc-dict-04.js','./mozc-dict-05.js','./mozc-dict-06.js','./mozc-dict-07.js','./mozc-dict-08.js','./mozc-dict-09.js','./mozc-dictionary-LICENSE.txt','./names-surnames.js','./names-given-a.js','./names-given-b.js','./manual.html','./manifest.json','./noggy-logo.svg','./noggy-icon-180-v3.png','./noggy-icon-192-v3.png','./noggy-icon-512-v3.png','./factor/index.html','./factor/icon-192.png','./factor/icon-512.png','./factor/manifest.json'];
 const PDF=['https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.mjs','https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.mjs'];
 const url=u=>new URL(u,self.registration.scope).href;
