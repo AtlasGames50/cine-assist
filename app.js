@@ -499,6 +499,104 @@ function cameraFpsNote(p){
  const note=(n==='Alexa35'||n==='Alexa35 Xtreme')&&max>60?' / HFRライセンス必要':n==='FX3'&&exact!==null?' / S&Q、画質設定・カード条件あり':'';
  return '<small id="dCameraFpsNote" style="display:block;font-size:11px;color:'+(over||discrete||invalid?'#c03939':'#626b6b')+'">'+esc(msg+note+(over?' / 設定値が上限超過':discrete?' / 確認済みFPS候補外':''))+'</small>';
 }
+// Estimated real-world recording time, not playback duration or remaining space on a mounted card.
+// Sources: ARRI ALEXA 35 SUP 4.0 pp128–129; CODEX usable capacity;
+// RED V-RAPTOR v1.7 / KOMODO-X v1.0 / KOMODO v1.3 R3D Quality;
+// Blackmagic PYXIS specifications, Storage Rates; Apple ProRes target rates.
+const mediaCapacityKey='Media Capacity GB';
+function fixedMediaCapacity(m){
+ if(/^CODEX Compact Drive (?:Express )?1TB$/.test(m||''))return 960;
+ if(m==='CODEX Compact Drive 2TB')return 1920;
+ if(m==='DJI PROSSD 1TB')return 1000;
+ if(m==='Blackmagic Media Module 8TB')return 8000;
+ return null;
+}
+function mediaCapacityGB(d){
+ const media=d[cameraMediaKey];if(!media)return null;
+ const fixed=fixedMediaCapacity(media);if(fixed!==null)return fixed;
+ const v=Number(d[mediaCapacityKey]);return Number.isFinite(v)&&v>0?v:null;
+}
+function mediaCapacityChoices(d){
+ const m=d[cameraMediaKey]||'';
+ if(m==='RED MINI-MAG 120/240GB')return ['120','240'];
+ if(m==='RED MINI-MAG 480/512/960GB/1TB')return ['480','512','960','1000'];
+ return ['32','64','120','128','160','192','240','256','320','480','512','640','960','1000','1280','1920','2000','4000','8000'];
+}
+const arriRaw24GBh={'4.6K 3:2 Open Gate':2009,'4.6K 16:9':1648,'4K 16:9':1304,'4K 2:1':1160,'3.8K 16:9':1144,'3.3K 6:5':1283,'3K 1:1':1304};
+const arriPro24GBh={'4608×3164':[633,945,1414],'4096×2304':[413,615,918],'4096×2048':[368,547,817],'3840×2160':[364,541,808],'2048×1152':[109,160,236],'3328×2790':[406,605,904],'3072×3072':[413,615,918],'3840×1608':[310,460,686],'3840×1920':[324,482,719]};
+const redRecReference={
+ 'V-RAPTOR 8K':{'8K 17:9':[425,298,186,100],'6K 17:9':[239,168,105,65]},
+ 'KOMODO-X 6K':{'6K 17:9':[239,168,105,65]},
+ 'KOMODO 6K':{'6K 17:9':[280,175,110]}
+};
+const pyxis6Rates={
+ '6048×4032':[370,223,140,94,[278,555],[186,444],[124,318],[75,186]],
+ '4832×4032':[297,179,112,75,[223,445],[149,356],[100,255],[60,149]],
+ '6048×3408':[313,188,118,79,[235,469],[157,375],[104,268],[63,157]],
+ '6048×3200':[295,177,111,75,[221,441],[148,353],[99,253],[60,148]],
+ '6048×2520':[233,140,88,59,[175,348],[117,279],[78,199],[47,117]],
+ '4096×3072':[192,116,73,49,[145,288],[97,231],[65,165],[39,97]],
+ '4096×2304':[144,87,55,37,[108,216],[73,173],[49,124],[30,73]],
+ '4096×2160':[136,82,52,35,[102,203],[69,163],[46,117],[28,69]],
+ '2112×1184':[40,24,16,11,[30,59],[21,48],[14,34],[9,21]],
+ '1920×1080':[33,20,13,9,[25,49],[17,40],[12,29],[8,17]]
+};
+const pyxis12Rates={
+ '12288×8040':{'3:1':1194,'8:1':448,'12:1':299,'18:1':199,Q0:[398,1433],Q1:[326,796],Q3:[179,448],Q5:[120,358]},
+ '9408×6264':{'3:1':714,'8:1':268,'12:1':179,'18:1':119,Q0:[238,857],Q1:[195,476],Q3:[107,268],Q5:[72,214]},
+ '8192×5360':{'3:1':533,'5:1':320,'8:1':200,'12:1':133,Q0:[320,639],Q1:[228,533],Q3:[133,400],Q5:[100,266]},
+ '4096×2680':{'3:1':135,'4:1':101,'5:1':81,'6:1':68,Q0:[202,336],Q1:[135,311],Q3:[101,238],Q5:[81,202]}
+};
+// Correct PYXIS 12K compression ratios for scaled 8K and 4K modes per recording formats table.
+officialCameraFormats.PYXIS12K=officialCameraFormats.PYXIS12K.map(row=>{
+ const ratios=/^8K /.test(row.sensor)?['3:1','5:1','8:1','12:1']:/^4K /.test(row.sensor)?['3:1','4:1','5:1','6:1']:['3:1','8:1','12:1','18:1'];
+ return {...row,codecs:[...ratios,'Q0','Q1','Q3','Q5'].map(q=>'Blackmagic RAW '+q)};
+});
+function recordingDataRate(p,d){
+ const n=p.source||p.name||'',s=d[cameraSensorKey],codec=d[cameraCodecKey]||'',res=d[cameraResKey]||'',fps=Number(d.FPS),base=Number(d[cameraBaseKey]);
+ if(!s||!codec||!res||!Number.isFinite(fps)||fps<=0)return null;
+ // Never calculate a registered-invalid combination as supported.
+ if(!cameraSensorModes(p).some(m=>m.sensor===s&&m.codecs.includes(codec)&&m.resolutions.includes(res)))return null;
+ if(!cameraMediaAllows(p,d[cameraMediaKey],codec,s)||!cameraBaseAllows(p,d[cameraBaseKey],s,codec,res))return null;
+ const max=cameraFpsLimit(p,d);if(max!==null&&fps>max)return null;
+ const px=res.match(/(\d+)\s*[×x]\s*(\d+)/),key=px?px[1]+'×'+px[2]:'',q=codec.split(' ').at(-1);
+ const rate=(v,scale=1,source='',kind='estimate')=>v==null?null:{lo:(Array.isArray(v)?v[0]:v)*scale,hi:(Array.isArray(v)?v[1]:v)*scale,source,kind};
+ if(n==='Alexa35'){
+  if(codec==='ARRIRAW')return rate(arriRaw24GBh[s],1000/3600*fps/24,'ARRI SUP 4.0 pp.128–129');
+  const i=['ProRes 422 HQ','ProRes 4444','ProRes 4444 XQ'].indexOf(codec),v=arriPro24GBh[key]?.[i];
+  if(v)return rate(v,1000/3600*fps/24,'ARRI SUP 4.0 pp.128–129');
+ }
+ if(redRecReference[n]&&isR3dCodec(codec)){
+  const v=redRecReference[n][s]?.[['HQ','MQ','LQ','ELQ'].indexOf(q)];
+  if(v)return rate(v,fps/(n==='KOMODO 6K'?23.976:24),'RED R3D Quality');
+  return null;
+ }
+ if(n==='PYXIS6K'&&isBrawCodec(codec))return rate(pyxis6Rates[key]?.[['3:1','5:1','8:1','12:1','Q0','Q1','Q3','Q5'].indexOf(q)],fps/30,'Blackmagic PYXIS 6K Storage Rates');
+ if(n==='PYXIS12K'&&/^Blackmagic RAW /.test(codec))return rate(pyxis12Rates[key]?.[q],fps/24,'Blackmagic PYXIS 12K Storage Rates');
+ // Only explicit bitrates at their project rate: off-speed bitrate relation not assumed.
+ const bit=codec.match(/(\d+)Mbps$/);if(bit&&base>0&&Math.abs(fps-base)<.03)return rate(Number(bit[1])/8,1,'選択したビットレート');
+ // ProRes target bitrate scaled from Apple's 1920x1080 29.97 fps values.
+ // This is a planning estimate, not a measured camera-specific rate.
+ const pro={'ProRes 4444 XQ':500,'ProRes 4444':330,'ProRes 422 HQ':220,'ProRes 422':147,'ProRes 422 LT':102,'ProRes 422 Proxy':45}[codec];
+ if(pro&&px)return rate(pro/8,Number(px[1])*Number(px[2])/(1920*1080)*fps/29.97,'Apple ProRes target bitrate','generic');
+ return null;
+}
+function recordingDuration(p,d){
+ const gb=mediaCapacityGB(d),r=recordingDataRate(p,d);
+ if(!gb||!r||!(r.lo>0&&r.hi>=r.lo))return null;
+ return {short:gb*1000/r.hi/60,long:gb*1000/r.lo/60,...r};
+}
+function recordingMinutes(m){return m<1?(m*60<1?'1秒未満':Math.floor(m*60)+'秒'):Math.floor(m)+'分'}
+function cameraRecMarkup(p){
+ const d=state.data,media=d[cameraMediaKey],v=recordingDuration(p,d),gb=mediaCapacityGB(d),fixed=fixedMediaCapacity(media);
+ const txt=v?'約 '+recordingMinutes(v.short)+(Math.floor(v.short)!==Math.floor(v.long)?'〜'+recordingMinutes(v.long):''):!media?'—':!gb?'容量を選択':!d.FPS?'FPSを選択':'未確認';
+ const sub=v?(v.kind==='generic'?'ProRes目安':'空メディア・概算')+' / '+(Math.abs(v.hi-v.lo)<.01?Math.round(v.hi):Math.round(v.lo)+'〜'+Math.round(v.hi))+' MB/s':'';
+ return '<div class="d-field"><div class="d-sub">Rec Time</div><div style="min-height:36px;display:flex;align-items:center;justify-content:center;background:var(--surface,transparent);border:1px solid #9bbabb;border-radius:8px;padding:4px;color:inherit;font-size:16px;font-weight:600;text-align:center" title="'+esc(v?.source||'')+'">'+esc(txt)+'</div>'+(sub?'<small style="display:block;font-size:10px;line-height:1.2;color:inherit;opacity:.75">'+esc(sub)+'</small>':'')+'</div>';
+}
+function cameraMediaMarkup(p){
+ const media=state.data[cameraMediaKey],fixed=fixedMediaCapacity(media);
+ return dfield(cameraMediaKey,'Media',dselect(cameraMediaKey,cameraChoices(cameraMediaKey))+(media?(fixed!==null?'<small style="display:block;font-size:10px;opacity:.75">計算容量 '+fixed+' GB</small>':'<div style="margin-top:4px"><div class="d-sub">容量（GB）</div>'+dselect(mediaCapacityKey,mediaCapacityChoices(state.data),x=>x+' GB')+'</div>'):''));
+}
 function cameraInputLines(value){return cameraListValues(String(value??'').split(/\r?\n/))}
 function cameraRegistrationMarkup(){
  const x=cameraDraft||{name:'',sensor:[],s:[],r:[],modes:[]},modes=cameraSensorModes(x),unused=cameraListValues(x.r).filter(c=>!modes.some(m=>m.codecs.includes(c)));
@@ -510,7 +608,7 @@ function cameraModeMarkup(mode={sensor:'',codecs:[],resolutions:[]}){
 function readCameraModes(container){
  const map=new Map();for(const row of container.querySelectorAll('.d-camera-mode')){const sensor=row.querySelector('[data-camera-sensor]').value.trim(),codecs=cameraInputLines(row.querySelector('[data-camera-codecs]').value),resolutions=cameraInputLines(row.querySelector('[data-camera-resolutions]').value);if(!sensor&&!codecs.length&&!resolutions.length)continue;const key=JSON.stringify([sensor,[...codecs].sort()]);const previous=map.get(key);map.set(key,{sensor,codecs,resolutions:cameraListValues([...(previous?.resolutions||[]),...resolutions])})}return [...map.values()]
 }
-function cameraSetFormat(k,value){if(value)state.data[k]=value;else delete state.data[k];manualFields.delete(k);manualEditing.delete(k);manualOriginal.delete(k)}
+function cameraSetFormat(k,value){if(k===cameraMediaKey&&state.data[k]!==value){delete state.data[mediaCapacityKey];manualFields.delete(mediaCapacityKey)}if(value)state.data[k]=value;else delete state.data[k];manualFields.delete(k);manualEditing.delete(k);manualOriginal.delete(k)}
 function changeCameraFormat(changed){
  const p=cameraProfile(),d=state.data;if(!p.id)return;
  if(d[changed]&&manualFields.has(changed))return;
@@ -522,7 +620,7 @@ function changeCameraFormat(changed){
   if(k===changed||opts.includes(d[k]))accepted[k]=d[k];else cameraSetFormat(k,'');
  }
 }
-function changeCamera(){for(let k of [cameraSensorKey,'センサーサイズ','Recフォーマット',cameraMediaKey,cameraBaseKey,'Base ISO','感度 ISO/EI','Total Stop','最明部比率','最暗部比率']){delete state.data[k];manualFields.delete(k)}let p=cameraProfile();if(p.b?.length===1)state.data['Base ISO']=p.b[0];if(p.h!==undefined&&p.l!==undefined)state.data['Total Stop']=String(p.h+p.l);else if(p.t)state.data['Total Stop']=String(p.t)}
+function changeCamera(){for(let k of [cameraSensorKey,'センサーサイズ','Recフォーマット',cameraMediaKey,mediaCapacityKey,cameraBaseKey,'Base ISO','感度 ISO/EI','Total Stop','最明部比率','最暗部比率']){delete state.data[k];manualFields.delete(k)}let p=cameraProfile();if(p.b?.length===1)state.data['Base ISO']=p.b[0];if(p.h!==undefined&&p.l!==undefined)state.data['Total Stop']=String(p.h+p.l);else if(p.t)state.data['Total Stop']=String(p.t)}
 function calcStops(d,p){let b=Number(d['Base ISO']||(p.b?.length===1?p.b[0]:NaN)),ei=Number(d['感度 ISO/EI']),t=Number(d['Total Stop']),delta=Math.log2(ei/b);let range=p.eiRanges?.[String(b)]||(!p.eiRanges?[160,p.h===7.4?3200:6400]:null);let ok=!!range&&ei>=range[0]&&ei<=range[1]&&Number.isFinite(p.h)&&Number.isFinite(p.l)&&Math.abs(t-p.h-p.l)<.01&&Number.isFinite(delta)&&p.h+delta>=0&&p.l-delta>=0;let h=ok?p.h+delta:NaN,l=ok?p.l-delta:NaN;let a=Math.log2(ratioNumber(d['最明部比率'])),z=Math.log2(ratioNumber(d['最暗部比率']));let ordered=!(Number.isFinite(a)&&Number.isFinite(z)&&a<z);return {h,l,rh:ordered?h-a:NaN,rl:ordered?l+z:NaN,ordered}}
 function stopText(v,sign=''){return Number.isFinite(v)?sign+v.toFixed(1):''}
 function remainText(v,i){return !Number.isFinite(v)?'':v<0?Math.abs(v).toFixed(1)+'段超過':v===0?'記録限界に到達':v.toFixed(1)+(i===0?'段開けると残らない':'段閉めると残らない')}
@@ -580,7 +678,7 @@ function sheetLabelStyle(style,text){
 
 function dval(k,f=''){return state.data[k]??f}
 function dlabel(k,n=k,extra=''){return '<div class="d-label"><label><input type="checkbox" data-dkeep="'+esc(k)+'" '+(state.keep[k]?'checked':'')+'><span>'+esc(n)+'</span></label>'+extra+'</div>'}
-function dNumeric(k){if(k===cameraBaseKey)return true;let base=k.replace(/^END /,'');return /^(Kh cm|Lh cm|Tilt °|Roll °|FPS|感度 ISO\/EI|シャッター|絞り T\/F|ND|mm数|mm数\/Z値|色温度 K|Tint|距離|Total Stop)$/.test(base)||/ (K|Tint)$/.test(base)||base.endsWith('比率')}
+function dNumeric(k){if(k===cameraBaseKey||k===mediaCapacityKey)return true;let base=k.replace(/^END /,'');return /^(Kh cm|Lh cm|Tilt °|Roll °|FPS|感度 ISO\/EI|シャッター|絞り T\/F|ND|mm数|mm数\/Z値|色温度 K|Tint|距離|Total Stop)$/.test(base)||/ (K|Tint)$/.test(base)||base.endsWith('比率')}
 function dSigned(k){return /(?:^| )Tint$|^(?:END )?(?:Tilt|Roll) °$/.test(k)}
 function feetNotation(v){v=String(v??'').trim();if(!v||v==='−')return v;let m=v.match(/^(\d+)(?:[.,'′](\d{1,2})["″]?)?(?:\s*ft)?$/i);if(!m)return v;return m[1]+"'"+(m[2]===undefined?'0':String(Number(m[2])))+'"';}
 function feetValid(v){v=String(v??'').trim();if(!v)return true;let m=feetNotation(v).match(/^(\d+)'(\d{1,2})"$/);return !!m&&Number(m[2])<=11}
@@ -603,7 +701,7 @@ function ratioNumber(v){if(v==='N')return 1;if(!v)return NaN;let p=String(v).rep
 function ratioLabel(v){return v==='N'||v.includes('/')?v:v+'×'}
 function lightCard(n){let k=n+'比率',v=String(dval(k)),num=ratioNumber(v),delta=num>0?Math.log2(num):NaN,ds=Number.isFinite(delta)?(delta>0?'+':'')+Number(delta.toFixed(2))+'段':'',a=ratios,menu=ratioOpen===n?'<div class="d-ratio-menu" data-ratio-menu="'+esc(n)+'">'+a.map(x=>'<button type="button" data-ratio="'+esc(n)+'" data-value="'+esc(x)+'" '+(x==='N'?'data-neutral="1"':'')+' class="'+(v===x?'chosen':'')+'">'+esc(ratioLabel(x))+'</button>').join('')+'<button type="button" data-ratio="'+esc(n)+'" data-value="__manual__">手入力</button><button type="button" data-ratio="'+esc(n)+'" data-value="">未入力に戻す</button></div>':'';
 return '<div class="d-box d-light">'+dlabel(n,n,'<span class="d-stop" data-stop="'+esc(n)+'">'+esc(ds)+'</span>')+'<button type="button" class="d-ratio-button" data-ratio-open="'+esc(n)+'"><span>'+esc(v?dManualLabel(k,v):'')+'</span><span>⌄</span></button>'+menu+(manualEditing.has(k)?dManualEditor(k,'比率を入力'):'')+(extremes.includes(n)?'':'<div class="d-grid two">'+dplain(n+' K','色温度',dselect(n+' K',dataOptions['色温度 K'],x=>x+'K'))+dplain(n+' Tint','Tint')+'</div>')+'</div>'}
-function dataGroups(){let g={'色温度 K':['色温度 K','Tint'],'シャッター':['シャッター','シャッター方式'],'レンズ名':['レンズ名','レンズ種別','レンズ登録ID'],'mm数':['mm数','END mm数/Z値','mm数/Z値','mm数 mode'],'距離':['距離','END 距離','距離単位','距離 mode']};for(let k of ['Kh cm','Lh cm','Tilt °','Roll °'])g[k]=[k,'END '+k,k+' mode'];g['感度 ISO/EI']=['感度 ISO/EI','Base ISO'];for(let n of allLights)g[n]=extremes.includes(n)?[n+'比率']:[n+'比率',n+' K',n+' Tint'];return g}
+function dataGroups(){let g={'色温度 K':['色温度 K','Tint'],'シャッター':['シャッター','シャッター方式'],'レンズ名':['レンズ名','レンズ種別','レンズ登録ID'],'mm数':['mm数','END mm数/Z値','mm数/Z値','mm数 mode'],'距離':['距離','END 距離','距離単位','距離 mode']};for(let k of ['Kh cm','Lh cm','Tilt °','Roll °'])g[k]=[k,'END '+k,k+' mode'];g['感度 ISO/EI']=['感度 ISO/EI','Base ISO'];g[cameraMediaKey]=[cameraMediaKey,mediaCapacityKey];for(let n of allLights)g[n]=extremes.includes(n)?[n+'比率']:[n+'比率',n+' K',n+' Tint'];return g}
 function migrateKeep(){let g=dataGroups();for(let [k,ks] of Object.entries(g))if(state.keep[k]===undefined&&ks.some(x=>state.keep[x]))state.keep[k]=true}
 
 const keepPresetKey='noggy.data.keep-presets.v1';
@@ -739,7 +837,7 @@ if(lens?.type==='Zoom')focalChoices=[...new Set([String(lens.min),String(lens.ma
 let mmInput=k=>z||!focalChoices.length?din(k):dselect(k,focalChoices,x=>dManualLabel(k,x));
 p.innerHTML='<div class="d-title d-project-title"><div class="d-title-name"><h1>CAMERA DATA</h1></div><div class="d-project-info"><label>案件名<input id="dProjectName" class="d-input" lang="ja" inputmode="text" data-noggy-japanese="1" aria-label="案件名" placeholder="案件名" value="'+esc(editProjectName())+'"></label><label>撮影日<input id="dShootDate" class="d-input" aria-label="撮影日" type="date" value="'+esc(editShootDate())+'"></label></div><div class="d-title-actions"><button id="resetData">↶ リセット</button><button id="keepPresets">プリセット</button><button id="presets">☷ '+(presetOpen?'閉じる':'編集')+'</button></div></div>'+reeditBanner()+presetPanel+
 '<div class="d-box d-grid three">'+['Cut#','Take','バミリNo.'].map(k=>dfield(k)).join('')+'</div>'+
-'<div class="d-land-section d-land-setting">'+heading('CAMERA / カメラ')+'<div class="d-grid two d-camera-fields">'+['カメラ名',cameraSensorKey,'センサーサイズ','Recフォーマット',cameraMediaKey].map(k=>dfield(k,dataDisplayName(k),dselect(k,cameraChoices(k)))).join('')+'</div>'+
+'<div class="d-land-section d-land-setting">'+heading('CAMERA / カメラ')+'<div class="d-grid two d-camera-fields">'+['カメラ名',cameraSensorKey,'センサーサイズ','Recフォーマット'].map(k=>dfield(k,dataDisplayName(k),dselect(k,cameraChoices(k)))).join('')+cameraMediaMarkup(profile)+cameraRecMarkup(profile)+'</div>'+
 '<div class="d-box d-stops"><div class="d-grid three">'+dfield('Total Stop')+['High','Low'].map(k=>'<div class="d-field"><div class="d-sub">'+k+'</div><output id="d'+k+'">−</output></div>').join('')+'</div><div class="d-grid two" style="margin-top:10px">'+['白飛びまで','黒潰れまで'].map((k,i)=>'<div class="d-field"><div class="d-sub">'+k+'</div><div style="background:white;border-radius:9px;text-align:center;padding:4px"><output id="dRemain'+(i?'L':'H')+'">−</output><small style="font-size:10px;color:#626b6b;display:block"></small></div></div>').join('')+'</div><small id="dStopWarning" hidden style="color:#c03939">最明部・最暗部の測光値を確認してください。</small></div><hr>'+
 heading('EXPOSURE / 撮影設定')+'<div class="d-grid two">'+
 dfield(cameraBaseKey,'Base FPS',dselect(cameraBaseKey,cameraChoices(cameraBaseKey))+(cameraChoices(cameraBaseKey).length?'':'<small style="font-size:11px;color:#626b6b">対応表未確認・手入力</small>'))+dfield('FPS','FPS',dselect('FPS',cameraFpsChoices(profile))+cameraFpsNote(profile))+dfield('感度 ISO/EI','感度 ISO / EI',((profile.b||[]).length>1?'<div class="d-sub">Base ISO</div>'+dseg('Base ISO',profile.b.map(x=>[x,x]),'__none__'):'')+dselect('感度 ISO/EI',dataOptions['感度 ISO/EI']))+
@@ -764,10 +862,10 @@ p.querySelectorAll('input[data-dfield]').forEach(e=>{if(!isFeetField(e.dataset.d
 p.querySelectorAll('[data-sign]').forEach(b=>b.onclick=()=>{let e=Array.from(p.querySelectorAll('[data-dfield]')).find(x=>x.dataset.dfield===b.dataset.sign);if(!e)return;b.textContent=b.textContent==='-'?'+':'-';b.setAttribute('aria-pressed',String(b.textContent==='-'));e.dispatchEvent(new Event('input',{bubbles:true}))});
 p.querySelectorAll('[data-dkeep]').forEach(e=>e.onchange=()=>{let k=e.dataset.dkeep;state.keep[k]=e.checked;for(let x of dataGroups()[k]||[])state.keep[x]=e.checked;save()});
 function beginManual(k,fromInk=false){manualOriginal.set(k,String(dval(k)));manualFields.add(k);manualEditing.add(k);save();renderData();if(fromInk)return;const input=Array.from(p.querySelectorAll('[data-dfield]')).find(x=>x.dataset.dfield===k);if(!input)return;if(dNumeric(k)){if(window.NoggyNumericInput?.open(input))return}else if(window.NoggyTextInput?.focus(input,true))return;input.focus()}
-function finishManual(k,editor){if(!manualEditing.has(k))return;manualEditing.delete(k);let v=String(dval(k)).trim(),original=manualOriginal.get(k);manualOriginal.delete(k);if(k==='ND'&&/^0(?:\.0+)?$/.test(v))v='';state.data[k]=v;if(!v)manualFields.delete(k);let sel=Array.from(p.querySelectorAll('[data-dselect]')).find(x=>x.dataset.dselect===k);if(sel){let opt=Array.from(sel.options).find(x=>x.value==='__current_manual__');if(v){if(!opt){opt=document.createElement('option');opt.value='__current_manual__';sel.insertBefore(opt,Array.from(sel.options).find(x=>x.value==='__manual__'))}opt.textContent=dManualLabel(k,v);sel.value='__current_manual__'}else{opt?.remove();sel.value='__clear__'}}if(sel){let option=Array.from(sel.options).find(x=>x.value==='__manual__');if(option)option.textContent='手入力'}if(k.endsWith('比率')){let n=k.slice(0,-2),button=Array.from(p.querySelectorAll('[data-ratio-open]')).find(x=>x.dataset.ratioOpen===n);if(button)button.firstElementChild.textContent=v?dManualLabel(k,v):'−'}if(editor)editor.remove();if(k==='カメラ名'&&v!==original){changeCamera();save();renderData()}else if(cameraFormatKeys.includes(k)){if(v!==original)changeCameraFormat(k);save();renderData()}else if(k==='レンズ名'||k==='FPS'){save();renderData()}else{save();updateStops()}}
+function finishManual(k,editor){if(!manualEditing.has(k))return;manualEditing.delete(k);let v=String(dval(k)).trim(),original=manualOriginal.get(k);manualOriginal.delete(k);if(k==='ND'&&/^0(?:\.0+)?$/.test(v))v='';state.data[k]=v;if(!v)manualFields.delete(k);let sel=Array.from(p.querySelectorAll('[data-dselect]')).find(x=>x.dataset.dselect===k);if(sel){let opt=Array.from(sel.options).find(x=>x.value==='__current_manual__');if(v){if(!opt){opt=document.createElement('option');opt.value='__current_manual__';sel.insertBefore(opt,Array.from(sel.options).find(x=>x.value==='__manual__'))}opt.textContent=dManualLabel(k,v);sel.value='__current_manual__'}else{opt?.remove();sel.value='__clear__'}}if(sel){let option=Array.from(sel.options).find(x=>x.value==='__manual__');if(option)option.textContent='手入力'}if(k.endsWith('比率')){let n=k.slice(0,-2),button=Array.from(p.querySelectorAll('[data-ratio-open]')).find(x=>x.dataset.ratioOpen===n);if(button)button.firstElementChild.textContent=v?dManualLabel(k,v):'−'}if(editor)editor.remove();if(k==='カメラ名'&&v!==original){changeCamera();save();renderData()}else if(cameraFormatKeys.includes(k)){if(v!==original)changeCameraFormat(k);save();renderData()}else if(k==='レンズ名'||k==='FPS'||k===mediaCapacityKey){save();renderData()}else{save();updateStops()}}
 p.querySelectorAll('[data-manual-editor]').forEach(editor=>{let input=editor.querySelector('input'),k=editor.dataset.manualEditor;if(!input)return;input.setAttribute('enterkeyhint','done');input.addEventListener('blur',()=>finishManual(k,editor));input.addEventListener('noggy-ink-commit',()=>finishManual(k,editor));input.addEventListener('noggy-text-commit',()=>finishManual(k,editor));input.addEventListener('noggy-text-cancel',()=>finishManual(k,editor));input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();input.blur()}})});
 $('dLensSelect').onchange=e=>{const v=e.target.value;if(v==='manual'){selectLegacyLens('');beginManual('レンズ名');return}if(v.startsWith('lens:')){const x=lensProfiles().find(x=>x.id===v.slice(5));if(x)selectLensProfile(x)}else selectLegacyLens(v==='clear'?'':e.target.selectedOptions[0]?.dataset.lensName||'');save();renderData()};
-p.querySelectorAll('[data-dselect]').forEach(e=>e.onchange=event=>{let k=e.dataset.dselect;if(e.value==='__manual__'){beginManual(k,event?.detail?.noggyInk===true);return}if(e.value==='__current_manual__')return;manualEditing.delete(k);manualOriginal.delete(k);manualFields.delete(k);state.data[k]=e.value==='__clear__'?'':e.value;if(k==='カメラ名')changeCamera();if(cameraFormatKeys.includes(k))changeCameraFormat(k);if(['感度 ISO/EI','FPS','シャッター','絞り T/F','ND','フィルター 1','フィルター 2'].includes(k)){clearMeasurements()}save();renderData()});
+p.querySelectorAll('[data-dselect]').forEach(e=>e.onchange=event=>{let k=e.dataset.dselect;if(e.value==='__manual__'){beginManual(k,event?.detail?.noggyInk===true);return}if(e.value==='__current_manual__')return;manualEditing.delete(k);manualOriginal.delete(k);manualFields.delete(k);state.data[k]=e.value==='__clear__'?'':e.value;if(k==='カメラ名')changeCamera();if(k===cameraMediaKey){delete state.data[mediaCapacityKey];manualFields.delete(mediaCapacityKey)}if(cameraFormatKeys.includes(k))changeCameraFormat(k);if(['感度 ISO/EI','FPS','シャッター','絞り T/F','ND','フィルター 1','フィルター 2'].includes(k)){clearMeasurements()}save();renderData()});
 p.querySelectorAll('[data-dseg]').forEach(e=>e.onclick=()=>{let k=e.dataset.dseg,v=e.dataset.value;if(dval(k)===v)return;state.data[k]=v;if(['Base ISO','シャッター方式'].includes(k))clearMeasurements();if(k==='シャッター方式'){delete state.data['シャッター'];manualFields.delete('シャッター')}if(k==='レンズ種別'&&v==='単玉'){state.data['mm数/Z値']='mm数';state.data['mm数 mode']='FIX';delete state.data['END mm数/Z値']}if(k==='mm数/Z値'){if(!selectedLens()&&v==='Z値')state.data['レンズ種別']='Zoom';delete state.data['mm数'];delete state.data['END mm数/Z値'];manualFields.delete('mm数');manualFields.delete('END mm数/Z値')}if(k==='距離単位'){delete state.data['距離'];delete state.data['END 距離']}save();renderData()});
 p.querySelectorAll('[data-dmode]').forEach(e=>e.onchange=()=>{let k=e.dataset.dmode;state.data[k+' mode']=e.value;if(k==='mm数'&&!selectedLens()&&e.value==='MOVE')state.data['レンズ種別']='Zoom';if(e.value==='FIX')delete state.data[k==='mm数'?'END mm数/Z値':'END '+k];save();renderData()});
 p.querySelectorAll('[data-ratio-open]').forEach(e=>e.onclick=()=>{ratioOpen=ratioOpen===e.dataset.ratioOpen?'':e.dataset.ratioOpen;renderData();let menu=p.querySelector('[data-ratio-menu]');if(menu){let n=menu.querySelector('[data-neutral]');menu.scrollTop=n.getBoundingClientRect().top-menu.getBoundingClientRect().top+menu.scrollTop-menu.clientHeight/2+n.offsetHeight/2}});
