@@ -1284,8 +1284,8 @@ html body #list .l-custom-table .l-compact-value .l-compact-ink,html body #list 
 #list .l-custom-position-values .l-custom-shortline{justify-content:flex-start}
 #list .l-custom-shortline>.l-custom-label-ink{display:inline-block;min-width:.72em;text-align:left}
 #list .l-custom-fit[data-custom-fit="lens"] .l-custom-inner{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:1px}
-#list .l-custom-lens-name{font-weight:500;white-space:nowrap!important;overflow:hidden;max-width:100%;flex:none;text-align:center}
-#list .l-custom-fit .l-custom-lens-name .l-compact-text{display:inline-block;white-space:nowrap!important;overflow-wrap:normal;word-break:normal;color:#56757c;font-weight:500}
+#list .l-custom-lens-name{font-weight:500;white-space:nowrap!important;overflow:visible;max-width:100%;flex:none;text-align:center}
+#list .l-custom-fit .l-custom-lens-name .l-compact-text{display:inline-block;white-space:nowrap!important;overflow-wrap:normal;word-break:normal;max-width:none;text-overflow:clip;overflow:visible;font-weight:600}
 #list .l-custom-focal-values{display:flex;flex-direction:column;align-items:flex-start;width:max-content;max-width:none;flex:none;gap:0;white-space:nowrap;line-height:1.13}
 #list .l-custom-fit .l-custom-focal-values .l-compact-text:not(.l-custom-label-ink){font-weight:650}
 #list .l-custom-fit .l-custom-wrap{white-space:pre-wrap;overflow-wrap:anywhere}
@@ -1335,6 +1335,8 @@ html body #list .l-custom-table .l-compact-value .l-compact-ink,html body #list 
 #list .l-custom-fit .l-custom-filter-entry .l-compact-text{display:inline-block;white-space:nowrap;font-weight:600;flex:none;line-height:inherit;text-align:left}
 #list .l-custom-fit .l-custom-filter-entry .l-custom-label-ink{font-size:.82em;color:#526e78;font-weight:600}
 #list .l-custom-converter-entry{flex-direction:column;align-items:flex-start;gap:0}
+#list .l-custom-fit .l-custom-lens-name .l-custom-lens-label,#list .l-custom-fit .l-custom-filter-entry>.l-custom-label-ink{background-color:var(--custom-setting-label-bg,#cfe6df);color:var(--custom-setting-label-ink,#17655d);border-radius:.24em;box-sizing:border-box;padding:0 .14em;line-height:1.05;font-weight:600}
+#list .l-custom-fit .l-custom-converter-entry>.l-custom-label-ink{background-color:var(--custom-position-label-bg,#d3e2f2);color:var(--custom-position-label-ink,#345e8b)}
 
 
 /* Equal-sized mode buttons; custom list reserves vertical space for cuts. */
@@ -1473,16 +1475,8 @@ function customLayout(keys){
 const customBlank=v=>String(displayBlank(v)??'').trim();
 function customMotion(d,key,unit){const start=customBlank(lPosVal(d,key,unit)),end=customBlank(lPosVal(d,key,unit,true));const move=key==='mm数'&&d['レンズ種別']==='単玉'?false:d[key+' mode']!=='FIX'&&(d[key+' mode']==='MOVE'||!!end);return {start,end:move?end:'',move}}
 function customLensValues(d){
- let name=customBlank(lVal(d,'レンズ名'));const m=customMotion(d,'mm数','mm'),fullName=name;
- // Match an actual focal-length token, not a substring (50mm != 150mm).
- // A zoom range does not mean the current focal length is already shown.
- const normalize=s=>String(s).normalize('NFKC').toLowerCase();
- const focal=normalize(m.start).match(/^(\d+(?:\.\d+)?)\s*mm$/);
- const named=Array.from(normalize(name).matchAll(/(?:^|[^\d.])(\d+(?:\.\d+)?)\s*mm(?![a-z])/g)).map(x=>Number(x[1]));
- const zoomRange=/\d+(?:\.\d+)?\s*[-–—~〜～]\s*\d+(?:\.\d+)?\s*mm/i.test(normalize(name));
- const redundant=!m.move&&d['レンズ種別']!=='Zoom'&&!zoomRange&&focal&&named.includes(Number(focal[1]));
- if(redundant){name=name.replace(/(^|[^0-9０-９.．])([0-9０-９]+(?:[.．][0-9０-９]+)?)\s*[mｍＭM]{2}(?![a-zA-Z])/g,(all,prefix,num)=>Number(normalize(num))===Number(focal[1])?prefix:all).replace(/\s{2,}/g,' ').trim().replace(/^[\s/|・:]+|[\s/|・:]+$/g,'').trim();if(normalize(name)===normalize(fullName))return {name:fullName,fullName,start:'',end:m.end,move:m.move}}
- return {name,fullName,start:m.start,end:m.end,move:m.move}
+ const fullName=customBlank(lVal(d,'レンズ名')),m=customMotion(d,'mm数','mm');
+ return {name:fullName,fullName,start:m.start,end:m.end,move:m.move}
 }
 function customInk(v,cls=''){return '<span class="l-compact-text'+(cls?' '+cls:'')+'">'+esc(v)+'</span>'}
 function customLabel(v){return customInk(v,'l-custom-label-ink')}
@@ -1491,7 +1485,7 @@ function customLensMarkup(d){
  const m=customLensValues(d),lines=[];
  if(m.move){if(m.start)lines.push('<div class="l-custom-shortline">'+customLabel('S')+customInk(m.start)+'</div>');if(m.end)lines.push('<div class="l-custom-shortline">'+customLabel('E')+customInk(m.end)+'</div>')}
  else if(m.start)lines.push('<div class="l-custom-shortline">'+customInk(m.start)+'</div>');
- return customFit('lens',(m.name?'<div class="l-custom-lens-name" data-full-lens="'+esc(m.name)+'" title="'+esc(m.fullName)+'">'+customInk(m.name)+'</div>':'')+(lines.length?'<div class="l-custom-focal-values">'+lines.join('')+'</div>':''))
+ return customFit('lens',(m.name?'<div class="l-custom-lens-name" data-full-lens="'+esc(m.name)+'" title="'+esc(m.fullName)+'">'+customInk(m.name,'l-custom-lens-label')+'</div>':'')+(lines.length?'<div class="l-custom-focal-values">'+lines.join('')+'</div>':''))
 }
 function customExposureMarkup(d){let t=customBlank(lAperture(d)),n=customBlank(lVal(d,'ND'));if(n&&!/^ND/i.test(n))n='ND'+n;return customFit('exposure','<div class="l-custom-exposure-pair">'+(t?customInk(t,'l-custom-aperture-ink'):'')+(n?customInk(n,'l-custom-nd-ink'):'')+'</div>')}
 function customConverterName(value){
@@ -1668,31 +1662,30 @@ function customPositionPlans(lengths){
  function walk(i,cols){if(i===lengths.length){out.push(cols);return}if(cols.length===4)return;let sum=0;for(let j=i;j<lengths.length;j++){sum+=lengths[j];if(sum>4)break;walk(j+1,[...cols,[i,j+1,sum]])}}
  walk(0,[]);return out.sort((a,b)=>a.length-b.length||Math.max(...a.map(x=>x[2]))-Math.max(...b.map(x=>x[2]))||a.reduce((n,x)=>n+x[2]**2,0)-b.reduce((n,x)=>n+x[2]**2,0)||b.reduce((n,x,i)=>n+x[2]*5**(3-i),0)-a.reduce((n,x,i)=>n+x[2]*5**(3-i),0))
 }
-// Lens name and focal values have independent font fitting. The name never
-// wraps or forces the recorded focal length to become smaller.
+// Fit the entire text against the actual rendered dimensions, including label padding.
+function fitFullText(element,maxSize,width,height=Infinity,measureElement=element){
+ let size=Math.max(.25,maxSize);
+ element.style.fontSize=size+'px';
+ for(let i=0;i<12;i++){
+  const b=measureElement.getBoundingClientRect(),ratio=Math.min(1,Math.max(.25,width-.25)/Math.max(.01,b.width),Math.max(.25,height-.2)/Math.max(.01,b.height));
+  if(ratio>=.999)break;
+  const next=Math.max(.25,Math.min(size-.02,size*ratio*.985));
+  if(next>=size)break;
+  size=next;element.style.fontSize=size+'px'
+ }
+ return size
+}
 function fitCustomLens(area,inner,width,height,limit){
  const name=inner.querySelector('.l-custom-lens-name'),focal=inner.querySelector('.l-custom-focal-values'),label=name?.querySelector('.l-compact-text');
  inner.style.width=width+'px';inner.style.maxWidth=width+'px';inner.style.height=height+'px';inner.style.fontSize=Math.min(14,limit)+'px';inner.classList.remove('l-custom-wrap','l-custom-tight');
  let nameHeight=0;const gap=name&&focal?1:0;
  if(name&&label){
-  const full=name.dataset.fullLens||label.textContent;label.textContent=full;
-  let size=Math.min(focal?10:13,Math.max(7,limit));
-  name.style.fontSize=size+'px';
-  const w=()=>label.getBoundingClientRect().width;
-  while(w()>width+.5&&size>7){size=Math.max(7,size-.5);name.style.fontSize=size+'px'}
-  if(w()>width+.5){
-   const chars=Array.from(full);let lo=0,hi=chars.length;
-   while(lo<hi){const mid=Math.ceil((lo+hi)/2);label.textContent=chars.slice(0,mid).join('')+'…';if(w()<=width+.5)lo=mid;else hi=mid-1}
-   label.textContent=chars.slice(0,lo).join('')+'…';if(w()>width+.5)label.textContent='';
-  }
+  label.textContent=name.dataset.fullLens||label.textContent;
+  label.style.fontSize='';
+  fitFullText(name,Math.min(focal?10:13,Math.max(7,limit)),width,focal?Math.max(1,height*.38):height,label);
   nameHeight=name.getBoundingClientRect().height;
  }
- if(focal){
-  const available=Math.max(1,height-nameHeight-gap);
-  let size=Math.min(16,Math.max(9,limit+1));
-  focal.style.fontSize=size+'px';
-  for(let i=0;i<4;i++){const b=focal.getBoundingClientRect(),ratio=Math.min(1,width/Math.max(1,b.width),available/Math.max(1,b.height));if(ratio>=.999)break;size=Math.max(1,size*ratio);focal.style.fontSize=size+'px'}
- }
+ if(focal)fitFullText(focal,Math.min(16,Math.max(9,limit+1)),width,Math.max(1,height-nameHeight-gap));
  area.title=[name?.title||name?.dataset.fullLens||'',focal?.textContent||''].filter(Boolean).join('\n');
 }
 
@@ -1769,7 +1762,7 @@ function fitCustomAlignedGroup(areas,kind){
   for(let i=0;i<5;i++){
    const ratio=Math.min(1,(width-.3)/Math.max(1,m.requiredWidth),(height-.3)/Math.max(1,m.requiredHeight));
    if(ratio>=.999)break;
-   const size=Math.max(1,Math.floor(m.size*ratio*4)/4);
+   const size=Math.max(.25,Math.floor(m.size*ratio*4)/4);
    if(size>=m.size)break;
    m=measure(size,split);
   }
@@ -1807,7 +1800,7 @@ function largestMemoFont(max,min,fits){
  return {size:lo/4,overflow:false};
 }
 function fitCustomMemo(area,inner,width,height,limit){
- const text=inner.textContent||'',max=Math.min(14,limit),min=Math.min(3,max);
+ const text=inner.textContent||'',max=Math.min(14,limit),min=Math.min(.25,max);
  inner.style.width=width+'px';inner.style.maxWidth=width+'px';inner.style.height='auto';
  inner.classList.add('l-custom-wrap');
  const fits=size=>{
@@ -1839,16 +1832,15 @@ function fitCustomArea(area){
   // Both filter labels share one fixed column and font size, regardless of the values.
   const labels=filters.map(x=>x.firstElementChild);
   let labelWidth=Math.max(0,...labels.map(x=>x.getBoundingClientRect().width));
-  if(labelWidth>width*.56&&labels.length){const labelSize=Math.max(5,size*.82*width*.56/labelWidth);for(const label of labels)label.style.fontSize=labelSize+'px';labelWidth=Math.max(...labels.map(x=>x.getBoundingClientRect().width))}
+  if(labelWidth>width*.56&&labels.length){const labelSize=Math.max(.25,size*.82*width*.56/labelWidth);for(const label of labels)fitFullText(label,labelSize,width*.56);labelWidth=Math.max(...labels.map(x=>x.getBoundingClientRect().width))}
   for(const label of labels)label.style.width=Math.ceil(labelWidth)+'px';
   // Fit each value independently; the left edge of every row remains fixed.
   for(const entry of entries){
    const value=entry.lastElementChild,label=entry.firstElementChild;
    if(!value||!label)continue;
    const allowed=entry===converter?width:Math.max(1,width-Math.ceil(labelWidth)-size*.18-1);
-   const measured=value.getBoundingClientRect().width;
-   if(measured>allowed)value.style.fontSize=Math.max(4,size*allowed/measured)+'px';
-   if(entry===converter){const labelMeasured=label.getBoundingClientRect().width;if(labelMeasured>width)label.style.fontSize=Math.max(4,size*.82*width/labelMeasured)+'px'}
+   fitFullText(value,size,allowed,height/Math.max(1,lineCount));
+   if(entry===converter)fitFullText(label,size*.82,width,height/Math.max(1,lineCount));
   }
   area.title=entries.map(x=>x.title||x.textContent).join('\n');return
  }
@@ -1860,9 +1852,9 @@ function fitCustomArea(area){
  function prepare(size,mode){inner.style.fontSize=size+'px';inner.style.width='max-content';inner.style.maxWidth='none';inner.style.height='auto';inner.classList.toggle('l-custom-wrap',mode==='wrap');inner.classList.toggle('l-custom-exposure-stack',mode==='stack'&&kind==='exposure');inner.classList.toggle('l-custom-tight',size<9);if(kind==='position')position(mode);if(kind==='setting')setting(mode);if(mode==='wrap'){inner.style.width=width+'px';inner.style.maxWidth=width+'px'}}
  function fits(){const b=inner.getBoundingClientRect();return Math.max(b.width,inner.scrollWidth)<=width+.6&&Math.max(b.height,inner.scrollHeight)<=height+.6}
  let modes=kind==='position'?plans:kind==='setting'?['pair','split',...(settings.length<=4?['stack']:[])]:kind==='exposure'?['stack']:['line','wrap'];
- let chosen=null;const min=5;
+ let chosen=null;const min=1;
  for(let size=base;size>=min-.01&&!chosen;size-=.5){for(const mode of modes){prepare(size,mode);if(fits()){chosen={size,mode};break}}}
- if(!chosen){const mode=kind==='position'?plans.at(-1):kind==='setting'?'split':kind==='exposure'?'stack':'wrap';prepare(min,mode);chosen={size:min,mode}}
+ if(!chosen){const mode=kind==='position'?plans.at(-1):kind==='setting'?'split':kind==='exposure'?'stack':'wrap';prepare(min,mode);let size=min;while(!fits()&&size>.25){size=Math.max(.25,size*.75);prepare(size,mode)}chosen={size,mode}}
  // With room remaining, distribute spacing rather than stretch letter widths.
  if(kind==='setting'||kind==='position'){inner.style.width=width+'px';inner.style.height=height+'px';inner.style.maxWidth=width+'px'}
  area.title=inner.textContent||'';
@@ -2151,7 +2143,7 @@ function bindSheetFormatting(host,record){
 function drawSheetText(ctx,el,root){
   const custom=el.closest('.l-custom-fit');if(custom){const b=custom.getBoundingClientRect();ctx.save();ctx.beginPath();ctx.rect(b.left-root.left,b.top-root.top,b.width,b.height);ctx.clip()}
   // Canvas exports must paint the same label background as the DOM.
-  if(custom&&el.matches('.l-custom-setting-item>.l-custom-label-ink,.l-custom-position-block>.l-custom-label-ink')){
+  if(custom&&el.matches('.l-custom-setting-item>.l-custom-label-ink,.l-custom-position-block>.l-custom-label-ink,.l-custom-lens-label,.l-custom-filter-entry>.l-custom-label-ink')){
     const st=getComputedStyle(el),b=el.getBoundingClientRect(),x=b.left-root.left,y=b.top-root.top,r=Math.min(parseFloat(st.borderTopLeftRadius)||0,b.width/2,b.height/2);
     if(b.width>0&&b.height>0&&st.backgroundColor!=='transparent'&&st.backgroundColor!=='rgba(0, 0, 0, 0)'){
       ctx.fillStyle=st.backgroundColor;ctx.beginPath();if(ctx.roundRect)ctx.roundRect(x,y,b.width,b.height,r);else ctx.rect(x,y,b.width,b.height);ctx.fill();
