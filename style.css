@@ -359,3 +359,17 @@ dialog.builtin-stamp-dialog{box-sizing:border-box;width:min(94vw,460px);max-widt
 .builtin-stamp-dialog .builtin-stamp-row small{font-size:10px;color:#617980;white-space:nowrap;text-align:center}
 .builtin-stamp-dialog .builtin-stamp-row button{width:100%;min-width:0;color:#286f70}
 .builtin-stamp-dialog .builtin-stamp-row .builtin-stamp-delete{color:#8c4444}
+
+/* Camera library: one sensor mode with its own resolution choices. */
+#data .d-camera-registration,#data #cameraModeRows{display:grid;gap:8px;min-width:0}
+#data .d-camera-mode-heading{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#data .d-camera-mode-heading strong{font-size:13px;color:#45646d}
+#data .d-camera-mode-heading button,#data .d-camera-mode-top button{min-height:34px;padding:4px 8px;white-space:nowrap;font-size:12px;flex:none}
+#data .d-camera-mode{display:grid;gap:7px;padding:9px;background:#f3f7f7;border:1px solid #d7e3e4;border-radius:9px;min-width:0}
+#data .d-camera-mode-top{display:grid;grid-template-columns:minmax(0,1fr) 58px;align-items:end;gap:6px}
+#data .d-camera-mode-top button{color:#8c4444}
+#data .d-camera-registration textarea.d-input{height:auto;min-height:64px;line-height:1.4;text-align:left;resize:vertical;padding:7px;white-space:pre-wrap}
+#data .d-camera-registration #presetCameraSave{background:#dceeee;border-color:#aec8ca;color:#286f70}
+#data .d-camera-preset-list{max-height:340px;overflow:auto;overscroll-behavior:contain}
+#data .d-camera-preset-list .d-camera-preset-row>button:only-of-type{grid-column:3;color:#286f70}
+#data .d-camera-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
