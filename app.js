@@ -1155,7 +1155,7 @@ function flushCustomView(){
 const listColors=[['デフォルト','#fff','#e4f1f1','#47878b','#a5b7ba'],['ブルー','#edf3fa','#d5e3f3','#a4b9d0','#a4b9d0'],['グリーン','#eef5e9','#dbe8d1','#a9bda0','#a9bda0'],['イエロー','#faf7e7','#eee6c5','#cfc39b','#cfc39b'],['オレンジ','#faf0e6','#efdbc6','#cdb39c','#cdb39c'],['ピンク','#faedf0','#efd7de','#cda9b5','#cda9b5'],['パープル','#f2edf8','#e3d9ef','#b9a9ce','#b9a9ce'],['グレー','#eeeff1','#dfe1e5','#afb4bd','#afb4bd']];
 // Label tints keyed to the existing cut palette. [SETTING background/ink, POSITION background/ink].
 const customLabelPalettes=[
- ['#cfe6df','#17655d','#d3e2f2','#345e8b'],
+ ['#d3e2f2','#345e8b','#d3e2f2','#345e8b'],
  ['#cadcf1','#284d75','#c2d5ed','#284a70'],
  ['#cfe1c4','#3b5732','#c7dcbb','#37542e'],
  ['#e9dfa9','#66501a','#e5d79e','#624d20'],
