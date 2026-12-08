@@ -481,6 +481,8 @@ function writeLocal(key,value){try{localStorage.setItem(key,JSON.stringify(value
 function clamp(v,min,max,fallback){return Number.isFinite(Number(v))?Math.max(min,Math.min(max,Number(v))):fallback}
 function cleanSettings(v={}){if(!v||typeof v!=='object')v={};const hex=(s,d)=>typeof s==='string'&&/^#[0-9a-f]{6}$/i.test(s)?s:d;return {theme:['dark','light','system','custom'].includes(v.theme)?v.theme:'dark',key:hex(v.key,defaults.key),background:hex(v.background,defaults.background),pressed:hex(v.pressed,autoPressedColor(hex(v.key,defaults.key))),current:hex(v.current,shade(hex(v.key,defaults.key),.8)),size:clamp(v.size,85,125,100),height:clamp(v.height,85,125,100),radius:clamp(v.radius,5,18,11),gap:clamp(v.gap,75,130,100),learn:v.learn!==false}}
 let keyboardSettings=cleanSettings(readLocal(settingsKey,defaults));
+const latinCaseKey='noggy.flick.latinCase.v1';
+let lastLatinUpper=readLocal(latinCaseKey,false)===true;
 function readingKey(s){return hira(String(s).normalize('NFKC')).trim()}
 function userWords(){const rows=readLocal(userDictKey,[]);return Array.isArray(rows)?rows.filter(x=>Array.isArray(x)&&x.length===2&&typeof x[0]==='string'&&typeof x[1]==='string'&&x[0]&&x[1]).slice(0,1000):[]}
 function recentRows(){const rows=readLocal(learnKey,[]);return Array.isArray(rows)?rows.filter(x=>Array.isArray(x)&&x.length===2&&typeof x[0]==='string'&&Array.isArray(x[1])).slice(0,1000):[]}
@@ -559,7 +561,7 @@ function open(target){
   if(!target?.isConnected||target.disabled||target.dataset.noggyJapanese!=='1')return false;
   if(session?.target===target&&session.dialog.open)return true;
   if(session)session.finish('cancel');
-  css();const original=String(target.value??''),max=target.maxLength>=0?target.maxLength:Infinity,multiline=target.tagName==='TEXTAREA';let value=original,pos=value.length,mode='kana',upper=true,readingStart=pos,readingEnd=pos,selection=null,press=null,done=false,candidateIndex=-1,expanded=false,variantKey=null,spaceKey=null,returnKey=null;const history=[];
+  css();const original=String(target.value??''),max=target.maxLength>=0?target.maxLength:Infinity,multiline=target.tagName==='TEXTAREA';let value=original,pos=value.length,mode='kana',upper=lastLatinUpper,readingStart=pos,readingEnd=pos,selection=null,press=null,done=false,candidateIndex=-1,expanded=false,variantKey=null,spaceKey=null,returnKey=null;const history=[];
   const dialog=el('dialog','nf-dialog');dialog.dataset.noggyFlick='1';applyKeyboardTheme(dialog);dialog.setAttribute('aria-label','日本語フリックキーボード');
   const head=el('div','nf-head'),title=el('strong','',target.getAttribute('aria-label')||target.closest('label')?.textContent.trim().slice(0,45)||target.placeholder||'日本語入力');
   const btn=(txt,fn,cls='')=>{const b=el('button',cls,txt);b.type='button';b.onclick=fn;return b};
@@ -709,7 +711,7 @@ function open(target){
     spaceKey=side('空白',convertOrSpace);
     let lowerLeft,lowerMiddle;
     if(mode==='number'){lowerLeft=flick(brackets,'()[]','','nf-latin');lowerMiddle=keys[9]}
-    else if(mode==='latin'){lowerLeft=side('a/A',()=>{upper=!upper;renderKeys();refresh()});lowerMiddle=keys[9]}
+    else if(mode==='latin'){lowerLeft=side('a/A',()=>{upper=!upper;lastLatinUpper=upper;writeLocal(latinCaseKey,upper);renderKeys();refresh()});lowerMiddle=keys[9]}
     else{
       variantKey=flick(['☻'],'☻','','nf-side',{chars:currentVariants,apply:ch=>{if(ch==='☻')showSymbols('saved');else if(ch==='゛゜小')alter();else{const prev=Array.from(value.slice(0,pos)).at(-1);if(prev){candidateIndex=-1;replace(pos-prev.length,pos,ch)}}}});lowerLeft=variantKey;lowerMiddle=keys[9]
     }
