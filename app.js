@@ -1101,11 +1101,56 @@ updateStops();renderDataPhotos();
 }
 function dataSideMarkup(){const icons={transfer:'<path d="M4 12h15m-6-6 6 6-6 6"/><path d="M4 4v16"/>',png:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8" cy="8" r="1.5"/><path d="m3 17 6-6 4 4 3-3 5 5"/>',pdf:'<path d="M5 3h9l5 5v13H5zM14 3v5h5M8 15h8M8 18h5"/>',reset:'<path d="M4 11a8 8 0 1 1 2 6M4 4v7h7"/>',uncheck:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12h8"/>'};const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+icons[k]+'</svg>';return '<div class="d-side no-print" id="dataSide"><button id="clearDataChecks" type="button" hidden aria-hidden="true"></button><button class="d-side-toggle" id="dataSideToggle" aria-expanded="false" aria-controls="dataSideMenu" aria-label="操作メニューを開く"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg><span>操作</span></button><div class="d-side-menu" id="dataSideMenu" hidden><div class="d-side-caption">撮影データ<button id="dataSideClose" aria-label="閉じる">×</button></div>'+[['transfer','transfer',state.reedit?'上書き転記':'転記'],['png','saveData','画像保存'],['pdf','saveDataPDF','PDF保存'],['reset','resetData','リセット'],['uncheck','clearDataChecks','チェック全解除']].map(([k,target,label])=>'<button type="button" data-side-action="'+target+'" class="'+(k==='reset'?'d-side-reset':'')+'">'+icon(k)+'<span>'+label+'</span></button>').join('')+'</div></div>'}
 function bindDataSide(p){bindMovableSide(p,'data')}
+function bindSideOrder(menu,key,layout){
+  const actions=[...menu.querySelectorAll(':scope > [data-side-action]')];
+  const storageKey='cine-assist-side-order-'+key+(key==='list'?(actions.some(b=>b.dataset.sideAction==='listFormatEdit')?'-single':actions.some(b=>b.dataset.sideAction==='customColumnsOpen')?'-custom':'-list'):'');
+  let stored=[];
+  try{const value=JSON.parse(localStorage.getItem(storageKey)||'[]');if(Array.isArray(value))stored=value}catch{}
+  const rank=b=>{const i=stored.indexOf(b.dataset.sideAction);return i<0?stored.length:i};
+  actions.sort((a,b)=>rank(a)-rank(b));
+  const edit=document.createElement('button');
+  edit.type='button';edit.className='side-order-toggle';edit.textContent='↕ 並び順を変更';
+  const panel=document.createElement('div');
+  panel.className='side-order-panel';panel.hidden=true;
+  function place(){actions.forEach(b=>menu.insertBefore(b,edit))}
+  menu.append(edit,panel);place();
+  function render(){
+    panel.replaceChildren();
+    actions.forEach((action,index)=>{
+      const row=document.createElement('div');row.className='side-order-row';
+      const label=document.createElement('span');label.textContent=action.textContent.trim();row.append(label);
+      for(const [delta,arrow] of [[-1,'↑'],[1,'↓']]){
+        const button=document.createElement('button');button.type='button';button.textContent=arrow;
+        button.setAttribute('aria-label',label.textContent+(delta<0?'を上へ':'を下へ'));
+        button.disabled=index+delta<0||index+delta>=actions.length;
+        button.onclick=()=>{
+          const destination=index+delta;
+          [actions[index],actions[destination]]=[actions[destination],actions[index]];
+          try{localStorage.setItem(storageKey,JSON.stringify(actions.map(b=>b.dataset.sideAction)))}catch{}
+          place();render();layout();
+        };
+        row.append(button);
+      }
+      panel.append(row);
+    });
+  }
+  function setEditing(active){
+    panel.hidden=!active;menu.classList.toggle('side-order-editing',active);
+    edit.textContent=active?'✓ 並び順の編集完了':'↕ 並び順を変更';
+    edit.setAttribute('aria-expanded',String(active));
+    if(active)render();
+    layout();
+  }
+  edit.setAttribute('aria-expanded','false');
+  edit.onclick=()=>setEditing(panel.hidden);
+  return ()=>{if(!panel.hidden)setEditing(false)};
+}
 function bindMovableSide(p,key){const side=$(key+'Side'),toggle=$(key+'SideToggle'),menu=$(key+'SideMenu'),close=$(key+'SideClose');let drag=null,suppress=false,stored;try{stored=JSON.parse(localStorage.getItem('cine-assist-side-'+key)||'null')}catch(e){}let location=stored&&Number.isFinite(stored.x)&&Number.isFinite(stored.y)?{x:Math.max(0,Math.min(1,stored.x)),y:Math.max(0,Math.min(1,stored.y))}:{x:1,y:.45};
 const clamp=(v,a,b)=>Math.max(a,Math.min(Math.max(a,b),v));
 function bounds(){let pRect=p.getBoundingClientRect(),vv=window.visualViewport,vx=vv?.offsetLeft||0,vy=vv?.offsetTop||0,vw=vv?.width||window.innerWidth,vh=vv?.height||window.innerHeight,w=toggle.offsetWidth||30,h=toggle.offsetHeight||60;let left=Math.max(pRect.left,vx)+2,right=Math.min(pRect.right,vx+vw)-w-2,top=Math.max(pRect.top,vy)+2,bottom=Math.min(pRect.bottom,vy+vh)-h-2;return {left,right:Math.max(left,right),top,bottom:Math.max(top,bottom),w,h}}
 function layout(){if(p.hidden||!side.isConnected)return;let b=bounds(),x=b.left+location.x*(b.right-b.left),y=b.top+location.y*(b.bottom-b.top);side.style.left=x+'px';side.style.top=y+'px';side.style.right='auto';if(!menu.hidden){let availableRight=b.right+b.w-(x+b.w),availableLeft=x-b.left,mw=menu.offsetWidth||156,mh=menu.offsetHeight||200;let rightward=availableRight>=mw+4||(availableRight>=availableLeft&&availableLeft<mw+4);let mx=clamp(rightward?x+b.w+4:x-mw-4,b.left,b.right+b.w-mw),my=clamp(y+(b.h-mh)/2,b.top,b.bottom+b.h-mh);menu.style.left=(mx-x)+'px';menu.style.top=(my-y)+'px';menu.style.right='auto';menu.style.maxHeight=Math.max(80,b.bottom+b.h-b.top)+'px'}}
-const open=v=>{menu.hidden=!v;toggle.setAttribute('aria-expanded',String(v));toggle.setAttribute('aria-label',v?'操作メニューを閉じる（ドラッグで移動）':'操作メニューを開く（ドラッグで移動）');side.classList.toggle('opened',v);layout()};
+const resetOrderEditor=bindSideOrder(menu,key,layout);
+const open=v=>{menu.hidden=!v;if(!v)resetOrderEditor();toggle.setAttribute('aria-expanded',String(v));toggle.setAttribute('aria-label',v?'操作メニューを閉じる（ドラッグで移動）':'操作メニューを開く（ドラッグで移動）');side.classList.toggle('opened',v);layout()};
 toggle.title='タップで開閉・ドラッグで移動';toggle.onclick=()=>{if(suppress){suppress=false;return}open(menu.hidden)};close.onclick=()=>open(false);
 function begin(e){if(e.button!==0||drag)return;let b=bounds();drag={id:e.pointerId,x:e.clientX,y:e.clientY,startX:b.left+location.x*(b.right-b.left),startY:b.top+location.y*(b.bottom-b.top),moved:false};suppress=false;toggle.setPointerCapture(e.pointerId)}
 toggle.addEventListener('pointerdown',begin);toggle.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;let dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(!drag.moved&&Math.hypot(dx,dy)<5)return;drag.moved=true;side.classList.add('dragging');let b=bounds(),x=clamp(drag.startX+dx,b.left,b.right),y=clamp(drag.startY+dy,b.top,b.bottom);location={x:b.right>b.left?(x-b.left)/(b.right-b.left):0,y:b.bottom>b.top?(y-b.top)/(b.bottom-b.top):0};layout()});
@@ -2209,8 +2254,11 @@ function moveListRecord(records,id,targetId,after){
 }
 function bindListDrag(host){
   let drag=null,frame=0;
+  const marker=document.createElement('div');
+  marker.className='l-reorder-marker';
+  marker.hidden=true;document.body.append(marker);
   const gripSelector='[data-grip]';
-  function clearMarkers(){host.querySelectorAll('.l-drop-before,.l-drop-after').forEach(el=>el.classList.remove('l-drop-before','l-drop-after'))}
+  function clearMarkers(){marker.hidden=true;}
   function locate(){
     if(!drag)return;
     clearMarkers();drag.target=null;
@@ -2226,7 +2274,9 @@ function bindListDrag(host){
     }
     if(!nearest)return;
     const rect=nearest.getBoundingClientRect();drag.target=nearest.dataset.item;drag.after=drag.y>=rect.top+rect.height/2;
-    nearest.classList.add(drag.after?'l-drop-after':'l-drop-before');
+    const y=Math.max(b.top+3,Math.min(b.bottom-3,drag.after?rect.bottom:rect.top));
+    Object.assign(marker.style,{left:Math.max(b.left,rect.left)+'px',width:Math.max(0,Math.min(b.right,rect.right)-Math.max(b.left,rect.left))+'px',top:y+'px'});
+    marker.hidden=false;
   }
   function autoScroll(){
     frame=0;if(!drag?.active)return;
@@ -2272,7 +2322,7 @@ function bindListDrag(host){
   document.addEventListener('pointercancel',cancel,true);
   host.addEventListener('lostpointercapture',cancel,true);
   window.addEventListener('blur',cancel);
-  host._listDragDispose=()=>{clean();host.removeEventListener('pointerdown',down);document.removeEventListener('pointermove',move,true);document.removeEventListener('pointerup',up,true);document.removeEventListener('pointercancel',cancel,true);host.removeEventListener('lostpointercapture',cancel,true);window.removeEventListener('blur',cancel);host._listDragDispose=null};
+  host._listDragDispose=()=>{clean();marker.remove();host.removeEventListener('pointerdown',down);document.removeEventListener('pointermove',move,true);document.removeEventListener('pointerup',up,true);document.removeEventListener('pointercancel',cancel,true);host.removeEventListener('lostpointercapture',cancel,true);window.removeEventListener('blur',cancel);host._listDragDispose=null};
 }
 
 function releaseListPreviews(){stopCustomThumbs();const host=$('list');host._formatDispose?.();host._doubleTapDispose?.();host._listDragDispose?.();host._compactDispose?.();host._compactDispose=null;++listPhotoVersion;const count=listPhotoURLs.length;listPhotoURLs.forEach(URL.revokeObjectURL);listPhotoURLs=[];host.querySelectorAll('img').forEach(im=>im.removeAttribute('src'));listPhotosReady=Promise.resolve();return count}

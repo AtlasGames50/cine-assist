@@ -261,6 +261,14 @@ html body main .factor-heading button{flex:0 0 auto;white-space:nowrap;overflow-
 html body main .factor-heading button svg{flex-shrink:0}
 html body main .factor-heading>div:first-child{flex:1 1 auto;min-width:0}
 @media screen and (max-width:380px){html body main .factor-heading h1{font-size:clamp(14px,4.7vw,18px);white-space:nowrap;letter-spacing:0}}
+
+.d-side-menu.side-order-editing > [data-side-action],.d-side-menu .side-order-panel[hidden]{display:none!important}
+.d-side-menu > .side-order-toggle{justify-content:center;color:#327b80!important;font-size:11px!important;min-height:30px!important;border-top:1px solid #dbe6e6!important}
+.side-order-panel{display:grid;gap:4px;padding:3px 0}
+.side-order-row{display:flex;align-items:center;gap:3px;padding:3px;border-bottom:1px solid #e2ebeb;font-size:11px;color:#17343e}
+.side-order-row span{flex:1;min-width:0;overflow-wrap:anywhere}
+.side-order-row button{flex:none;width:28px;min-width:28px;height:32px;min-height:32px;padding:0;border:1px solid #b8d1d1;background:#edf6f5;color:#327b80;border-radius:5px;font-size:17px;touch-action:manipulation}
+.side-order-row button:disabled{opacity:.3}
 </style></head><body><main><div class="factor-heading"><div><h1>EXPOSURE FACTOR</h1></div><button type="button" id="jumpResult" aria-label="計算結果へ移動"><span>露出差</span><strong id="liveDiff">—</strong><span aria-hidden="true">↓</span></button></div><section class="factor-compare"><div class="factor-section-title"><strong>撮影条件</strong><button type="button" id="togglePhotos" aria-expanded="true" aria-controls="factorPhotos">写真を隠す ▴</button></div><div id="factorPhotos"><div class="photos"><div class="photo-column"><div class="photo" id="pa" tabindex="0" role="button" aria-label="基準写真を選択"><img id="ia" alt="基準プレビュー"><span class="pick">＋</span><b>基準 A</b></div><div class="photo-actions"><button type="button" id="selecta" aria-label="基準 A の写真を選択">写真を選択</button><button type="button" id="deletea" aria-label="基準 A の写真を削除">写真を削除</button></div></div><div class="center arrow">→</div><div class="photo-column"><div class="photo" id="pb" tabindex="0" role="button" aria-label="比較写真を選択"><img id="ib" alt="比較プレビュー"><span class="pick">＋</span><b>比較 B</b></div><div class="photo-actions"><button type="button" id="selectb" aria-label="比較 B の写真を選択">写真を選択</button><button type="button" id="deleteb" aria-label="比較 B の写真を削除">写真を削除</button></div></div></div><input type="file" accept="image/*" id="fa" hidden><input type="file" accept="image/*" id="fb" hidden></div><div class="factor-input-head"><span><b>A</b> 基準</span><small>設定</small><span><b>B</b> 比較</span></div><div class="factor-quick"><button id="copy">A → B コピー</button><button id="swap">A ↔ B 入替</button></div><div id="fields"></div></section><div class="factor-land-results"><div class="result"><div class="factor-section-title"><strong>露出差</strong><small>A に対する B</small></div><div class="factor-round"><label for="roundMode">露出差の表示単位</label><select id="roundMode"><option value="sixth">1/6段刻み</option><option value="third">1/3段刻み</option><option value="half">1/2段刻み</option><option value="whole">1段刻み</option><option value="exact">刻みなし</option><option value="manual">任意の刻み幅</option></select><div id="manualWrap" hidden style="margin-top:8px"><label for="manualStep" style="font-size:13px">刻み幅（段）</label><input id="manualStep" type="number" inputmode="decimal" min="0.000001" max="100" step="any" value="0.1"><small id="stepError" style="color:#a33"></small></div></div><div class="factor-result-value" id="resultValue" data-tone="empty"><div class="factor-result-label" id="resultDirection">入力待ち</div><div class="pill" id="diff" aria-live="polite">—</div><p id="desc"></p></div></div><section class="factor-correction"><div class="factor-section-title"><strong>露出を合わせる</strong><small>比較 B の補正値</small></div><p class="factor-hint">いずれか1項目を変更して、基準Aの露出に合わせます。</p><div class="solutions" id="solutions"></div></section><section class="memo"><div class="factor-section-title"><label for="memo">備考・撮影メモ</label><small>写真・記録</small></div><textarea id="memo" lang="ja" inputmode="text" data-noggy-japanese="1" maxlength="1000" placeholder="案件名、カメラ、レンズ、フィルター、撮影条件など" rows="4"></textarea><small id="memoCount"></small><div class="memo-tools"><button type="button" id="addMemoPhoto">＋ 写真を追加</button><small id="memoPhotoCount"></small></div><input type="file" id="memoFiles" accept="image/*" multiple hidden><div class="memo-gallery" id="memoGallery"></div></section><div class="actions"><button id="reset">リセット</button><button id="save">画像保存</button><button id="savePDF" type="button">PDF保存</button></div><p id="status" class="status" role="status"></p><section id="savepanel" class="savepanel hidden"><img id="savepreview" class="savepreview" alt="保存用の比較画面"><button id="savePhoto" type="button">写真アプリに保存</button><a id="download" download="cine-factor.png">ファイルに保存</a><button id="closepreview">キャンセル・閉じる</button><p class="note">写真アプリの場合は共有メニューの「画像を保存」を選択してください。共有できない場合は画像を長押ししてください。</p></section></div></main><aside id="factorSide" class="d-side no-print"><button type="button" id="factorSideToggle" class="d-side-toggle" aria-expanded="false" aria-controls="factorSideMenu" aria-label="操作メニューを開く"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg><span>操作</span></button><div id="factorSideMenu" class="d-side-menu" hidden><div class="d-side-caption">ファクター<button id="factorSideClose" type="button" aria-label="閉じる">×</button></div><button type="button" data-side-action="reset" class="d-side-reset"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2 6M4 4v7h7"/></svg><span>リセット</span></button><button type="button" data-side-action="save"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg><span>画像保存</span></button><button type="button" data-side-action="savePDF"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h9l5 5v13H5zM14 3v5h5M8 15h8"/></svg><span>PDF保存</span></button></div></aside><script>
 const converterCatalog=[["Speed Booster ULTRA 0.71×",1],["Speed Booster XL 0.64×",1.3333333333333333],["ワイコン Cavision 0.7×（前玉）",0],["テレモア 1.4×（後玉）",-1],["テレモア 2×（後玉）",-2],["テレコン 1.4×（後玉）",-1],["テレコン 1.7×（後玉）",-1.5],["テレコン 2×（後玉）",-2],["IB/E PLx1.4 Extender",-1],["IB/E PLx2 Extender",-2],["Century 1.6× テレコン（前玉）",0],["Angénieux Optimo Extender 1.4×",-1],["Angénieux Optimo Extender 2×",-2],["IB/E HDx1.4 B4 Converter",-1],["IB/E HDx2 MII B4 Converter",-2.2]];
 const converterThirdLabel=stops=>{const n=Math.floor(Math.abs(stops)*3+0.5+1e-10),whole=Math.floor(n/3),fraction=['','⅓','⅔'][n%3],approx=Math.abs(n/3-Math.abs(stops))>1e-8;return (approx?'約':'')+(stops>0?'+':stops<0?'−':'')+((whole?String(whole):'')+fraction||'0')+'段'};
@@ -348,11 +356,56 @@ async function saveFactorReport(format){
 $('save').onclick=()=>saveFactorReport('png');
 $('savePDF').onclick=()=>saveFactorReport('pdf');
 syncRound();showMemo();showMemoPhotos();showPics();render();
+function bindSideOrder(menu,key,layout){
+  const actions=[...menu.querySelectorAll(':scope > [data-side-action]')];
+  const storageKey='cine-assist-side-order-'+key+(key==='list'?(actions.some(b=>b.dataset.sideAction==='listFormatEdit')?'-single':actions.some(b=>b.dataset.sideAction==='customColumnsOpen')?'-custom':'-list'):'');
+  let stored=[];
+  try{const value=JSON.parse(localStorage.getItem(storageKey)||'[]');if(Array.isArray(value))stored=value}catch{}
+  const rank=b=>{const i=stored.indexOf(b.dataset.sideAction);return i<0?stored.length:i};
+  actions.sort((a,b)=>rank(a)-rank(b));
+  const edit=document.createElement('button');
+  edit.type='button';edit.className='side-order-toggle';edit.textContent='↕ 並び順を変更';
+  const panel=document.createElement('div');
+  panel.className='side-order-panel';panel.hidden=true;
+  function place(){actions.forEach(b=>menu.insertBefore(b,edit))}
+  menu.append(edit,panel);place();
+  function render(){
+    panel.replaceChildren();
+    actions.forEach((action,index)=>{
+      const row=document.createElement('div');row.className='side-order-row';
+      const label=document.createElement('span');label.textContent=action.textContent.trim();row.append(label);
+      for(const [delta,arrow] of [[-1,'↑'],[1,'↓']]){
+        const button=document.createElement('button');button.type='button';button.textContent=arrow;
+        button.setAttribute('aria-label',label.textContent+(delta<0?'を上へ':'を下へ'));
+        button.disabled=index+delta<0||index+delta>=actions.length;
+        button.onclick=()=>{
+          const destination=index+delta;
+          [actions[index],actions[destination]]=[actions[destination],actions[index]];
+          try{localStorage.setItem(storageKey,JSON.stringify(actions.map(b=>b.dataset.sideAction)))}catch{}
+          place();render();layout();
+        };
+        row.append(button);
+      }
+      panel.append(row);
+    });
+  }
+  function setEditing(active){
+    panel.hidden=!active;menu.classList.toggle('side-order-editing',active);
+    edit.textContent=active?'✓ 並び順の編集完了':'↕ 並び順を変更';
+    edit.setAttribute('aria-expanded',String(active));
+    if(active)render();
+    layout();
+  }
+  edit.setAttribute('aria-expanded','false');
+  edit.onclick=()=>setEditing(panel.hidden);
+  return ()=>{if(!panel.hidden)setEditing(false)};
+}
 function bindMovableSide(p,key){const side=$(key+'Side'),toggle=$(key+'SideToggle'),menu=$(key+'SideMenu'),close=$(key+'SideClose');let drag=null,suppress=false,stored;try{stored=JSON.parse(localStorage.getItem('cine-assist-side-'+key)||'null')}catch(e){}let location=stored&&Number.isFinite(stored.x)&&Number.isFinite(stored.y)?{x:Math.max(0,Math.min(1,stored.x)),y:Math.max(0,Math.min(1,stored.y))}:{x:1,y:.45};
 const clamp=(v,a,b)=>Math.max(a,Math.min(Math.max(a,b),v));
 function bounds(){let pRect={left:0,top:0,right:window.innerWidth,bottom:window.innerHeight},vv=window.visualViewport,vx=vv?.offsetLeft||0,vy=vv?.offsetTop||0,vw=vv?.width||window.innerWidth,vh=vv?.height||window.innerHeight,w=toggle.offsetWidth||30,h=toggle.offsetHeight||60;let left=Math.max(pRect.left,vx)+2,right=Math.min(pRect.right,vx+vw)-w-2,top=Math.max(pRect.top,vy)+2,bottom=Math.min(pRect.bottom,vy+vh)-h-2;return {left,right:Math.max(left,right),top,bottom:Math.max(top,bottom),w,h}}
 function layout(){if(p.hidden||!side.isConnected)return;let b=bounds(),x=b.left+location.x*(b.right-b.left),y=b.top+location.y*(b.bottom-b.top);side.style.left=x+'px';side.style.top=y+'px';side.style.right='auto';if(!menu.hidden){let availableRight=b.right+b.w-(x+b.w),availableLeft=x-b.left,mw=menu.offsetWidth||156,mh=menu.offsetHeight||200;let rightward=availableRight>=mw+4||(availableRight>=availableLeft&&availableLeft<mw+4);let mx=clamp(rightward?x+b.w+4:x-mw-4,b.left,b.right+b.w-mw),my=clamp(y+(b.h-mh)/2,b.top,b.bottom+b.h-mh);menu.style.left=(mx-x)+'px';menu.style.top=(my-y)+'px';menu.style.right='auto';menu.style.maxHeight=Math.max(80,b.bottom+b.h-b.top)+'px'}}
-const open=v=>{menu.hidden=!v;toggle.setAttribute('aria-expanded',String(v));toggle.setAttribute('aria-label',v?'操作メニューを閉じる（ドラッグで移動）':'操作メニューを開く（ドラッグで移動）');side.classList.toggle('opened',v);layout()};
+const resetOrderEditor=bindSideOrder(menu,key,layout);
+const open=v=>{menu.hidden=!v;if(!v)resetOrderEditor();toggle.setAttribute('aria-expanded',String(v));toggle.setAttribute('aria-label',v?'操作メニューを閉じる（ドラッグで移動）':'操作メニューを開く（ドラッグで移動）');side.classList.toggle('opened',v);layout()};
 toggle.title='タップで開閉・ドラッグで移動';toggle.onclick=()=>{if(suppress){suppress=false;return}open(menu.hidden)};close.onclick=()=>open(false);
 function begin(e){if(e.button!==0||drag)return;let b=bounds();drag={id:e.pointerId,x:e.clientX,y:e.clientY,startX:b.left+location.x*(b.right-b.left),startY:b.top+location.y*(b.bottom-b.top),moved:false};suppress=false;toggle.setPointerCapture(e.pointerId)}
 toggle.addEventListener('pointerdown',begin);toggle.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;let dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(!drag.moved&&Math.hypot(dx,dy)<5)return;drag.moved=true;side.classList.add('dragging');let b=bounds(),x=clamp(drag.startX+dx,b.left,b.right),y=clamp(drag.startY+dy,b.top,b.bottom);location={x:b.right>b.left?(x-b.left)/(b.right-b.left):0,y:b.bottom>b.top?(y-b.top)/(b.bottom-b.top):0};layout()});
