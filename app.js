@@ -975,6 +975,7 @@ function lensProfiles(){return (Array.isArray(state.presets[lensKey])?state.pres
 function positiveFocal(v){return /^\d+(?:\.\d+)?$/.test(String(v??''))&&Number.isFinite(Number(v))&&Number(v)>0}
 function lensSpec(x){const focal=x.type==='Zoom'?x.min+'–'+x.max+'mm':x.min+'mm';if(!positiveFocal(x.openAperture))return focal;const unit=x.apertureUnit==='F'?'F':'T',end=x.type==='Zoom'&&positiveFocal(x.openApertureEnd)&&Number(x.openApertureEnd)!==Number(x.openAperture)?'–'+unit+x.openApertureEnd:'';return focal+' / '+unit+x.openAperture+end}
 function lensSelectLabel(x){const focal=x.type==='Zoom'?x.min+'–'+x.max+'mm':x.min+'mm';const name=x.name.trim();const normalized=v=>v.replace(/\s+/g,'').replace(/[–—−~〜～]/g,'-').toLowerCase();return normalized(name).endsWith(normalized(focal))?name:name+' '+focal}
+function lensApertureOptions(x){const base=dataOptions['絞り T/F'];if(!x||!positiveFocal(x.openAperture))return base;const min=Number(x.openAperture);const extra=[String(min)];if(x.type==='Zoom'&&positiveFocal(x.openApertureEnd))extra.push(String(Number(x.openApertureEnd)));return [...new Set([...base.filter(v=>Number(v)>=min),...extra])].sort((a,b)=>Number(a)-Number(b))}
 function selectedLens(){return lensProfiles().find(x=>x.id===dval(lensIdKey)&&x.name===dval('レンズ名'))}
 function clearLensFocal(){for(const k of ['mm数','END mm数/Z値','mm数/Z値','mm数 mode']){delete state.data[k];manualFields.delete(k);manualEditing.delete(k);manualOriginal.delete(k)}}
 function selectLensProfile(x){
@@ -982,6 +983,7 @@ function selectLensProfile(x){
   state.data[lensIdKey]=x.id;state.data['レンズ名']=x.name;state.data['レンズ種別']=x.type;
   state.data['mm数/Z値']='mm数';state.data['mm数 mode']='FIX';
   if(x.type==='単玉')state.data['mm数']=String(x.min);
+  const aperture=Number(String(dval('絞り T/F')).replace(/^[TF]/i,''));if(positiveFocal(x.openAperture)&&aperture>0&&aperture<Number(x.openAperture)){delete state.data['絞り T/F'];manualFields.delete('絞り T/F');manualEditing.delete('絞り T/F');manualOriginal.delete('絞り T/F');clearMeasurements()}
 }
 function selectLegacyLens(name){
   if(dval(lensIdKey)||String(dval('レンズ名'))!==name){clearLensFocal();delete state.data['レンズ種別']}
@@ -1026,7 +1028,7 @@ dExposurePair(
  dExposureCell('シャッター','シャッター',dselect('シャッター',sh==='Speed'?speedOptions:angleOptions,x=>sh==='Speed'?x:x+'°'),dseg('シャッター方式',[['Angle','角度'],['Speed','速度']],'Angle')))+
 dExposurePair(
  dExposureCell('色温度 K','色温度 / Tint','<div class="d-grid two d-exposure-wb">'+dselect('色温度 K',dataOptions['色温度 K'],x=>x+'K')+din('Tint')+'</div>','<div class="d-grid two"><span class="d-sub">K</span><span class="d-sub">Tint</span></div>'),
- dExposureCell('絞り T/F','絞り T/F',dselect('絞り T/F',dataOptions['絞り T/F'])))+
+ dExposureCell('絞り T/F','絞り T/F',dselect('絞り T/F',lensApertureOptions(selectedLens()))))+
 dExposurePair(
  dExposureCell('ND','ND',dselect('ND',dataOptions.ND,x=>x+'(ND'+2**Math.round(Number(x)/.3)+'/-'+Math.round(Number(x)/.3)+'step)')),
  dExposureCell('コンバーター','Converter',dselect('コンバーター',converterCatalog.map(x=>x[0]),v=>converterLabel(converterCatalog.find(x=>x[0]===v)))))+
