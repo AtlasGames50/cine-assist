@@ -1108,42 +1108,83 @@ function bindSideOrder(menu,key,layout){
   try{const value=JSON.parse(localStorage.getItem(storageKey)||'[]');if(Array.isArray(value))stored=value}catch{}
   const rank=b=>{const i=stored.indexOf(b.dataset.sideAction);return i<0?stored.length:i};
   actions.sort((a,b)=>rank(a)-rank(b));
-  const edit=document.createElement('button');
-  edit.type='button';edit.className='side-order-toggle';edit.textContent='↕ 並び順を変更';
-  const panel=document.createElement('div');
-  panel.className='side-order-panel';panel.hidden=true;
-  function place(){actions.forEach(b=>menu.insertBefore(b,edit))}
-  menu.append(edit,panel);place();
-  function render(){
-    panel.replaceChildren();
-    actions.forEach((action,index)=>{
-      const row=document.createElement('div');row.className='side-order-row';
-      const label=document.createElement('span');label.textContent=action.textContent.trim();row.append(label);
-      for(const [delta,arrow] of [[-1,'↑'],[1,'↓']]){
-        const button=document.createElement('button');button.type='button';button.textContent=arrow;
-        button.setAttribute('aria-label',label.textContent+(delta<0?'を上へ':'を下へ'));
-        button.disabled=index+delta<0||index+delta>=actions.length;
-        button.onclick=()=>{
-          const destination=index+delta;
-          [actions[index],actions[destination]]=[actions[destination],actions[index]];
-          try{localStorage.setItem(storageKey,JSON.stringify(actions.map(b=>b.dataset.sideAction)))}catch{}
-          place();render();layout();
-        };
-        row.append(button);
-      }
-      panel.append(row);
-    });
-  }
-  function setEditing(active){
-    panel.hidden=!active;menu.classList.toggle('side-order-editing',active);
-    edit.textContent=active?'✓ 並び順の編集完了':'↕ 並び順を変更';
-    edit.setAttribute('aria-expanded',String(active));
-    if(active)render();
+  const rows=actions.map(action=>{
+    const row=document.createElement('div');row.className='side-action-row';
+    const grip=document.createElement('button');grip.className='side-action-grip';grip.type='button';
+    grip.setAttribute('aria-label',action.textContent.trim()+'の並び替え');
+    grip.title='ドラッグで並び替え・上下キーで移動';
+    grip.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg>';
+    row.append(action,grip);menu.append(row);
+    return row;
+  });
+  let drag=null,frame=0;
+  function persist(){
+    rows.forEach(row=>menu.append(row));
+    try{localStorage.setItem(storageKey,JSON.stringify(rows.map(row=>row.firstElementChild.dataset.sideAction)))}catch{}
     layout();
   }
-  edit.setAttribute('aria-expanded','false');
-  edit.onclick=()=>setEditing(panel.hidden);
-  return ()=>{if(!panel.hidden)setEditing(false)};
+  function clear(){
+    rows.forEach(row=>row.classList.remove('side-dragging','side-drop-before','side-drop-after'));
+  }
+  function locate(){
+    clear();if(!drag)return;
+    drag.row.classList.add('side-dragging');drag.target=null;
+    const bounds=menu.getBoundingClientRect();
+    if(drag.y<bounds.top-12||drag.y>bounds.bottom+12||drag.x<bounds.left-20||drag.x>bounds.right+20)return;
+    const candidates=rows.filter(row=>row!==drag.row).map(row=>({row,rect:row.getBoundingClientRect()}))
+      .filter(({rect})=>rect.bottom>bounds.top&&rect.top<bounds.bottom);
+    let best=null,distance=Infinity;
+    for(const candidate of candidates){
+      const r=candidate.rect,d=Math.max(r.top-drag.y,drag.y-r.bottom,0);
+      if(d<distance){distance=d;best=candidate}
+    }
+    if(!best)return;
+    drag.target=best.row;drag.after=drag.y>=(best.rect.top+best.rect.bottom)/2;
+    best.row.classList.add(drag.after?'side-drop-after':'side-drop-before');
+  }
+  function scroll(){
+    frame=0;if(!drag?.active)return;
+    const b=menu.getBoundingClientRect(),edge=24;
+    if(drag.x>=b.left-20&&drag.x<=b.right+20&&drag.y>=b.top-12&&drag.y<=b.bottom+12){
+      const dy=drag.y<b.top+edge?-6:drag.y>b.bottom-edge?6:0;
+      if(dy){menu.scrollTop+=dy;locate()}
+    }
+    frame=requestAnimationFrame(scroll);
+  }
+  function finish(commit){
+    if(!drag)return;
+    const d=drag;drag=null;
+    if(frame)cancelAnimationFrame(frame);frame=0;clear();
+    try{if(d.grip.hasPointerCapture(d.id))d.grip.releasePointerCapture(d.id)}catch{}
+    if(commit&&d.active&&d.target){
+      rows.splice(rows.indexOf(d.row),1);
+      rows.splice(rows.indexOf(d.target)+(d.after?1:0),0,d.row);
+      persist();
+    }
+  }
+  rows.forEach(row=>{
+    const grip=row.lastElementChild;
+    grip.addEventListener('pointerdown',e=>{
+      if(drag||e.button!==0||e.isPrimary===false)return;
+      e.preventDefault();drag={row,grip,id:e.pointerId,x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,active:false,target:null};
+      grip.setPointerCapture(e.pointerId);
+    });
+    grip.addEventListener('pointermove',e=>{
+      if(!drag||drag.id!==e.pointerId)return;
+      drag.x=e.clientX;drag.y=e.clientY;
+      if(!drag.active){if(Math.hypot(drag.x-drag.startX,drag.y-drag.startY)<5)return;drag.active=true;frame=requestAnimationFrame(scroll)}
+      e.preventDefault();locate();
+    });
+    grip.addEventListener('pointerup',e=>{if(drag?.id===e.pointerId){drag.y=e.clientY;drag.x=e.clientX;if(drag.active)locate();finish(true)}});
+    for(const event of ['pointercancel','lostpointercapture'])grip.addEventListener(event,e=>{if(drag?.id===e.pointerId)finish(false)});
+    grip.addEventListener('keydown',e=>{
+      if(e.key!=='ArrowUp'&&e.key!=='ArrowDown')return;
+      e.preventDefault();const index=rows.indexOf(row),next=index+(e.key==='ArrowUp'?-1:1);
+      if(next<0||next>=rows.length)return;
+      [rows[index],rows[next]]=[rows[next],rows[index]];persist();grip.focus();
+    });
+  });
+  return ()=>finish(false);
 }
 function bindMovableSide(p,key){const side=$(key+'Side'),toggle=$(key+'SideToggle'),menu=$(key+'SideMenu'),close=$(key+'SideClose');let drag=null,suppress=false,stored;try{stored=JSON.parse(localStorage.getItem('cine-assist-side-'+key)||'null')}catch(e){}let location=stored&&Number.isFinite(stored.x)&&Number.isFinite(stored.y)?{x:Math.max(0,Math.min(1,stored.x)),y:Math.max(0,Math.min(1,stored.y))}:{x:1,y:.45};
 const clamp=(v,a,b)=>Math.max(a,Math.min(Math.max(a,b),v));
