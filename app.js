@@ -974,6 +974,7 @@ const lensKey='レンズ仕様',lensIdKey='レンズ登録ID';
 function lensProfiles(){return (Array.isArray(state.presets[lensKey])?state.presets[lensKey]:[]).filter(x=>x&&typeof x.id==='string'&&typeof x.name==='string'&&['単玉','Zoom'].includes(x.type)&&positiveFocal(x.min)&& (x.type==='単玉'||positiveFocal(x.max)&&Number(x.max)>Number(x.min)))}
 function positiveFocal(v){return /^\d+(?:\.\d+)?$/.test(String(v??''))&&Number.isFinite(Number(v))&&Number(v)>0}
 function lensSpec(x){const focal=x.type==='Zoom'?x.min+'–'+x.max+'mm':x.min+'mm';if(!positiveFocal(x.openAperture))return focal;const unit=x.apertureUnit==='F'?'F':'T',end=x.type==='Zoom'&&positiveFocal(x.openApertureEnd)&&Number(x.openApertureEnd)!==Number(x.openAperture)?'–'+unit+x.openApertureEnd:'';return focal+' / '+unit+x.openAperture+end}
+function lensSelectLabel(x){const focal=x.type==='Zoom'?x.min+'–'+x.max+'mm':x.min+'mm';const name=x.name.trim();const normalized=v=>v.replace(/\s+/g,'').replace(/[–—−~〜～]/g,'-').toLowerCase();return normalized(name).endsWith(normalized(focal))?name:name+' '+focal}
 function selectedLens(){return lensProfiles().find(x=>x.id===dval(lensIdKey)&&x.name===dval('レンズ名'))}
 function clearLensFocal(){for(const k of ['mm数','END mm数/Z値','mm数/Z値','mm数 mode']){delete state.data[k];manualFields.delete(k);manualEditing.delete(k);manualOriginal.delete(k)}}
 function selectLensProfile(x){
@@ -991,7 +992,7 @@ function lensSelect(){
   const profiles=lensProfiles(),selected=selectedLens(),name=String(dval('レンズ名')),editing=manualEditing.has('レンズ名');
   const legacy=[...new Set((state.presets['レンズ名']||[]).map(String))].filter(n=>!profiles.some(x=>x.name===n)||(!selected&&n===name));
   if(name&&!selected&&!legacy.includes(name))legacy.push(name);
-  return '<select class="d-input" aria-label="Lens" id="dLensSelect"><option value="clear" '+(!name&&!editing?'selected':'')+'>−</option>'+profiles.map(x=>'<option value="lens:'+esc(x.id)+'" '+(!editing&&selected?.id===x.id?'selected':'')+'>'+esc(x.name+' / '+lensSpec(x))+'</option>').join('')+legacy.map((n,i)=>'<option value="old:'+i+'" data-lens-name="'+esc(n)+'" '+(!editing&&!selected&&name===n?'selected':'')+'>'+esc(n+'（仕様未登録）')+'</option>').join('')+'<option value="manual" '+(editing?'selected':'')+'>手入力</option></select>'+(editing?dManualEditor('レンズ名'):'');
+  return '<select class="d-input" aria-label="Lens" id="dLensSelect"><option value="clear" '+(!name&&!editing?'selected':'')+'>−</option>'+profiles.map(x=>'<option value="lens:'+esc(x.id)+'" '+(!editing&&selected?.id===x.id?'selected':'')+'>'+esc(lensSelectLabel(x))+'</option>').join('')+legacy.map((n,i)=>'<option value="old:'+i+'" data-lens-name="'+esc(n)+'" '+(!editing&&!selected&&name===n?'selected':'')+'>'+esc(n+'（仕様未登録）')+'</option>').join('')+'<option value="manual" '+(editing?'selected':'')+'>手入力</option></select>'+(editing?dManualEditor('レンズ名'):'');
 }
 function lensRegistrationMarkup(){
   const x=lensDraft||{name:'',type:'単玉',min:'',max:''},zoom=x.type==='Zoom';
