@@ -329,12 +329,17 @@ async function shareGeneratedFile(blob,name){
 }
 let comparisonSaveFile=null;
 $('savePhoto').onclick=async()=>{if(comparisonSaveFile)await shareGeneratedFile(comparisonSaveFile,comparisonSaveFile.name)};
+function exportTimestamp(now = new Date()) {
+  return [now.getFullYear(), now.getMonth()+1, now.getDate(), now.getHours(), now.getMinutes(), now.getSeconds()]
+    .map(value => String(value).padStart(2, '0')).join('');
+}
 async function saveFactorReport(format){
+  const name=exportTimestamp()+'_ファクター.'+format;
   const buttons=[$('save'),$('savePDF')];if(buttons.some(b=>b.disabled))return;
   buttons.forEach(b=>b.disabled=true);const rev=revision;
   try{
     const blob=await createReport(format);if(rev!==revision)return;
-    closePreview();const name='cine-factor-'+new Date().toISOString().replace(/[:.]/g,'-')+'.'+format;
+    closePreview();
     let share=shareGeneratedFile;try{if(parent!==window&&typeof parent.NoggyShareExport==='function')share=parent.NoggyShareExport}catch{}
     const outcome=await share(blob,name);if(rev===revision)status(outcome==='cancelled'?'保存をキャンセルしました':'共有・保存先を確認してください');
   }catch(e){if(rev===revision)status((format==='pdf'?'PDF':'画像')+'を作成または共有できませんでした')}
