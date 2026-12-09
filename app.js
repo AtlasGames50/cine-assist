@@ -3260,7 +3260,11 @@ $('projectImportFile').onchange=async e=>{let file=e.target.files[0];e.target.va
 
 $('newProject').onclick=()=>{$('ack').checked=false;$('clear').disabled=true;$('confirm').showModal()};$('ack').onchange=()=>{$('clear').disabled=!$('ack').checked};$('cancel').onclick=()=>$('confirm').close();async function resetProject(){if(transferBusy)return;resetting=true;$('clear').disabled=true;try{await waitProjectWrites();localStorage.setItem('cine-assist-reset-pending','1');document.querySelector('#factor iframe')?.remove();localStorage.removeItem(KEY);await mediaOp('readwrite',s=>s.clear());clearFileRasters();await clearStoredFileRasters().catch(e=>console.warn('Project cache cleanup',e));for(let key of [KEY,'cine-factor-settings','cine-factor-photos-v2','cine-factor-memo-photos-v8'])localStorage.removeItem(key);localStorage.removeItem('cine-assist-reset-pending');location.reload()}catch(e){$('status').textContent='初期化失敗';alert('初期化を完了できませんでした。再読み込みで再試行します。')}}$('clear').onclick=()=>{if($('ack').checked)resetProject()};if(localStorage.getItem('cine-assist-reset-pending')){resetProject()}else{renderData();tab(Math.max(0,Math.min(4,state.tab||0)))};if('serviceWorker'in navigator&&isSecureContext){
  const status=$('status');
- const checkOffline=()=>{const worker=navigator.serviceWorker.controller;if(!worker)return;const ch=new MessageChannel();const timer=setTimeout(()=>ch.port1.close(),3000);ch.port1.onmessage=e=>{clearTimeout(timer);ch.port1.close();const d=e.data;if(d?.core){status.title=d.pdf?'オフライン起動準備済み（PDFの追加フォント等を除く）':'オフライン起動準備済み（PDF閲覧は未準備）';status.setAttribute('aria-label',status.title);if(!projectSaveTask&&!projectWriteError&&!/失敗|エラー|容量/.test(status.textContent))status.textContent=d.pdf?'端末内保存済み・オフライン準備済み':'端末内保存済み・起動準備済み（PDF未準備）'}else if(!projectSaveTask&&!projectWriteError&&!/失敗|エラー|容量/.test(status.textContent))status.textContent='オフライン準備未完了'};worker.postMessage({type:'OFFLINE_CHECK'},[ch.port2])};
+ const showOfflineState=d=>{const label=d?.core?(d.pdf&&d.pdfResources?'オフライン準備済み（PDF用フォント・文字コード表を含む）':d.pdf?'オフライン起動準備済み（PDF追加データは準備中または未取得）':'オフライン起動準備済み（PDF閲覧用データは未取得）'):'オフライン準備未完了';status.title=label;status.setAttribute('aria-label',label);if(!projectSaveTask&&!projectWriteError&&!/失敗|エラー|容量/.test(status.textContent))status.textContent=d?.core?'端末内保存済み・'+label:label;};
+ const checkOffline=()=>{const worker=navigator.serviceWorker.controller;if(!worker)return;const ch=new MessageChannel();const timer=setTimeout(()=>ch.port1.close(),8000);ch.port1.onmessage=e=>{clearTimeout(timer);ch.port1.close();showOfflineState(e.data)};try{worker.postMessage({type:'OFFLINE_CHECK'},[ch.port2])}catch{clearTimeout(timer);ch.port1.close()}};
+ navigator.serviceWorker.addEventListener('message',e=>{if(e.source===navigator.serviceWorker.controller&&e.data?.type==='NOGGY_OFFLINE_READY')showOfflineState(e.data)});
+ window.addEventListener('online',checkOffline);
+ window.addEventListener('pageshow',checkOffline);
  navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(()=>navigator.serviceWorker.ready).then(checkOffline).catch(()=>{status.title='オフライン利用の準備に失敗しました';if(!/失敗|エラー|容量/.test(status.textContent))status.textContent=status.title});
  navigator.serviceWorker.addEventListener('controllerchange',checkOffline);
  if(navigator.storage?.persist){const requestPersistence=()=>{navigator.storage.persist().catch(()=>{})};document.addEventListener('pointerup',requestPersistence,{once:true});}
@@ -3338,10 +3342,10 @@ async function prepareReloadProject(){
 async function findWaitingUpdate(reg){
  if(reg.waiting)return reg.waiting;
  if(navigator.onLine===false)return null;
- await reloadDeadline(reg.update(),18000);
- const end=Date.now()+18000;
+ await reloadDeadline(reg.update(),5000);
+ const end=Date.now()+5000;
  while(reg.installing&&!reg.waiting&&Date.now()<end)await new Promise(resolve=>setTimeout(resolve,200));
- if(reg.installing&&!reg.waiting)throw Error('更新ファイルの取得がまだ完了していません。');
+ if(reg.installing&&!reg.waiting)throw Error('更新ファイルの取得がまだ完了していません。現在のキャッシュで再読み込みします。');
  return reg.waiting||null;
 }
 function requestWorkerActivation(worker,sw){
