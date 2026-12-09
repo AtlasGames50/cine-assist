@@ -938,6 +938,11 @@ const dataProjectCSS=document.createElement('style');dataProjectCSS.textContent=
 #data .d-heading:before{content:'';width:3px;height:13px;border-radius:3px;background:#37898b;flex:none}
 #data hr{border-color:#dce5e5;margin:15px 0}
 #data .d-grid{gap:8px}
+#data #dPhotos .d-photo-grip{top:auto;right:auto;bottom:4px;left:4px;min-height:34px;min-width:44px;display:flex;align-items:center;justify-content:center;padding:3px 8px;border:1px solid #bcd3d5;border-radius:7px;background:#f0f7f7;color:#286f70;font-size:14px;font-weight:650;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;z-index:2}
+#data #dPhotos .d-photo-dragging{outline:2px solid #37898b;border-radius:8px;background:#dcefee;opacity:.6}
+#data #dPhotos .d-photo-before:after,#data #dPhotos .d-photo-after:after{content:'';position:absolute;top:0;bottom:0;width:4px;background:#37898b;border-radius:2px;pointer-events:none;z-index:3}
+#data #dPhotos .d-photo-before:after{left:-3px}#data #dPhotos .d-photo-after:after{right:-3px}
+@media print{#data #dPhotos .d-photo-grip{display:none!important}}
 #data .d-grid.four{gap:5px}
 #data .d-field{gap:4px}
 #data .d-label{font-weight:600;color:#29434a}
@@ -1200,8 +1205,41 @@ toggle.addEventListener('pointerup',finish);toggle.addEventListener('pointercanc
 side.querySelectorAll('[data-side-action]').forEach(b=>b.onclick=()=>{open(false);document.getElementById(b.dataset.sideAction)?.click()});if(p._sideOutside)p.removeEventListener('pointerdown',p._sideOutside,true);p._sideOutside=e=>{if(!menu.hidden&&!side.contains(e.target))open(false)};p.addEventListener('pointerdown',p._sideOutside,true);side.addEventListener('keydown',e=>{if(e.key==='Escape'){open(false);toggle.focus()}});
 if(p._sideResize){window.removeEventListener('resize',p._sideResize);window.visualViewport?.removeEventListener('resize',p._sideResize);window.visualViewport?.removeEventListener('scroll',p._sideResize)}p._sideResize=layout;window.addEventListener('resize',layout);window.visualViewport?.addEventListener('resize',layout);window.visualViewport?.addEventListener('scroll',layout);requestAnimationFrame(layout)}
 let dataPhotoURLs=[],dataPhotoRender=0,dataPhotosReleased=false;
-function releaseDataPhotoPreviews(){++dataPhotoRender;const count=dataPhotoURLs.length;dataPhotoURLs.forEach(URL.revokeObjectURL);dataPhotoURLs=[];$('dPhotos')?.replaceChildren();dataPhotosReleased=true;return count}
-async function renderDataPhotos(){releaseDataPhotoPreviews();if(state.tab!==1)return;dataPhotosReleased=false;let seq=++dataPhotoRender;let host=$('dPhotos');if(!host)return;for(let f of state.dataPhotos||[]){try{let blob=await mediaOp('readonly',s=>s.get(f.id));if(seq!==dataPhotoRender||!host.isConnected)return;if(!blob)continue;let url=URL.createObjectURL(blob);dataPhotoURLs.push(url);let box=document.createElement('div');box.className='d-photo';let im=document.createElement('img');im.loading='lazy';im.decoding='async';im.src=url;im.alt=f.name;let b=document.createElement('button');b.textContent='×';b.setAttribute('aria-label','画像を外す');b.onclick=()=>{state.dataPhotos=state.dataPhotos.filter(x=>x.id!==f.id);save();renderData()};box.append(im,b);host.append(box)}catch(e){console.warn('photo unavailable')}}}
+function moveDataPhoto(photos,id,targetId,after){
+ const from=photos.findIndex(p=>p.id===id),target=photos.findIndex(p=>p.id===targetId);
+ if(from<0||target<0||from===target)return false;
+ const to=target+(after?1:0)-(from<target?1:0);if(to===from)return false;
+ const [photo]=photos.splice(from,1);photos.splice(to,0,photo);return true;
+}
+function bindDataPhotoDrag(host){
+ let drag=null,frame=0;
+ const cards=()=>[...host.querySelectorAll('[data-photo-id]')];
+ function clearMarks(){cards().forEach(el=>el.classList.remove('d-photo-before','d-photo-after'))}
+ function locate(){
+  if(!drag)return;clearMarks();drag.target=null;
+  const bounds=host.getBoundingClientRect();
+  if(drag.x<bounds.left-12||drag.x>bounds.right+12||drag.y<bounds.top-12||drag.y>bounds.bottom+12)return;
+  let nearest=null,dist=Infinity;
+  for(const el of cards()){if(el===drag.item)continue;const b=el.getBoundingClientRect(),dx=Math.max(b.left-drag.x,0,drag.x-b.right),dy=Math.max(b.top-drag.y,0,drag.y-b.bottom),d=dx*dx+dy*dy;if(d<dist){nearest=el;dist=d}}
+  if(!nearest)return;const b=nearest.getBoundingClientRect();
+  drag.target=nearest.dataset.photoId;drag.after=drag.y<b.top?false:drag.y>b.bottom?true:drag.x>=b.left+b.width/2;
+  nearest.classList.add(drag.after?'d-photo-after':'d-photo-before');
+ }
+ function scrollParent(){let p=host.parentElement;while(p){const y=getComputedStyle(p).overflowY;if(/auto|scroll/.test(y)&&p.scrollHeight>p.clientHeight+1)return p;p=p.parentElement}return document.scrollingElement}
+ function autoScroll(){frame=0;if(!drag?.active)return;const p=drag.scroller;if(p){const b=p===document.scrollingElement?{top:0,bottom:window.innerHeight}:p.getBoundingClientRect(),edge=48;let dy=drag.y<b.top+edge?-Math.min(12,(b.top+edge-drag.y)/3):drag.y>b.bottom-edge?Math.min(12,(drag.y-b.bottom+edge)/3):0;if(dy){p.scrollTop+=dy;locate()}}frame=requestAnimationFrame(autoScroll)}
+ function clean(){if(frame)cancelAnimationFrame(frame);frame=0;const d=drag;drag=null;clearMarks();if(d){d.item.classList.remove('d-photo-dragging');try{if(d.grip.hasPointerCapture(d.pointer))d.grip.releasePointerCapture(d.pointer)}catch{}}}
+ function commit(id,target,after){if(moveDataPhoto(state.dataPhotos||[],id,target,after)){save();renderDataPhotos()}}
+ function down(e){const grip=e.target.closest?.('[data-photo-grip]');if(!grip||grip.disabled||e.isPrimary===false||e.button!==0||drag)return;const item=grip.closest('[data-photo-id]');if(!item)return;if(e.cancelable)e.preventDefault();drag={grip,item,id:item.dataset.photoId,pointer:e.pointerId,startX:e.clientX,startY:e.clientY,x:e.clientX,y:e.clientY,active:false,target:null,after:false,scroller:scrollParent()};try{grip.setPointerCapture(e.pointerId)}catch{}}
+ function move(e){if(!drag||drag.pointer!==e.pointerId)return;drag.x=e.clientX;drag.y=e.clientY;if(!drag.active){if(Math.hypot(drag.x-drag.startX,drag.y-drag.startY)<6)return;drag.active=true;drag.item.classList.add('d-photo-dragging');frame=requestAnimationFrame(autoScroll)}if(e.cancelable)e.preventDefault();locate()}
+ function up(e){if(!drag||drag.pointer!==e.pointerId)return;if(drag.active){drag.x=e.clientX;drag.y=e.clientY;locate()}const d=drag;clean();if(d.active&&d.target)commit(d.id,d.target,d.after)}
+ function cancel(e){if(drag&&(!e||e.pointerId===undefined||drag.pointer===e.pointerId))clean()}
+ function key(e){const grip=e.target.closest?.('[data-photo-grip]');if(!grip||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;const id=grip.closest('[data-photo-id]')?.dataset.photoId,photos=state.dataPhotos||[],from=photos.findIndex(p=>p.id===id),step=['ArrowLeft','ArrowUp'].includes(e.key)?-1:1,target=photos[from+step];if(from<0||!target)return;e.preventDefault();commit(id,target.id,step>0)}
+ host.addEventListener('pointerdown',down);host.addEventListener('keydown',key);document.addEventListener('pointermove',move,true);document.addEventListener('pointerup',up,true);document.addEventListener('pointercancel',cancel,true);host.addEventListener('lostpointercapture',cancel,true);window.addEventListener('blur',cancel);
+ host._photoDragDispose=()=>{clean();host.removeEventListener('pointerdown',down);host.removeEventListener('keydown',key);document.removeEventListener('pointermove',move,true);document.removeEventListener('pointerup',up,true);document.removeEventListener('pointercancel',cancel,true);host.removeEventListener('lostpointercapture',cancel,true);window.removeEventListener('blur',cancel);host._photoDragDispose=null};
+}
+let dataPhotoDragHost=null;
+function releaseDataPhotoPreviews(){++dataPhotoRender;dataPhotoDragHost?._photoDragDispose?.();dataPhotoDragHost=null;const count=dataPhotoURLs.length;dataPhotoURLs.forEach(URL.revokeObjectURL);dataPhotoURLs=[];$('dPhotos')?.replaceChildren();dataPhotosReleased=true;return count}
+async function renderDataPhotos(){releaseDataPhotoPreviews();if(state.tab!==1)return;dataPhotosReleased=false;let seq=++dataPhotoRender;let host=$('dPhotos');if(!host)return;const photos=[...(state.dataPhotos||[])];for(let [index,f] of photos.entries()){try{let blob=await mediaOp('readonly',s=>s.get(f.id));if(seq!==dataPhotoRender||!host.isConnected)return;if(!blob)continue;let url=URL.createObjectURL(blob);dataPhotoURLs.push(url);let box=document.createElement('div');box.className='d-photo';box.dataset.photoId=f.id;let im=document.createElement('img');im.loading='lazy';im.decoding='async';im.src=url;im.alt=f.name;im.draggable=false;let b=document.createElement('button');b.type='button';b.textContent='×';b.setAttribute('aria-label','画像を外す');b.onclick=()=>{state.dataPhotos=state.dataPhotos.filter(x=>x.id!==f.id);save();renderData()};box.append(im,b);if(photos.length>1){const grip=document.createElement('button');grip.type='button';grip.className='d-photo-grip';grip.dataset.photoGrip='';grip.textContent='⠿ '+(index+1);grip.title='ドラッグして並び替え';grip.setAttribute('aria-label','画像 '+(index+1)+' を並び替え（矢印キーで移動）');box.append(grip)}host.append(box)}catch(e){console.warn('photo unavailable')}}if(seq===dataPhotoRender&&host.isConnected){dataPhotoDragHost=host;bindDataPhotoDrag(host)}}
 
 function exportTimestamp(now = new Date()) {
   return [now.getFullYear(), now.getMonth()+1, now.getDate(), now.getHours(), now.getMinutes(), now.getSeconds()]
