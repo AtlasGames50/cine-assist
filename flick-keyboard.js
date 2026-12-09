@@ -759,7 +759,16 @@ function open(target){
     grid.append(side('☆123',()=>changeMode('number'),mode==='number'),keys[0],keys[1],keys[2],backspaceKey(),side('ABC',()=>changeMode('latin'),mode==='latin'),keys[3],keys[4],keys[5],spaceKey,side('あいう',()=>changeMode('kana'),mode==='kana'||mode==='kata'),keys[6],keys[7],keys[8],returnKey,closeKey,lowerLeft,lowerMiddle,keys[10]);syncKeys()
   }
   let unlockPage=()=>{};
-  function finish(action){if(done)return;done=true;try{stopHold();clearTimeout(statusTimer);hideEditMenu();stopDeleteHold();stopCaseHold()}finally{try{if(dialog.open)dialog.close()}catch{}finally{try{dialog.remove()}finally{unlockPage();if(session?.dialog===dialog)session=null}}}
+  let viewportW=window.innerWidth,viewportH=window.innerHeight;
+  function resetKeyboardGestures(){
+    if(press){const p=press;p.b.onpointercancel?.({pointerId:p.id});try{if(p.b.hasPointerCapture(p.id))p.b.releasePointerCapture(p.id)}catch{}}
+    if(previewPress){const p=previewPress;cancelPreview({pointerId:p.id});try{if(preview.hasPointerCapture(p.id))preview.releasePointerCapture(p.id)}catch{}}
+    stopHold();stopDeleteHold();stopCaseHold();lastTap=null;
+    dialog.querySelectorAll('.nf-pressed,.nf-active').forEach(b=>b.classList.remove('nf-pressed','nf-active'));
+  }
+  function keyboardViewportChanged(){const w=window.innerWidth,h=window.innerHeight;if(w===viewportW&&h===viewportH)return;viewportW=w;viewportH=h;resetKeyboardGestures();if(menuVisible)placeEditMenu()}
+  function removeViewportListeners(){window.removeEventListener('resize',keyboardViewportChanged);window.visualViewport?.removeEventListener('resize',keyboardViewportChanged);window.removeEventListener('blur',resetKeyboardGestures)}
+  function finish(action){if(done)return;done=true;removeViewportListeners();try{resetKeyboardGestures();stopHold();clearTimeout(statusTimer);hideEditMenu();stopDeleteHold();stopCaseHold()}finally{try{if(dialog.open)dialog.close()}catch{}finally{try{dialog.remove()}finally{unlockPage();if(session?.dialog===dialog)session=null}}}
     if(!target.isConnected)return;
     if(action==='commit'){target.value=value;target.dispatchEvent(new Event('input',{bubbles:true}));target.dispatchEvent(new Event('change',{bubbles:true}));target.dispatchEvent(new Event('noggy-text-commit',{bubbles:true}))}
     else target.dispatchEvent(new Event('noggy-text-cancel',{bubbles:true}));
@@ -767,7 +776,7 @@ function open(target){
   const bottom=el('div','nf-bottomline');bottom.append(btn('全消去',()=>{remember();clipboardEpoch++;hideEditMenu();value='';selection=null;pos=readingStart=readingEnd=0;candidateIndex=-1;lastTap=null;refresh()}));
   const inputArea=el('div','nf-input-area');inputArea.append(preview,editMenu,clipboardStatus);const keyArea=el('div','nf-key-area');keyArea.append(candidateRow,grid,symbolPanel,bottom);const body=el('div','nf-body');body.append(inputArea,keyArea);dialog.append(head,body);dialog.addEventListener('cancel',e=>{e.preventDefault();finish('cancel')});dialog.addEventListener('close',()=>{if(!done)finish('cancel')});
   // Keep the actual field unfocused; the fixed custom panel is independent of iPadOS.
-  target.readOnly=true;target.inputMode='none';target.dataset.noggyIdle='1';delete target.dataset.noggyNative;document.body.append(dialog);session={target,dialog,finish};try{unlockPage=lockKeyboardPage(dialog);if(document.activeElement===target)target.blur();renderKeys();dialog.showModal();refresh();loadMozc().then(()=>{if(!done&&session?.dialog===dialog&&candidateIndex<0){conversionMemo.key='';renderCandidates()}}).catch(()=>{});return true}catch(e){finish('cancel');throw e}
+  target.readOnly=true;target.inputMode='none';target.dataset.noggyIdle='1';delete target.dataset.noggyNative;document.body.append(dialog);session={target,dialog,finish};try{unlockPage=lockKeyboardPage(dialog);if(document.activeElement===target)target.blur();renderKeys();dialog.showModal();window.addEventListener('resize',keyboardViewportChanged);window.visualViewport?.addEventListener('resize',keyboardViewportChanged);window.addEventListener('blur',resetKeyboardGestures);refresh();loadMozc().then(()=>{if(!done&&session?.dialog===dialog&&candidateIndex<0){conversionMemo.key='';renderCandidates()}}).catch(()=>{});return true}catch(e){finish('cancel');throw e}
 }
 
 let settingsDialog=null;
