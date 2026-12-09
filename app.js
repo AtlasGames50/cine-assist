@@ -1394,7 +1394,7 @@ html body #list .l-custom-table .l-compact-value .l-compact-ink,html body #list 
 #list .l-custom-fit .l-custom-focal-values .l-compact-text:not(.l-custom-label-ink){font-weight:650}
 #list .l-custom-fit .l-custom-wrap{white-space:pre-wrap;overflow-wrap:anywhere}
 #list .l-custom-wrap .l-custom-lens-name{white-space:nowrap!important;overflow-wrap:normal}
-#list .l-custom-fit[data-custom-fit="text"] .l-custom-inner,#list .l-custom-fit[data-custom-fit="memo"] .l-custom-inner{white-space:pre-wrap;overflow-wrap:anywhere}
+#list .l-custom-fit[data-custom-fit="text"] .l-custom-inner{white-space:pre-wrap;overflow-wrap:anywhere}
 #list .l-custom-fit[data-custom-fit="exposure"]{justify-content:flex-start}#list .l-custom-fit[data-custom-fit="exposure"] .l-custom-inner{text-align:left}#list .l-custom-exposure-pair{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:0;white-space:nowrap}
 #list .l-custom-exposure-stack .l-custom-exposure-pair{flex-direction:column;align-items:flex-start;gap:0}
 #list .l-custom-exposure-stack .l-custom-slash{display:none!important}
@@ -1403,7 +1403,8 @@ html body #list .l-custom-table .l-compact-value .l-compact-ink,html body #list 
 #list button.l-custom-memo-edit{width:100%;height:100%;min-width:0;min-height:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;overflow:hidden;touch-action:manipulation}
 #list button.l-custom-memo-edit:focus-visible{outline:2px solid #47878b;outline-offset:-2px}
 #list .l-custom-fit[data-custom-fit="memo"]{position:relative;align-items:center}
-#list .l-custom-fit[data-custom-fit="memo"] .l-custom-inner{text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;line-height:1.12}
+#list .l-custom-fit[data-custom-fit="memo"] .l-custom-inner{text-align:left;white-space:pre;overflow-wrap:normal;word-break:normal;line-height:1.12}
+#list .l-custom-fit[data-custom-fit="memo"] .l-custom-inner .l-compact-text{white-space:pre;overflow-wrap:normal;word-break:normal}
 #list .l-custom-fit.l-custom-memo-overflow{align-items:flex-start}
 #list .l-custom-fit.l-custom-memo-overflow::after{content:'…';position:absolute;bottom:0;right:0;background:#f5f9fa;color:#286f70;font-size:9px;line-height:1;padding:1px 2px;pointer-events:none}
 #list .l-custom-exposure-pair{column-gap:.15em}
@@ -1917,16 +1918,18 @@ function largestMemoFont(max,min,fits){
 }
 function fitCustomMemo(area,inner,width,height,limit){
  const text=inner.textContent||'',max=Math.min(14,limit),min=Math.min(.25,max);
- inner.style.width=width+'px';inner.style.maxWidth=width+'px';inner.style.height='auto';
- inner.classList.add('l-custom-wrap');
+ // Measure the longest explicit line at its natural width; never soft-wrap MEMO.
+ inner.classList.remove('l-custom-wrap');
+ inner.style.width='max-content';inner.style.maxWidth='none';inner.style.height='auto';
  const fits=size=>{
   inner.style.fontSize=size+'px';
   const b=inner.getBoundingClientRect();
   // The browser measures actual line breaks (including Japanese, explicit newlines and mixed-width text).
-  return Math.max(b.width,inner.scrollWidth)<=width+.6&&Math.max(b.height,inner.scrollHeight)<=height-.25;
+  return b.width<=width&&b.height<=height;
  };
  const chosen=largestMemoFont(max,min,fits);
  inner.style.fontSize=chosen.size+'px';
+ inner.style.width=width+'px';inner.style.maxWidth=width+'px';
  area.classList.toggle('l-custom-memo-overflow',chosen.overflow);
  area.title=text+(chosen.overflow?'\n（セルの表示上限。タップして全文を確認）':'');
  area.dataset.memoFont=String(chosen.size);
