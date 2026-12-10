@@ -171,7 +171,7 @@ html[data-noggy-landscape="1"] #list #listRecords .l-sheet-group{margin-bottom:0
 html[data-noggy-landscape="1"] #list #listRecords .l-sheet h3{font-size:12px;margin:0 0 5px}
 html[data-noggy-landscape="1"] #list #listRecords .l-position th,html[data-noggy-landscape="1"] #list #listRecords .l-position td{padding:5px 2px}
 html[data-noggy-landscape="1"] #list #listRecords [data-list-export-section="lighting"]>.l-sheet-group{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
-html[data-noggy-landscape="1"] #list #listRecords .l-photos img{max-height:240px}
+html[data-noggy-landscape="1"] #list #listRecords .l-photos img{max-height:var(--l-photo-max,220px)}
 html[data-noggy-landscape="1"] #list #listRecords .l-compact-table .l-compact-value{font-size:15px}
 html[data-noggy-landscape="1"] #list #listRecords .l-compact-table .l-compact-part{font-size:13px}
 html[data-noggy-landscape="1"] #diagram:not([hidden]){display:grid;grid-template-columns:minmax(116px,26%) minmax(0,1fr) 106px;grid-template-rows:auto auto minmax(0,1fr);gap:5px;padding:6px;max-width:none}
