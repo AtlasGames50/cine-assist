@@ -1467,6 +1467,8 @@ html body #list .l-custom-table .l-compact-value .l-compact-ink,html body #list 
 #list .l-custom-fit[data-custom-fit="setting"],#list .l-custom-fit[data-custom-fit="position"]{padding-inline:clamp(2px,var(--custom-pad),3px)}
 #list .l-custom-fit[data-custom-fit="setting"] .l-custom-inner.l-custom-aligned,#list .l-custom-fit[data-custom-fit="position"] .l-custom-inner.l-custom-aligned{display:grid;justify-content:start;align-items:center;align-content:center;gap:0;letter-spacing:normal}
 #list .l-custom-aligned .l-custom-setting-item,#list .l-custom-aligned .l-custom-position-block{width:max-content;max-width:none;justify-self:start;align-self:center;gap:.24em}
+#list .l-custom-fit[data-custom-fit="position"] .l-custom-aligned .l-custom-position-block{align-self:start;align-items:flex-start;margin-top:var(--custom-position-inset,0px);line-height:1.12}
+#list .l-custom-fit[data-custom-fit="position"] .l-custom-position-values .l-custom-shortline{align-items:flex-start;line-height:inherit}
 #list .l-custom-aligned .l-custom-setting-item:not([data-setting-id="resolution"])>.l-custom-label-ink{display:inline-block;min-width:2.2em;flex:none}
 #list .l-custom-aligned [data-position-block="pos1"]>.l-custom-label-ink,#list .l-custom-aligned [data-position-block="pos2"]>.l-custom-label-ink{display:inline-block;min-width:1.5em;flex:none}
 #list .l-custom-aligned [data-position-block="pos3"]>.l-custom-label-ink,#list .l-custom-aligned [data-position-block="pos4"]>.l-custom-label-ink{display:inline-block;min-width:2.15em;flex:none}
@@ -1879,6 +1881,7 @@ function customInnerSize(area){
 }
 // Fit these columns together across the displayed cuts, using actual text
 // measurements. The longest value determines the shared size and column starts.
+function customPositionRowMetrics(size,rowHeights,rows,height=0){const slot=Math.max(size*2*1.12,...rowHeights,0);return {requiredHeight:slot*rows,inset:rows?Math.max(0,(height/rows-slot)/2):0}}
 function fitCustomAlignedGroup(areas,kind){
  areas=areas.filter(a=>a.clientWidth&&a.clientHeight&&a.firstElementChild);
  if(!areas.length)return;
@@ -1913,6 +1916,7 @@ function fitCustomAlignedGroup(areas,kind){
    inner.style.gridTemplateColumns='repeat('+cols+',max-content)';
    inner.style.gridTemplateRows='repeat('+rows+',max-content)';
    inner.style.columnGap='0px';inner.style.rowGap='0px';
+   if(kind==='position')inner.style.setProperty('--custom-position-inset','0px');
    inner.classList.toggle('l-custom-resolution-split',split);
   }
   const colWidths=Array(cols).fill(0),rowHeights=Array(rows).fill(0);let resolutionWidth=0;
@@ -1926,7 +1930,7 @@ function fitCustomAlignedGroup(areas,kind){
   const gap=cols>1?Math.min(5,Math.max(1,size*.32)):0;
   const requiredWidth=Math.max(resolutionWidth,colWidths.reduce((a,b)=>a+b,0)+gap*(cols-1));
   // Equal vertical slots keep Kh/Tilt and Lh/Roll aligned across FIX/MOVE.
-  const requiredHeight=kind==='position'?Math.max(...rowHeights)*rows:rowHeights.reduce((a,b)=>a+b,0);
+  const requiredHeight=kind==='position'?customPositionRowMetrics(size,rowHeights,rows).requiredHeight:rowHeights.reduce((a,b)=>a+b,0);
   return {size,split,colWidths,rowHeights,gap,requiredWidth,requiredHeight};
  }
  function candidate(split){
@@ -1952,7 +1956,7 @@ function fitCustomAlignedGroup(areas,kind){
   inner.style.width=width+'px';inner.style.maxWidth=width+'px';inner.style.height=height+'px';
   inner.style.gridTemplateColumns=tracks;
   inner.style.columnGap=gap+'px';
-  if(kind==='position')inner.style.gridTemplateRows='repeat('+rows+',minmax(0,1fr))';
+  if(kind==='position'){inner.style.gridTemplateRows='repeat('+rows+',minmax(0,1fr))';inner.style.setProperty('--custom-position-inset',customPositionRowMetrics(chosen.size,chosen.rowHeights,rows,height).inset+'px')}
   else{
    const extra=Math.max(0,height-chosen.rowHeights.reduce((a,b)=>a+b,0))/rows;
    inner.style.gridTemplateRows=chosen.rowHeights.map(h=>(h+extra).toFixed(3)+'px').join(' ');
