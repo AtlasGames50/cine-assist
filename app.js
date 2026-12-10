@@ -1460,7 +1460,7 @@ html body #list .l-custom-table .l-compact-value .l-compact-ink,html body #list 
 .l-custom-part-options fieldset{border:1px solid #d7e3e4;border-radius:8px;padding:6px;margin:5px 0}
 .l-custom-part-options fieldset[hidden]{display:none!important}
 .l-custom-part-options legend{font-size:12px;color:#286f70;font-weight:650}
-.l-custom-part-options .l-custom-options{max-height:none;overflow:visible}
+.l-custom-part-options .l-custom-options{max-height:none;overflow:visible}.l-custom-dialog .l-custom-part-grid{grid-template-columns:1fr;gap:4px}.l-custom-part-row{display:grid;grid-template-columns:minmax(0,1fr) 34px 34px;gap:4px;align-items:center}.l-custom-part-row>label{min-width:0}.l-custom-part-row>button{min-height:34px;padding:3px;line-height:1;border:1px solid #c8dada;border-radius:7px;background:#f5f9f9;color:#286f70;font-size:17px}.l-custom-part-row>button:disabled{opacity:.35}
 #customMemoText{box-sizing:border-box;width:100%;min-height:100px;resize:vertical;font-size:16px;padding:8px;border:1px solid #cbdedd;border-radius:8px;background:#fff;color:#17343e}
 
 /* Custom list only: shared slot geometry, stable labels and restrained gaps. */
@@ -1612,7 +1612,7 @@ function customParts(){
   if(!Array.isArray(selected)&&Array.isArray(raw)&&raw.join(',')!==oldDefaultCustomColumns.join(',')&&!raw.includes(group)){
    const old=defaults[group].filter(k=>raw.some(x=>x===k||x===k+'start'||x===k+'end'||group==='setting'&&k==='resolution'&&x==='sensor'));if(old.length)selected=old
   }
-  result[group]=Array.isArray(selected)?defaults[group].filter(k=>selected.includes(k)||group==='setting'&&k==='resolution'&&selected.includes('sensor')):defaults[group]
+  result[group]=Array.isArray(selected)?[...new Set(selected.map(k=>group==='setting'&&k==='sensor'?'resolution':k).filter(k=>defaults[group].includes(k)))]:defaults[group]
  }
  return result
 }
@@ -1672,8 +1672,8 @@ function customFilterMarkup(d){
  const converter=cv?'<div class="l-custom-filter-entry l-custom-converter-entry" data-list-export-section="converter" title="'+esc(full)+'">'+customLabel('Converter')+customInk(cv)+'</div>':'';
  return customFit('filter',filters+converter)
 }
-function customSettingMarkup(d,keys){return customFit('setting',customSettingDefs.filter(x=>keys.includes(x[0])).map(([id,label,get])=>{const v=customBlank(get(d));return v?'<div class="l-custom-setting-item" data-setting-id="'+id+'">'+customLabel(label)+customInk(v)+'</div>':''}).join(''))}
-function customPositionMarkup(d,keys){return customFit('position',customPositionDefs.filter(x=>keys.includes(x[0])).map(([id,label,key,unit])=>{const m=customMotion(d,key,unit);if(!m.start&&!m.end)return '';const v=m.move?[m.start?'<div class="l-custom-shortline">'+customLabel('S')+customInk(m.start)+'</div>':'',m.end?'<div class="l-custom-shortline">'+customLabel('E')+customInk(m.end)+'</div>':''].join(''):customInk(m.start);return '<div class="l-custom-position-block" data-position-block="'+id+'" data-lines="'+(m.move&&m.start&&m.end?2:1)+'">'+customLabel(label)+'<div class="l-custom-position-values">'+v+'</div></div>'}).join(''))}
+function customSettingMarkup(d,keys){return customFit('setting',keys.map(k=>customSettingDefs.find(x=>x[0]===k)).filter(Boolean).map(([id,label,get])=>{const v=customBlank(get(d));return v?'<div class="l-custom-setting-item" data-setting-id="'+id+'">'+customLabel(label)+customInk(v)+'</div>':''}).join(''))}
+function customPositionMarkup(d,keys){return customFit('position',keys.map(k=>customPositionDefs.find(x=>x[0]===k)).filter(Boolean).map(([id,label,key,unit])=>{const m=customMotion(d,key,unit);if(!m.start&&!m.end)return '';const v=m.move?[m.start?'<div class="l-custom-shortline">'+customLabel('S')+customInk(m.start)+'</div>':'',m.end?'<div class="l-custom-shortline">'+customLabel('E')+customInk(m.end)+'</div>':''].join(''):customInk(m.start);return '<div class="l-custom-position-block" data-position-block="'+id+'" data-lines="'+(m.move&&m.start&&m.end?2:1)+'">'+customLabel(label)+'<div class="l-custom-position-values">'+v+'</div></div>'}).join(''))}
 function customMemoValue(r){return Object.hasOwn(r,'customMemo')?String(r.customMemo??''):customBlank(lVal(r.data,'備考'))}
 function saveCustomMemo(r,value){if(!state.records.includes(r)||resetting||projectBusy)return false;const had=Object.hasOwn(r,'customMemo'),old=r.customMemo;if(value===undefined)delete r.customMemo;else r.customMemo=value;if(save())return true;if(had)r.customMemo=old;else delete r.customMemo;return false}
 function openCustomMemo(id){
@@ -1752,15 +1752,16 @@ function customListMarkup(r,keys=customColumns()){
  return '<div class="l-table l-compact-table l-custom-table" style="--custom-tracks:'+layout.tracks+';--custom-font:'+layout.font+'px;--custom-label:'+layout.label+'px;--custom-pad:'+layout.pad+'px;'+customLabelPaletteStyle(r.color)+'"><div class="l-cells">'+cells+'</div>'+(r.marked?lCross():'')+'</div>'
 }
 function customPanelMarkup(){return '<div class="l-custom-panel l-controls"><div class="l-custom-panel-head"><strong>カスタマイズ一覧</strong><button type="button" id="customColumnsOpen">表示項目を設定</button></div><small id="customColumnSummary">'+customColumns().map(k=>esc(customField(k)[1])).join(' → ')+'</small><small>MEMO・CAPTURE欄をタップして編集できます。</small></div>'}
+function moveCustomPart(order,id,step){const next=[...order],i=next.indexOf(id),j=i+step;if(i<0||j<0||j>=next.length)return next;[next[i],next[j]]=[next[j],next[i]];return next}
 function openCustomColumns(){
  if(document.getElementById('customColumnsDialog'))return;
  let draft=customColumns(),parts=customParts();const d=document.createElement('dialog');d.id='customColumnsDialog';d.className='project-dialog l-custom-dialog';
- d.innerHTML='<h2>表示項目のカスタマイズ</h2><p>チェックした順に左から並びます。SETTING・POSITIONの内訳も選択できます。</p><div class="l-custom-order" aria-live="polite"></div><div class="l-custom-options"></div><div class="l-custom-part-options"></div><p class="note">行の高さは60px固定。関連項目をまとめ、改行と余白調整を優先します。MEMO・CAPTUREはセルをタップして編集できます。</p><div class="l-custom-dialog-actions"><button type="button" data-custom-reset>標準に戻す</button><button type="button" data-custom-clear>全解除</button></div><p role="status" class="note" data-custom-status></p><button type="button" class="primary" data-custom-apply>適用</button><button type="button" data-custom-cancel>キャンセル</button>';
+ d.innerHTML='<h2>表示項目のカスタマイズ</h2><p>チェックした順に左から並びます。SETTING・POSITIONの内訳は上下ボタンで並び替えできます。</p><div class="l-custom-order" aria-live="polite"></div><div class="l-custom-options"></div><div class="l-custom-part-options"></div><p class="note">行の高さは60px固定。関連項目をまとめ、改行と余白調整を優先します。MEMO・CAPTUREはセルをタップして編集できます。</p><div class="l-custom-dialog-actions"><button type="button" data-custom-reset>標準に戻す</button><button type="button" data-custom-clear>全解除</button></div><p role="status" class="note" data-custom-status></p><button type="button" class="primary" data-custom-apply>適用</button><button type="button" data-custom-cancel>キャンセル</button>';
  const options=d.querySelector('.l-custom-options'),sub=d.querySelector('.l-custom-part-options'),order=d.querySelector('.l-custom-order'),status=d.querySelector('[data-custom-status]');
- function checkbox(parent,id,label,change){const l=document.createElement('label'),input=document.createElement('input'),n=document.createElement('span'),rank=document.createElement('small');input.type='checkbox';input.dataset.column=id;n.textContent=label;rank.className='l-custom-rank';l.append(input,n,rank);parent.append(l);input.onchange=()=>{change(input.checked);refresh()}}
+ function checkbox(parent,id,label,change){const l=document.createElement('label'),input=document.createElement('input'),n=document.createElement('span'),rank=document.createElement('small');input.type='checkbox';input.dataset.column=id;n.textContent=label;rank.className='l-custom-rank';l.append(input,n,rank);parent.append(l);input.onchange=()=>{change(input.checked);refresh()};return l}
  for(const [id,label] of customListFields)checkbox(options,id,label,checked=>{draft=checked?[...draft,id]:draft.filter(k=>k!==id)});
- for(const [group,defs] of [['setting',customSettingDefs],['position',customPositionDefs]]){const fieldset=document.createElement('fieldset');fieldset.dataset.group=group;const legend=document.createElement('legend');legend.textContent=group.toUpperCase()+' 内訳';fieldset.append(legend);const grid=document.createElement('div');grid.className='l-custom-options';fieldset.append(grid);for(const [id,label] of defs)checkbox(grid,id,label,checked=>{parts[group]=checked?[...parts[group],id]:parts[group].filter(k=>k!==id)});sub.append(fieldset)}
- function refresh(){draft=normalizedCustomColumns(draft);for(const input of options.querySelectorAll('input')){const i=draft.indexOf(input.dataset.column);input.checked=i>=0;input.parentElement.querySelector('small').textContent=i>=0?String(i+1):''}for(const fieldset of sub.querySelectorAll('fieldset')){const group=fieldset.dataset.group;fieldset.hidden=!draft.includes(group);for(const input of fieldset.querySelectorAll('input'))input.checked=parts[group].includes(input.dataset.column)}order.textContent=draft.length?draft.map((id,i)=>(i+1)+'. '+customField(id)[1]).join(' → '):'項目が選択されていません';status.textContent='';d.querySelector('[data-custom-apply]').disabled=!draft.length}
+ for(const [group,defs] of [['setting',customSettingDefs],['position',customPositionDefs]]){const fieldset=document.createElement('fieldset');fieldset.dataset.group=group;const legend=document.createElement('legend');legend.textContent=group.toUpperCase()+' 内訳';fieldset.append(legend);const grid=document.createElement('div');grid.className='l-custom-options';fieldset.append(grid);grid.classList.add('l-custom-part-grid');for(const [id,label] of defs){const item=document.createElement('div');item.className='l-custom-part-row';item.dataset.part=id;grid.append(item);checkbox(item,id,label,checked=>{parts[group]=checked?[...parts[group],id]:parts[group].filter(k=>k!==id)});for(const [step,icon,name] of [[-1,'↑','上へ'],[1,'↓','下へ']]){const b=document.createElement('button');b.type='button';b.dataset.partMove=String(step);b.textContent=icon;b.setAttribute('aria-label',label+'を'+name+'移動');b.onclick=()=>{parts[group]=moveCustomPart(parts[group],id,step);refresh()};item.append(b)}}sub.append(fieldset)}
+ function refresh(){draft=normalizedCustomColumns(draft);for(const input of options.querySelectorAll('input')){const i=draft.indexOf(input.dataset.column);input.checked=i>=0;input.parentElement.querySelector('small').textContent=i>=0?String(i+1):''}for(const fieldset of sub.querySelectorAll('fieldset')){const group=fieldset.dataset.group;fieldset.hidden=!draft.includes(group);const grid=fieldset.querySelector('.l-custom-part-grid'),rows=[...grid.children];for(const item of rows){const input=item.querySelector('input'),i=parts[group].indexOf(input.dataset.column);input.checked=i>=0;item.querySelector('small').textContent=i>=0?String(i+1):'';item.querySelector('[data-part-move="-1"]').disabled=i<=0;item.querySelector('[data-part-move="1"]').disabled=i<0||i>=parts[group].length-1}for(const id of [...parts[group],...rows.map(x=>x.dataset.part).filter(id=>!parts[group].includes(id))]){const item=rows.find(x=>x.dataset.part===id);if(item)grid.append(item)}}order.textContent=draft.length?draft.map((id,i)=>(i+1)+'. '+customField(id)[1]).join(' → '):'項目が選択されていません';status.textContent='';d.querySelector('[data-custom-apply]').disabled=!draft.length}
  d.querySelector('[data-custom-reset]').onclick=()=>{draft=[...defaultCustomColumns];parts={setting:customSettingDefs.map(x=>x[0]),position:customPositionDefs.map(x=>x[0])};refresh()};
  d.querySelector('[data-custom-clear]').onclick=()=>{draft=[];refresh()};
  d.querySelector('[data-custom-cancel]').onclick=()=>d.close();
@@ -1860,12 +1861,17 @@ const customAlignedSlots={
  setting:{resolution:[0,0],fps:[1,0],iso:[1,1],shutter:[2,0],wb:[2,1]},
  position:{pos1:[0,0],pos2:[1,0],pos3:[0,1],pos4:[1,1],pos5:[0,2]}
 };
-function customAlignedPlan(kind,ids){
- const slots=customAlignedSlots[kind],active=ids.filter(id=>Object.hasOwn(slots,id)),ordinary=active.filter(id=>kind!=='setting'||id!=='resolution');
- const rows=[...new Set(active.map(id=>slots[id][0]))].sort((a,b)=>a-b);
- const columns=[...new Set(ordinary.map(id=>slots[id][1]))].sort((a,b)=>a-b);
- if(!columns.length)columns.push(0);
- return {rows,columns,items:active.map(id=>({id,row:rows.indexOf(slots[id][0]),col:columns.indexOf(slots[id][1]),wide:kind==='setting'&&id==='resolution'}))};
+function customAlignedPlan(kind,ids,order){
+ const slots=customAlignedSlots[kind],selected=(order||Object.keys(slots)).filter(id=>Object.hasOwn(slots,id)),active=selected.filter(id=>ids.includes(id));
+ // Keep the original aligned arrangement for the standard order; custom orders use the same reading direction.
+ if(selected.join('|')===Object.keys(slots).filter(id=>selected.includes(id)).join('|')){
+  const ordinary=active.filter(id=>kind!=='setting'||id!=='resolution'),rows=[...new Set(active.map(id=>slots[id][0]))].sort((a,b)=>a-b),columns=[...new Set(ordinary.map(id=>slots[id][1]))].sort((a,b)=>a-b);if(!columns.length)columns.push(0);
+  return {rows,columns,items:active.map(id=>({id,row:rows.indexOf(slots[id][0]),col:columns.indexOf(slots[id][1]),wide:kind==='setting'&&id==='resolution'}))};
+ }
+ let items=[],row=0,col=0;
+ if(kind==='setting'){for(const id of active){if(id==='resolution'){if(col){row++;col=0}items.push({id,row,col:0,wide:true});row++}else{items.push({id,row,col,wide:false});if(++col===2){row++;col=0}}}}
+ else{items=active.map((id,i)=>({id,row:i%2,col:Math.floor(i/2),wide:false}))}
+ const rows=[...new Set(items.map(x=>x.row))],columns=[...new Set(items.filter(x=>!x.wide).map(x=>x.col))];if(!columns.length)columns.push(0);return {rows,columns,items};
 }
 function customInnerSize(area){
  const s=getComputedStyle(area);
@@ -1878,12 +1884,12 @@ function fitCustomAlignedGroup(areas,kind){
  if(!areas.length)return;
  const first=areas[0],sizes=areas.map(customInnerSize),width=Math.min(...sizes.map(s=>s.width)),height=Math.min(...sizes.map(s=>s.height));
  const limit=parseFloat(getComputedStyle(first.closest('.l-custom-table')||first).getPropertyValue('--custom-font'))||12;
- const signature=[kind,width,height,limit,areas.length].join('|');
+ const order=customParts()[kind];const signature=[kind,width,height,limit,areas.length,order.join(',')].join('|');
  if(first._customAlignedSignature===signature&&areas.every(a=>a._customAlignedSignature===signature))return;
  const attr=kind==='setting'?'data-setting-id':'data-position-block',selector='['+attr+']';
  const entries=areas.map(area=>({area,inner:area.firstElementChild,items:[...area.querySelectorAll(selector)]}));
  const ids=[...new Set(entries.flatMap(e=>e.items.map(x=>x.getAttribute(attr))))];
- const plan=customAlignedPlan(kind,ids),lookup=new Map(plan.items.map(x=>[x.id,x]));
+ const plan=customAlignedPlan(kind,ids,order),lookup=new Map(plan.items.map(x=>[x.id,x]));
  for(const e of entries){
   // Also accepts a clone of the old nested-column layout during image/PDF export.
   e.inner.replaceChildren(...e.items);
