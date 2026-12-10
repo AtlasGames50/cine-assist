@@ -1433,6 +1433,8 @@ html body #list .l-custom-table .l-compact-value .l-compact-ink,html body #list 
 #list .l-custom-fit .l-custom-wrap{white-space:pre-wrap;overflow-wrap:anywhere}
 #list .l-custom-wrap .l-custom-lens-name{white-space:nowrap!important;overflow-wrap:normal}
 #list .l-custom-fit[data-custom-fit="text"] .l-custom-inner{white-space:pre-wrap;overflow-wrap:anywhere}
+#list .l-custom-fit[data-custom-fit="cut"] .l-custom-inner,#list .l-custom-fit[data-custom-fit="cut"] .l-compact-text{white-space:nowrap!important;overflow-wrap:normal!important;word-break:normal!important;max-width:none;text-overflow:clip;overflow:visible}
+#list .l-custom-fit[data-custom-fit="cut"] .l-compact-text{display:inline-block}
 #list .l-custom-fit[data-custom-fit="exposure"]{justify-content:flex-start}#list .l-custom-fit[data-custom-fit="exposure"] .l-custom-inner{text-align:left}#list .l-custom-exposure-pair{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:0;white-space:nowrap}
 #list .l-custom-exposure-stack .l-custom-exposure-pair{flex-direction:column;align-items:flex-start;gap:0}
 #list .l-custom-exposure-stack .l-custom-slash{display:none!important}
@@ -1735,7 +1737,7 @@ function customListMarkup(r,keys=customColumns()){
   else if(k==='setting')value=customSettingMarkup(d,parts.setting);
   else if(k==='position')value=customPositionMarkup(d,parts.position);
   else if(k==='memo'){const memo=customFit('memo',customInk(customMemoValue(r)));value=manage?memo:'<button type="button" class="l-custom-memo-edit" data-custom-memo-edit="'+esc(r.id)+'" aria-label="MEMOを編集">'+memo+'</button>'}
-  else value=customFit('text',customInk(customBlank(get(r))));
+  else value=customFit(k==='cut'?'cut':'text',customInk(customBlank(get(r))));
   return '<div class="l-cell'+(k==='cut'?' l-cut':'')+'" data-custom-column="'+esc(k)+'">'+heading+value+'</div>'
  }).join('');
  return '<div class="l-table l-compact-table l-custom-table" style="--custom-tracks:'+layout.tracks+';--custom-font:'+layout.font+'px;--custom-label:'+layout.label+'px;--custom-pad:'+layout.pad+'px;'+customLabelPaletteStyle(r.color)+'"><div class="l-cells">'+cells+'</div>'+(r.marked?lCross():'')+'</div>'
@@ -1977,6 +1979,7 @@ function fitCustomArea(area){
  const kind=area.dataset.customFit,style=getComputedStyle(area),width=Math.max(1,area.clientWidth-(parseFloat(style.paddingLeft)||0)-(parseFloat(style.paddingRight)||0)),height=Math.max(1,area.clientHeight-(parseFloat(style.paddingTop)||0)-(parseFloat(style.paddingBottom)||0));
  const table=area.closest('.l-custom-table'),limit=parseFloat(getComputedStyle(table||area).getPropertyValue('--custom-font'))||12;
  const signature=width+'|'+height+'|'+limit+(kind==='memo'?'|'+inner.textContent:'');if(area._customFitSignature===signature)return;area._customFitSignature=signature;area.classList.remove('l-custom-memo-overflow');
+ if(kind==='cut'){inner.classList.remove('l-custom-wrap','l-custom-tight');inner.style.width='max-content';inner.style.maxWidth='none';inner.style.height='auto';fitFullText(inner,Math.min(14,limit),width,height);area.title=inner.textContent||'';return}
  if(kind==='memo'){fitCustomMemo(area,inner,width,height,limit);return}
  if(kind==='lens'){fitCustomLens(area,inner,width,height,limit);return}
  if(kind==='filter'){
