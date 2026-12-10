@@ -1582,7 +1582,7 @@ const customPositionDefs=lPos.slice(1).map(([name,key,unit],i)=>['pos'+(i+1),nam
 const customListFields=[
  ['cut','Cut#',r=>lVal(r.data,'Cut#'),.8],['take','Take',r=>lVal(r.data,'Take'),.7],['reel','Reel',r=>lVal(r.data,'Reel'),.85],['time','予定時刻',r=>normalizeCutTime(r.scheduleTime),.95],['mark','バミリNo.',r=>lVal(r.data,'バミリNo.'),.85],
  ['camera','カメラ名',r=>lVal(r.data,'カメラ名'),1.4],['codec','Codec',r=>lVal(r.data,'Recフォーマット'),1.4],
- ['pos0','Lens/mm数',null,1.45],['exposure','絞り/ND',null,1.15],['setting','SETTING',null,3.15],['position','POSITION',null,3.9],
+ ['pos0','Lens/mm数',null,1.45],['exposure','絞り/内蔵ND',null,1.15],['setting','SETTING',null,3.15],['position','POSITION',null,3.9],
  ['filter','Filter/Converter',null,1.8],
  ...lights.map(n=>['light:'+n,n,r=>[lRatio(r.data,n+'比率'),lTint(r.data,n+' K',n+' Tint')].filter(v=>v!=='−'&&v!=='').join(' / '),1.25]),
  ['memo','MEMO',r=>customMemoValue(r),1.4],['photo','CAPTURE',null,1.3]
