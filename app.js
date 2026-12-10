@@ -1642,7 +1642,7 @@ function customLensMarkup(d){
  return customFit('lens',(m.name?'<div class="l-custom-lens-name" data-full-lens="'+esc(m.name)+'" title="'+esc(m.fullName)+'">'+customInk(m.name,'l-custom-lens-label')+'</div>':'')+(lines.length?'<div class="l-custom-focal-values">'+lines.join('')+'</div>':''))
 }
 function listND(d,withPrefix=false){const raw=String(d.ND??'').trim(),v=raw.replace(/^ND\s*/i,'').trim();const display=!v||/^[-−–—]$/.test(v)?'-':v;return withPrefix?'ND'+display:display}
-function customExposureMarkup(d){let t=customBlank(lAperture(d)),n=listND(d,true);return customFit('exposure','<div class="l-custom-exposure-pair">'+(t?customInk(t,'l-custom-aperture-ink'):'')+(n?customInk(n,'l-custom-nd-ink'):'')+'</div>')}
+function customExposureMarkup(d){let t=customBlank(lAperture(d)),n='内蔵ND'+listND(d);return customFit('exposure','<div class="l-custom-exposure-pair">'+(t?customInk(t,'l-custom-aperture-ink'):'')+(n?customInk(n,'l-custom-nd-ink'):'')+'</div>')}
 function customConverterName(value){
  const s=String(value??'').trim(),m=s.match(/(?:[×xX]\s*(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s*[×xX])/),factor=m?(m[1]||m[2])+'×':'';
  if(!s||!factor)return s;
