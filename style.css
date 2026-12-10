@@ -380,6 +380,7 @@ dialog.builtin-stamp-dialog{box-sizing:border-box;width:min(94vw,460px);max-widt
 #data .d-exposure-cell{display:contents}
 #data .d-exposure-cell>*{min-width:0;grid-column:1}
 #data .d-exposure-cell:nth-child(2)>*{grid-column:2}
+#data .d-exposure-cell:nth-child(3)>*{grid-column:3}
 #data .d-exposure-cell>.d-label{grid-row:1;margin-bottom:6px;align-self:end}
 #data .d-exposure-prep{grid-row:2;align-self:end}
 #data .d-exposure-prep:not(:empty){margin-bottom:6px}
