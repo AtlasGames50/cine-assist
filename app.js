@@ -2931,7 +2931,7 @@ function productControls(i){return [
 function productValue(i,k){const row=productControls(i).find(v=>v[0]===k)||(k==='productSides'?['productSides','角数',3,12,6]:null);if(!row)return undefined;const n=Number(i[k]??row[4]);return Math.max(row[2],Math.min(row[3],Math.round(Number.isFinite(n)?n:row[4])))}
 function productSettings(i){
  const opts=[['box','直方体（立方体）'],['cylinder','円柱（円盤型）'],['sphere','球体（楕円体）'],['prism','多角柱'],['pyramid','多角錐']];
- return (i.n==='商品'?'<label class="field">形状<select id="productShapeSelect">'+opts.map(([v,n])=>'<option value="'+v+'" '+(productShape(i)===v?'selected':'')+'>'+n+'</option>').join('')+'</select></label>':'')+'<label class="field"><input type="checkbox" id="productFaceLabels" '+(i.productFaceLabels!==false?'checked':'')+'>面の名称を表示</label>'
+ return (i.n==='商品'?'<label class="field">形状<select id="productShapeSelect">'+opts.map(([v,n])=>'<option value="'+v+'" '+(productShape(i)===v?'selected':'')+'>'+n+'</option>').join('')+'</select></label>':'')+'<label class="field"><input type="checkbox" id="productFaceLabels" '+(i.productFaceLabels!==false?'checked':'')+'>商品面の名称を表示</label>'
 }
 function stampControls(i){let a=[['x','左右位置',-400,800],['y','上下位置',-400,800],['a','平面回転',0,359],['size','サイズ (%)',25,200]],w=['w','横幅',5,200],h=['h','奥行き',5,300],t=['thick','線の太さ',1,20],n=i.n;
 if(planCameraSize(i))a=a.map(v=>v[0]==='size'?['size','サイズ (%)',5,200]:v);if(i.customImage)return [...a,w,h,...(i.cat==='撮影部'?[['planTilt','チルト (°)',0,360]]:[]),...(['撮影部','照明部'].includes(i.cat)?[['f',i.cat==='撮影部'?'画角 (°)':'照射角 (°)',1,179],['len',i.cat==='撮影部'?'画角範囲':'照射範囲',10,250]]:[])];if(n==='テキストボックス')return [...a,['w','横幅',30,300],['fontSize','文字サイズ',8,48],...(i.boxBorder!==false?[['boxStroke','枠線の太さ',1,10]]:[]),...(i.boxFill!==false?[['boxOpacity','塗りつぶしの不透明度 (%)',0,100]]:[])];if(n==='フリーハンド')return [...a.map(v=>v[0]==='size'&&i.smartShape?['size','サイズ (%)',10,800]:v),t];if(isJib(i))return [['x','支点の左右位置',-400,800],['y','支点の上下位置',-400,800],['size','全体サイズ (%)',5,200]];if(isBuiltinProduct(i))return [...a,...productControls(i).map(v=>v.slice(0,4))];if(isPerson(i)){const end=personHasEnd(i),separate=personSeparatePose(i);return [...a.slice(0,2).map(([k,n,min,max])=>[k,end?'S '+n:n,min,max]),...(end?[['personXE','E 左右位置',-400,800],['personYE','E 上下位置',-400,800]]:[]),...a.slice(2).map(([k,n,min,max])=>[k,separate&&k==='a'?'S '+n:n,min,max]),...personPoseControls().map(([k,n,min,max])=>[k,separate&&!['personHeight','personBuild'].includes(k)?'S '+n:n,min,max]),...(separate?personIndependentControls().map(([k,n,min,max])=>[personEndKey(k),'E '+n,min,max]):[])];}
@@ -3141,16 +3141,47 @@ function productProjector(i,side){
  }
 }
 function productDirectionName(x,z){return Math.abs(x)>Math.abs(z)?(x>0?'右側面':'左側面'):(z>=0?'正面':'裏')}
+// All four padded text corners must be strictly inside the convex face.
+function productLabelFits(poly,q,halfW,halfH){
+ if(!poly||poly.length<3)return false;
+ const area=poly.reduce((a,p,j)=>a+p[0]*poly[(j+1)%poly.length][1]-p[1]*poly[(j+1)%poly.length][0],0);
+ if(Math.abs(area)<1e-7)return false;
+ const sign=area>0?1:-1;
+ for(const dx of [-halfW,halfW])for(const dy of [-halfH,halfH]){
+  const x=q[0]+dx,y=q[1]+dy;
+  for(let j=0;j<poly.length;j++){
+   const a=poly[j],b=poly[(j+1)%poly.length];
+   if(sign*((b[0]-a[0])*(y-a[1])-(b[1]-a[1])*(x-a[0]))<1e-6)return false;
+  }
+ }
+ return true
+}
+function productLabelLayout(labels,bounds,screen){
+ const sb=bounds.map(screen),left=Math.min(0,...sb.map(p=>p[0])),right=Math.max(0,...sb.map(p=>p[0])),top=Math.min(0,...sb.map(p=>p[1])),bottom=Math.max(0,...sb.map(p=>p[1]));
+ const placed=[],outside=[];
+ const overlap=(a,b)=>Math.abs(a.q[0]-b.q[0])<a.halfW+b.halfW+2&&Math.abs(a.q[1]-b.q[1])<a.halfH+b.halfH+2;
+ for(const label of [...labels].sort((a,b)=>b.strength-a.strength)){
+  const l={...label,q:screen(label.p),fs:10,width:10*label.name.length,halfW:5*label.name.length+2,halfH:10};
+  const poly=label.facePolygon?.map(screen);
+  if(productLabelFits(poly,l.q,l.halfW,l.halfH)&&!placed.some(p=>overlap(p,l)))placed.push(l);else outside.push(l)
+ }
+ for(const side of [-1,1]){
+  const group=outside.filter(l=>(l.q[0]<0?-1:1)===side).sort((a,b)=>a.q[1]-b.q[1]),edge=side>0?right:left;
+  const mid=(top+bottom)/2,stride=24;
+  group.forEach((l,j)=>{l.q=[edge+side*(10+l.halfW),mid+(j-(group.length-1)/2)*stride];l.side=side;l.leader=true;placed.push(l)})
+ }
+ return placed
+}
 function productLine3dSVG(i,side){
  const w=productValue(i,'w'),h=productValue(i,'h'),d=productValue(i,'productDepth'),shape=productShape(i),project=productProjector(i,side),num=subjectLineNumber,pt=p=>p.slice(0,2).map(num).join(','),P=p=>project(p),out=[],labels=[],bounds=[];
  const mean=vs=>[0,1,2].map(k=>vs.reduce((n,v)=>n+v[k],0)/vs.length),norm=a=>{const l=Math.hypot(...a)||1;return a.map(x=>x/l)},cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],sub=(a,b)=>a.map((x,k)=>x-b[k]);
  const polygon=(v,extra='')=>{bounds.push(...v);return '<polygon points="'+v.map(pt).join(' ')+'" fill="white" '+extra+'/>'};
- const label=(name,p,space=Infinity,strength=1)=>{if(i.productFaceLabels===false||!name)return;const fs=Math.max(7,Math.min(12,space/(name.length*.9+0.5)));labels.push({name,p,fs,strength,space})};
+ const label=(name,p,space=Infinity,strength=1,facePolygon=null)=>{if(i.productFaceLabels===false||!name)return;labels.push({name:'商品'+(name==='裏'?'裏面':name),p,strength,facePolygon})};
  const face=(verts,n,name)=>{
   const f=P(norm(n))[2];if(f<=1e-7)return;
   const v=verts.map(P),center=mean(v),area=Math.abs(v.reduce((a,p,k)=>a+p[0]*v[(k+1)%v.length][1]-p[1]*v[(k+1)%v.length][0],0))/2;
   out.push({depth:center[2],svg:polygon(v,'data-product-face="'+name+'"')});
-  const space=Math.sqrt(area);label(name,center,space,f)
+  const space=Math.sqrt(area);label(name,center,space,f,v)
  };
  const ring=(n,y,normalize=true)=>{
   const v=Array.from({length:n},(_,k)=>{const t=(2*k-1)*Math.PI/n;return [Math.sin(t),y,Math.cos(t)]});
@@ -3188,22 +3219,13 @@ function productLine3dSVG(i,side){
    const f=P([x,y,z])[2];if(f>1e-7)label(name,P([x*w*.42,y*h*.42,z*d*.42]),Math.min(w,h,d)*Math.sqrt(f),f)
   }
  }
- // Do not discard a visible face name: move cramped/overlapping labels
- // outside the model, connected to their original face by a leader.
- const angle=((Number(i.a)||0)+(Number(state.diagram.angle)||0))*Math.PI/180,flip=i.flipX?-1:1,ca=Math.cos(angle),sa=Math.sin(angle);
+ // Labels stay upright; test the whole padded text rectangle against the projected face.
+ const angle=((Number(i.a)||0)+(Number(side&&workSideView?activeDiagramEditor().diagram.angle:state.diagram.angle)||0))*Math.PI/180,flip=i.flipX?-1:1,ca=Math.cos(angle),sa=Math.sin(angle);
  const screen=p=>[flip*p[0]*ca-p[1]*sa,flip*p[0]*sa+p[1]*ca],local=p=>[flip*(p[0]*ca+p[1]*sa),-p[0]*sa+p[1]*ca];
- const screenBounds=bounds.map(screen),right=Math.max(0,...screenBounds.map(p=>p[0])),left=Math.min(0,...screenBounds.map(p=>p[0])),top=Math.min(0,...screenBounds.map(p=>p[1])),bottom=Math.max(0,...screenBounds.map(p=>p[1]));
- const placed=[],outside=[],overlap=(a,b)=>Math.abs(a.q[0]-b.q[0])<(a.fs*a.name.length+b.fs*b.name.length)*.56+2&&Math.abs(a.q[1]-b.q[1])<(a.fs+b.fs)*.65+2;
- for(const l of labels.sort((a,b)=>b.strength-a.strength)){l.q=screen(l.p);if(l.space<l.fs*(l.name.length*.85+.5)||placed.some(p=>overlap(p,l)))outside.push(l);else placed.push(l)}
- for(const side of [-1,1]){
-  const group=outside.filter(l=>(l.q[0]<0?-1:1)===side).sort((a,b)=>a.q[1]-b.q[1]);
-  const stride=16,mid=(top+bottom)/2,edge=side>0?right:left;
-  group.forEach((l,j)=>{l.fs=10;l.q=[edge+side*(10+l.fs*l.name.length*.55),mid+(j-(group.length-1)/2)*stride];l.leader=true;placed.push(l)})
- }
- const color=stampColor(i),counter=-angle*180/Math.PI;
- const text=placed.map(l=>{const anchor=local(l.q),tip=l.leader?local([l.q[0]+(l.q[0]>0?-1:1)*l.fs*l.name.length*.52,l.q[1]]):anchor;
+ const placed=productLabelLayout(labels,bounds,screen),color=stampColor(i),counter=-angle*180/Math.PI;
+ const text=placed.map(l=>{const anchor=local(l.q),tip=l.leader?local([l.q[0]-l.side*l.halfW,l.q[1]]):anchor;
   const line=l.leader?'<path data-product-label-leader="" d="M'+pt(l.p)+' L'+pt(tip)+'" fill="none" stroke="'+color+'" stroke-width=".85"/>':'';
-  return line+'<g transform="translate('+pt(anchor).replace(',',' ')+') scale('+flip+' 1) rotate('+counter+')"><text data-product-face-label="'+l.name+'" text-anchor="middle" dominant-baseline="central" font-size="'+num(l.fs)+'" fill="'+color+'" stroke="white" stroke-width="1.8" paint-order="stroke">'+l.name+'</text></g>'
+  return line+'<g transform="translate('+pt(anchor).replace(',',' ')+') scale('+flip+' 1) rotate('+counter+')"><text data-product-face-label="'+l.name+'" data-product-label-placement="'+(l.leader?'outside':'inside')+'" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" font-size="'+l.fs+'" textLength="'+l.width+'" lengthAdjust="spacingAndGlyphs" fill="'+color+'" stroke="white" stroke-width="1.5" paint-order="stroke">'+l.name+'</text></g>'
  }).join('');
  return '<g data-product-line3d="'+(side?'side':'plan')+'" data-product-shape="'+shape+'" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round">'+out.sort((a,b)=>a.depth-b.depth).map(v=>v.svg).join('')+text+'</g>';
 }
