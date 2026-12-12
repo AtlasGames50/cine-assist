@@ -3247,14 +3247,14 @@ function lightingControls(i){const kind=lightingKind(i);return [['x','左右位�
 function lightingValue(i,k){const row=lightingControls(i).find(v=>v[0]===k);if(!row)return undefined;const v=Number(i[k]??(k==='lightPan'?i.a:undefined)??row[4]);return Math.max(row[2],Math.min(row[3],Number.isFinite(v)?v:row[4]))}
 function lightingSettings(i){const c=stampColor(i);return '<label class="field">'+(lightingKind(i)==='panel'?'面カラー（用途）':'発光面カラー')+'<select id="lightingColorPreset"><option value="">任意の色</option>'+lightingPresets(i).map(([v,n])=>'<option value="'+v+'" '+(c.toLowerCase()===v?'selected':'')+'>'+n+'</option>').join('')+'</select></label>'}
 function lightingStampSVG(i,preview=false){
- const kind=lightingKind(i),side=!!(i.sideStamp||workSideView),sc=lightingValue(i,'size')/100,rad=n=>n*Math.PI/180,pan=rad(lightingValue(i,'lightPan')),tilt=rad(lightingValue(i,'lightTilt')),height=lightingValue(i,'lightHeight'),color=stampColor(i),ink='#29333d',el=rad(side?12:80),az=rad(side?35:180);
+ const kind=lightingKind(i),side=!!(i.sideStamp||workSideView),sc=lightingValue(i,'size')/100,rad=n=>n*Math.PI/180,pan=rad(lightingValue(i,'lightPan')),tilt=rad(lightingValue(i,'lightTilt')),height=lightingValue(i,'lightHeight'),color=stampColor(i),ink='#29333d',el=rad(side?12:75),az=rad(side?35:0);
  const cp=Math.cos(pan),sp=Math.sin(pan),ct=Math.cos(tilt),st=Math.sin(tilt),ce=Math.cos(el),se=Math.sin(el),ca=Math.cos(az),sa=Math.sin(az);
  const rotate=([x,y,z])=>{const Y=y*ct+z*st,Z=z*ct-y*st;return [x*cp+Z*sp,Y,-x*sp+Z*cp]};
- const project=([x,y,z])=>{const u=x*ca-z*sa,v=x*sa+z*ca;return [side?-u:-u,-y*ce+v*se,y*se+v*ce]};
+ const project=([x,y,z])=>{const u=x*ca-z*sa,v=x*sa+z*ca;return [side?-u:u,side?-y*ce+v*se:y*ce-v*se,y*se+v*ce]};
  const world=(p,h=0)=>project([p[0],p[1]+(side?h:0),p[2]]);
  const head=p=>world(rotate(p),height),base=p=>world(p),num=n=>Math.round(n*1000)/1000,pt=p=>p.slice(0,2).map(num).join(','),faces=[];
  const polygon=(verts,fill,proj=head,stroke=ink,sw=1.15)=>{const q=verts.map(proj),area=q.reduce((a,p,k)=>a+p[0]*q[(k+1)%q.length][1]-p[1]*q[(k+1)%q.length][0],0);if(Math.abs(area)<.0001)return;faces.push({d:q.reduce((a,p)=>a+p[2],0)/q.length,svg:'<polygon points="'+q.map(pt).join(' ')+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+sw+'"/>'})};
- const box=(x0,x1,y0,y1,z0,z1,front,back='#e2e5e8',proj=head)=>{const a=[x0,y0,z0],b=[x1,y0,z0],c=[x1,y1,z0],d=[x0,y1,z0],e=[x0,y0,z1],f=[x1,y0,z1],g=[x1,y1,z1],h=[x0,y1,z1];for(const [v,col] of [[[a,b,c,d],back],[[e,f,g,h],front],[[a,b,f,e],'#aeb5bc'],[[d,c,g,h],'#f3f4f5'],[[a,d,h,e],'#c7cdd2'],[[b,c,g,f],'#b8bec5']])polygon(v,col,proj)};
+ const box=(x0,x1,y0,y1,z0,z1,front,back='#e2e5e8',proj=head)=>{const a=[x0,y0,z0],b=[x1,y0,z0],c=[x1,y1,z0],d=[x0,y1,z0],e=[x0,y0,z1],f=[x1,y0,z1],g=[x1,y1,z1],h=[x0,y1,z1];for(const [v,col] of [[[a,b,c,d],back],[[e,f,g,h],front],[[a,b,f,e],'#aeb5bc'],[[d,c,g,h],'#f3f4f5'],[[a,d,h,e],'#c7cdd2'],[[b,c,g,f],'#b8bec5']])polygon(v,kind==='panel'?color:col,proj)};
  const line=(a,b,proj=base,stroke=ink,w=1.6)=>'<path d="M'+pt(proj(a))+' L'+pt(proj(b))+'" stroke="'+stroke+'" stroke-width="'+w+'" fill="none"/>';
  const ring=(r,z)=>Array.from({length:24},(_,k)=>{const a=k*2*Math.PI/24;return [r*Math.cos(a),r*Math.sin(a),z]});
  let stand='',range='';
@@ -3271,7 +3271,7 @@ function lightingStampSVG(i,preview=false){
  }else{
    const w=lightingValue(i,'w')/2,h=lightingValue(i,'lightPanelHeight')/2,t=lightingValue(i,'thick')/2;
    box(-w,w,-h,h,-t,t,kind==='panel'?color:'#dfe3e7',kind==='panel'?color:'#dfe3e7');
-   if(kind==='soft'){const inset=Math.min(2,w*.25,h*.25);polygon([[-w+inset,-h+inset,t+.05],[w-inset,-h+inset,t+.05],[w-inset,h-inset,t+.05],[-w+inset,h-inset,t+.05]],color,head,ink,.8)}
+   if(kind==='soft'){const inset=Math.min(2,w*.25,h*.25),a=-w+inset,b=w-inset,c=-h+inset,d=h-inset,z=t+.05,q=t+1.2;polygon([[a,c,q],[b,c,q],[b,d,q],[a,d,q]],color,head,ink,.8);for(const v of [[[a,c,z],[b,c,z],[b,c,q],[a,c,q]],[[a,d,z],[b,d,z],[b,d,q],[a,d,q]],[[a,c,z],[a,d,z],[a,d,q],[a,c,q]],[[b,c,z],[b,d,z],[b,d,q],[b,c,q]]])polygon(v,color,head,ink,.55)}
    if(kind==='panel'){// Both sides use the same selected material color.
      const inset=Math.min(1.5,w*.2,h*.2);for(const z of [-t-.04,t+.04])polygon([[-w+inset,-h+inset,z],[w-inset,-h+inset,z],[w-inset,h-inset,z],[-w+inset,h-inset,z]],color,head,ink,.65)
    }
