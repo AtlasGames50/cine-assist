@@ -3091,7 +3091,7 @@ function personLine3dSVG(i,side){
  }
  const headC=[0,H*.435,0],headR=H*.065,headP=project(headC),r=headR*scale,face=(p)=>add(headC,rotate(p,rad(pose.personFaceYaw),rad(pose.personFacePitch),0));
  const front=project(face([headR,0,0])),directionDepth=front[2]-headP[2];
- const noseBase1=project(face([headR*.90,-headR*.23,-headR*.15])),noseBase2=project(face([headR*.90,headR*.10,headR*.15])),noseTip=project(face([headR*1.28,-headR*.08,0]));
+ const noseBase1=project(face([headR*.90,-headR*.23,-headR*.15])),noseBase2=project(face([headR*.90,headR*.10,headR*.15])),noseTip=project(face([headR*1.65,-headR*.08,0]));
  let head='<circle data-person-head="" cx="'+num(headP[0])+'" cy="'+num(headP[1])+'" r="'+num(r)+'" fill="white"/>';
  if(directionDepth>=-headR*.18||Math.hypot(noseTip[0]-headP[0],noseTip[1]-headP[1])>r)head+='<path data-person-nose="" d="M'+xy(noseBase1)+' L'+xy(noseTip)+' L'+xy(noseBase2)+'" fill="none"/>';
  parts.push({depth:headP[2],svg:head});
