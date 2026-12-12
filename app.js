@@ -3043,24 +3043,23 @@ function subjectLineProject(side){
 }
 function subjectLineNumber(x){return Number(x.toFixed(3))}
 function personLine3dSVG(side){
- const project=subjectLineProject(side),parts=[];
- const add=(c,r)=>{
-  const p=project(c),axes=r.map((v,k)=>project([0,1,2].map(j=>j===k?v:0)));
-  const xx=axes.reduce((n,v)=>n+v[0]*v[0],0),yy=axes.reduce((n,v)=>n+v[1]*v[1],0),xy=axes.reduce((n,v)=>n+v[0]*v[1],0),d=Math.hypot(xx-yy,2*xy),rx=Math.sqrt(Math.max(0,(xx+yy+d)/2)),ry=Math.sqrt(Math.max(0,(xx+yy-d)/2)),a=Math.atan2(2*xy,xx-yy)*90/Math.PI;
-  const [x,y,depth]=p;
-  parts.push({depth,svg:'<ellipse cx="'+subjectLineNumber(x)+'" cy="'+subjectLineNumber(y)+'" rx="'+subjectLineNumber(rx)+'" ry="'+subjectLineNumber(ry)+'" transform="rotate('+subjectLineNumber(a)+' '+subjectLineNumber(x)+' '+subjectLineNumber(y)+')" fill="white"/>'});
- };
- // A neutral standing figure, built from the same 3D volumes in both projections.
- for(const z of [-6,6]){
-  add([1,-19,z],[4.6,15,4.3]);add([0,-32,z],[3.8,13,3.7]);add([3,-44,z],[7,3,4.2]);
- }
- add([0,-8,0],[7,7,10]);add([0,7,0],[8,15,12]);add([0,20,0],[4,5,4]);
- for(const z of [-14,14]){
-  add([0,7,z],[4.6,11,4.5]);add([1,-6,z*1.06],[3.7,9,3.7]);add([2,-15,z*1.06],[3.7,4,3.7]);
- }
- add([0,30,0],[7.8,10,8]);add([7.3,29,0],[2.8,3.3,2.7]);
- const scale=side?.65:1;
- return '<g data-person-line3d="'+(side?'side':'plan')+'" transform="translate(0 '+(side?3:5)+') scale('+scale+')" stroke-width="1.45" stroke-linejoin="round" stroke-linecap="round">'+parts.sort((a,b)=>a.depth-b.depth).map(v=>v.svg).join('')+'</g>';
+ const project=subjectLineProject(side),num=subjectLineNumber,point=p=>project(p).slice(0,2),xy=p=>p.map(num).join(' ');
+ // One 3D stick skeleton, projected differently for plan and side.
+ const lines=[
+  [[0,22,0],[0,12,0],[0,-8,0]],
+  [[0,12,-12],[0,12,0],[0,12,12]],
+  [[0,12,-12],[2,-3,-17],[5,-15,-18]],
+  [[0,12,12],[2,-3,17],[5,-15,18]],
+  [[0,-8,0],[1,-25,-7],[0,-44,-9],[6,-44,-9]],
+  [[0,-8,0],[1,-25,7],[0,-44,9],[6,-44,9]]
+ ];
+ const body=lines.map(line=>'<polyline points="'+line.map(p=>xy(point(p)).replace(' ',',')).join(' ')+'" fill="none"/>').join('');
+ // Head outline with an integrated pointed nose, facing forward in 3D.
+ const c=point([0,30,0]),f=point([1,0,0]),norm=Math.hypot(...f)||1,u=f.map(v=>v/norm),v=[-u[1],u[0]],radius=8.5,angle=.34;
+ const on=(forward,lateral)=>[c[0]+u[0]*forward+v[0]*lateral,c[1]+u[1]*forward+v[1]*lateral];
+ const start=on(radius*Math.cos(angle),-radius*Math.sin(angle)),end=on(radius*Math.cos(angle),radius*Math.sin(angle)),nose=on(13,0);
+ const head='<path data-person-head="" d="M'+xy(end)+' A'+radius+' '+radius+' 0 1 1 '+xy(start)+' L'+xy(nose)+' Z" fill="white"/>';
+ return '<g data-person-line3d="'+(side?'side':'plan')+'" transform="translate(0 '+(side?3:5)+') scale('+(side?.65:1)+')" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">'+body+head+'</g>';
 }
 function productLine3dSVG(i,side){
  const w=Math.max(5,Number(i.w)||70),h=Math.max(5,Number(i.h)||40),depth=Math.min(w,h)*.58,project=subjectLineProject(side);
