@@ -2927,41 +2927,51 @@ let diagramMaskSerial=0;function annotationSVG(i,preview){let c=stampColor(i),sc
 function bindSideRangeNudge(el){
  if(el.dataset.nudgeBound)return;
  el.dataset.nudgeBound='1';
- el.style.touchAction='none';
+ // Keep the native input for layout, keyboard and accessibility, but never
+ // let a touch or mouse pointer reach its absolute-position native track.
+ const cs=getComputedStyle(el);
+ const wrap=document.createElement('span'),hit=document.createElement('span');
+ wrap.style.cssText='position:relative;display:inline-grid;grid-template-columns:minmax(0,1fr);min-width:0;vertical-align:middle;touch-action:none;';
+ wrap.style.flex=cs.flex;
+ wrap.style.width='100%';
+ hit.style.cssText='position:absolute;inset:0;z-index:1;touch-action:none;user-select:none;-webkit-user-select:none;cursor:ew-resize;';
+ hit.setAttribute('aria-hidden','true');
+ el.before(wrap);wrap.append(el,hit);
+ el.style.pointerEvents='none';el.style.width='100%';el.style.minWidth='0';
+ el.addEventListener('click',e=>{e.preventDefault();e.stopPropagation()},true);
+ wrap.addEventListener('click',e=>{if(e.target===hit){e.preventDefault();e.stopPropagation()}},true);
  let gesture=null;
  const limits=()=>[Number(el.min||0),Number(el.max||100),Math.max(Number(el.step)||1,0.000001)];
- const setValue=value=>{
-  const [lo,hi,step]=limits();
-  const next=Math.max(lo,Math.min(hi,lo+Math.round((value-lo)/step)*step));
-  const old=el.value;
+ const setValue=(value,exactTap=false)=>{
+  const [lo,hi,step]=limits(),old=Number(el.value);
+  const next=exactTap?value:Math.max(lo,Math.min(hi,lo+Math.round((value-lo)/step)*step));
+  if(next<lo||next>hi)return false;
   el.value=String(Number(next.toFixed(8)));
-  if(el.value!==old)el.dispatchEvent(new Event('input',{bubbles:true}));
-  return el.value!==old;
+  if(exactTap&&Math.abs(Math.abs(Number(el.value)-old)-1)>1e-7){el.value=String(old);return false}
+  if(Number(el.value)===old)return false;
+  el.dispatchEvent(new Event('input',{bubbles:true}));
+  return true;
  };
- // Cancel the browser's absolute-position click so a tap never jumps the thumb.
- el.addEventListener('click',e=>{if(e.detail!==0||e.pointerType){e.preventDefault();e.stopPropagation()}},true);
- el.addEventListener('pointerdown',e=>{
+ hit.addEventListener('pointerdown',e=>{
   if(el.matches(':disabled')||e.button!==0||gesture)return;
   e.preventDefault();e.stopPropagation();
   const r=el.getBoundingClientRect(),[lo,hi]=limits(),start=Number(el.value);
   const rtl=getComputedStyle(el).direction==='rtl',thumbWidth=Math.min(24,r.width),span=Math.max(1,r.width-thumbWidth);
   const fraction=(start-lo)/Math.max(0.000001,hi-lo);
   const thumb=r.left+thumbWidth/2+span*(rtl?1-fraction:fraction);
-  gesture={id:e.pointerId,x:e.clientX,y:e.clientY,start,span,thumb,rtl,drag:false,changed:false};
-  try{el.setPointerCapture(e.pointerId)}catch{}
+  gesture={id:e.pointerId,x:e.clientX,y:e.clientY,start,span,thumb,rtl,threshold:e.pointerType==='mouse'?5:12,drag:false,changed:false};
+  try{hit.setPointerCapture(e.pointerId)}catch{}
  },{passive:false});
- const move=(p,e)=>{
-  const dx=e.clientX-p.x;
-  if(Math.abs(dx)>=5)p.drag=true;
-  if(p.drag){
-   const [lo,hi]=limits();
-   p.changed=setValue(p.start+dx/p.span*(hi-lo)*(p.rtl?-1:1))||p.changed;
-  }
+ const dragValue=(p,e)=>{
+  const [lo,hi]=limits();
+  p.changed=setValue(p.start+(e.clientX-p.x)/p.span*(hi-lo)*(p.rtl?-1:1))||p.changed;
  };
- el.addEventListener('pointermove',e=>{
+ hit.addEventListener('pointermove',e=>{
   if(!gesture||e.pointerId!==gesture.id)return;
   e.preventDefault();e.stopPropagation();
-  move(gesture,e);
+  const p=gesture,dx=Math.abs(e.clientX-p.x),dy=Math.abs(e.clientY-p.y);
+  if(!p.drag&&dx>=p.threshold&&dx>dy)p.drag=true;
+  if(p.drag)dragValue(p,e);
  },{passive:false});
  const finish=(e,cancel=false)=>{
   if(!gesture||e.pointerId!==gesture.id)return;
@@ -2969,18 +2979,19 @@ function bindSideRangeNudge(el){
   e.stopPropagation();
   const p=gesture;gesture=null;
   if(!cancel){
-   move(p,e);
-   if(!p.drag&&Math.abs(e.clientY-p.y)<5){
-    const [,,step]=limits(),dx=(e.clientX-p.thumb)*(p.rtl?-1:1);
-    if(Math.abs(dx)>0.5)p.changed=setValue(p.start+Math.sign(dx)*Math.max(1,step))||p.changed;
+   // A release alone cannot promote a tap to a drag.
+   if(p.drag)dragValue(p,e);
+   else if(Math.abs(e.clientY-p.y)<p.threshold){
+    const dx=(p.x-p.thumb)*(p.rtl?-1:1);
+    if(Math.abs(dx)>0.5)p.changed=setValue(p.start+Math.sign(dx),true)||p.changed;
    }
   }
-  try{if(el.hasPointerCapture(e.pointerId))el.releasePointerCapture(e.pointerId)}catch{}
+  try{if(hit.hasPointerCapture(e.pointerId))hit.releasePointerCapture(e.pointerId)}catch{}
   if(p.changed)el.dispatchEvent(new Event('change',{bubbles:true}));
  };
- el.addEventListener('pointerup',e=>finish(e),{passive:false});
- el.addEventListener('pointercancel',e=>finish(e,true),{passive:false});
- el.addEventListener('lostpointercapture',e=>finish(e,true));
+ hit.addEventListener('pointerup',e=>finish(e),{passive:false});
+ hit.addEventListener('pointercancel',e=>finish(e,true),{passive:false});
+ hit.addEventListener('lostpointercapture',e=>finish(e,true));
 }
 // Shared line-art camera model: orthographic projection of a box and cylindrical lens.
 // Tilt is local to the camera, followed by world-space pan. The visible lens is occluded by the body from the rear.
