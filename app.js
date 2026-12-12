@@ -3024,7 +3024,7 @@ function sideCameraLineSVG(pan=0,tilt=0,plan=false){
 function planCameraLineSVG(tilt=0,pan=0){return sideCameraLineSVG(pan,tilt,true)}
 // rigLength is the outer diameter for circular rails; a fixed side projection scales both axes.
 function sideRigRail(i){return i.rigRail??(i.n.includes('レール')?i.n:'なし')}
-function sideRigLengthMax(i){return i.n!=='スライダー'&&['直線レール','円形レール','曲線レール'].includes(sideRigRail(i))?300:140}
+function sideRigLengthMax(i){return i.n==='スライダー'||['直線レール','円形レール','曲線レール'].includes(sideRigRail(i))?300:140}
 function sideRigLength(i){const n=Number(i.rigLength??85);return Math.max(30,Math.min(sideRigLengthMax(i),Number.isFinite(n)?n:85))}
 // Length is the centerline arc length; angle changes radius while keeping length and side projection fixed.
 function sideRigArc(i){const n=Number(i.rigArc??90);return Math.max(10,Math.min(360,Math.round(Number.isFinite(n)?n:90)))}
