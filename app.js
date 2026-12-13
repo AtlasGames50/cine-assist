@@ -2879,7 +2879,7 @@ function renderIndependentOverview(){
  labels+='<g data-overview-id="'+esc(p.id)+'"><rect x="'+box.x+'" y="'+box.y+'" width="'+w+'" height="'+h+'" rx="2" fill="white" fill-opacity=".94"/><text x="'+(box.x+4)+'" y="'+(box.y+11)+'" font-size="10" fill="'+(p.id===selected?'#d64b40':'#17343e')+'">'+esc(t)+'</text></g>';
  }}
  const bottom=Math.max(400,...occupied.map(o=>o.y+o.h+5));svg.setAttribute('viewBox','0 0 400 400');svg.innerHTML=out+labels+(detail?.svg||'');const overflow=occupied.some(o=>o.y+o.h>400);$('ovOverflow').hidden=!overflow;$('ovOverflow').innerHTML=overflow?marks.flatMap(g=>g.items).map(({p,r})=>'<button data-ov-list="'+esc(p.id)+'">'+esc(label(r))+'</button>').join(''):'';$('ovOverflow').querySelectorAll('button').forEach(b=>b.onclick=()=>{selected=b.dataset.ovList;select.value=selected;draw()})}
- select.onchange=()=>{selected=select.value;placing=false;$('overviewPlace').classList.remove('primary');draw()};
+ select.onchange=()=>{selected=select.value;placing=false;$('overviewPlace').classList.remove('primary');const p=positions.find(p=>p.id===selected);if(p){const q=screen(p.x,p.y);if(q.x<0||q.x>400||q.y<0||q.y>400){v.x=p.x;v.y=p.y;save()}}draw()};
  const pts=new Map();let gesture=null,lastTap=null;
  const point=e=>new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
  const reset=()=>{Object.assign(v,{x:200,y:200,z:1});save();draw()};
