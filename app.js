@@ -2882,6 +2882,7 @@ function overviewTextMeasurer(svg){
   cache.set(key,result);return result
  }
 }
+const OVERVIEW_SOFT_RED='#c96b72',OVERVIEW_SOFT_RED_TEXT='#a85b63';
 function overviewDetailCard(r,g,occupied,measure){
  const rows=overviewDataRows(r.data),width=220,pad=7,labelWidth=57,valueWidth=width-labelWidth-pad*2,sectionGap=9,dividerTopGap=6;
  const font=10,spacing=13,body=rows.map(([k,v])=>[k,String(v).replace(/\s+/g,' ').trim()||'-']),h=25+body.length*spacing+pad+sectionGap+dividerTopGap;
@@ -2892,8 +2893,8 @@ function overviewDetailCard(r,g,occupied,measure){
  const box=candidates.sort((a,b)=>score(a)-score(b))[0],x=box.x,y=box.y;
  const title='Cut '+String(r.data['Cut#']??'')+(r.data.Take?' / T'+r.data.Take:'');
  const fit=(v,f,max,weight=400)=>{const available=max-2,measured=measure(v,f,weight).w;const size=Math.max(6,Math.min(f,f*available/Math.max(1,measured)));return ' style="'+overviewTextStyle(size,weight)+'"'+(measure(v,size,weight).w>available?' textLength="'+available+'" lengthAdjust="spacingAndGlyphs"':'')};
- let svg='<g data-overview-id="'+esc(r.id)+'" data-overview-detail="" transform="translate('+x+' '+y+')" font-family="sans-serif"><rect width="'+width+'" height="'+h+'" rx="4" fill="white" stroke="#a8c1c3" stroke-width=".8"/><path d="M4 0H'+(width-4)+'Q'+width+' 0 '+width+' 4V20H0V4Q0 0 4 0" fill="#e3eeee"/><text x="'+pad+'" y="14"'+fit(title,11,width-pad*2-4,700)+' font-weight="bold" fill="#17343e">'+esc(title)+'</text>';
- let yy=25+font;for(const [k,value] of body){if(k==='Lens'){const lineY=yy-font+dividerTopGap;svg+='<path data-overview-divider="" d="M'+pad+' '+lineY+'H'+(width-pad)+'" stroke="#aabdbf" stroke-width=".75" fill="none"/>';yy+=sectionGap+dividerTopGap}svg+='<text x="'+pad+'" y="'+yy+'"'+fit(k,font,labelWidth-3)+' fill="#526970">'+esc(k)+'</text><text x="'+(pad+labelWidth)+'" y="'+yy+'"'+fit(value,font,valueWidth)+' fill="#17343e">'+esc(value)+'</text>';yy+=spacing}return {box,svg:svg+'</g>'}
+ let svg='<g data-overview-id="'+esc(r.id)+'" data-overview-detail="" transform="translate('+x+' '+y+')" font-family="sans-serif"><rect width="'+width+'" height="'+h+'" rx="4" fill="white" stroke="'+OVERVIEW_SOFT_RED+'" stroke-width="1.15"/><path d="M4 0H'+(width-4)+'Q'+width+' 0 '+width+' 4V20H0V4Q0 0 4 0" fill="#f7e8ea"/><text x="'+pad+'" y="14"'+fit(title,11,width-pad*2-4,700)+' font-weight="bold" fill="'+OVERVIEW_SOFT_RED_TEXT+'">'+esc(title)+'</text>';
+ let yy=25+font;for(const [k,value] of body){if(k==='Lens'){const lineY=yy-font+dividerTopGap;svg+='<path data-overview-divider="" d="M'+pad+' '+lineY+'H'+(width-pad)+'" stroke="#aabdbf" stroke-width=".75" fill="none"/>';yy+=sectionGap+dividerTopGap}svg+='<text x="'+pad+'" y="'+yy+'"'+fit(k,font,labelWidth-3)+' fill="#526970">'+esc(k)+'</text><text x="'+(pad+labelWidth)+'" y="'+yy+'"'+fit(value,font,valueWidth)+' fill="#17343e">'+esc(value)+'</text>';yy+=spacing}return {box,svg:svg+'<rect width="'+width+'" height="'+h+'" rx="4" fill="none" stroke="'+OVERVIEW_SOFT_RED+'" stroke-width="1.15" pointer-events="none"/></g>'}
 }
 function renderIndependentOverview(){
  const host=$('diagram'),d=projectWorkMap();
@@ -2914,7 +2915,7 @@ function renderIndependentOverview(){
  const marks=[...groups.values()],occupied=marks.map(g=>({x:g.x-7,y:g.y-7,w:14,h:14}));
  const overlaps=(a,b)=>a.x<b.x+b.w+2&&a.x+a.w+2>b.x&&a.y<b.y+b.h+2&&a.y+a.h+2>b.y;
  let labels='',leaders='',detail=null,markerSVG='',overflow=false;const entries=[],selectedGroup=marks.find(g=>g.items.some(({p})=>p.id===selected));if(selectedGroup&&!detailHidden){detail=overviewDetailCard(selectedGroup.items.find(({p})=>p.id===selected).r,selectedGroup,occupied,measure);occupied.push(detail.box)}
- for(const g of marks){const active=g.items.some(({p})=>p.id===selected);markerSVG+='<g data-overview-id="'+esc(g.items.find(({p})=>p.id===selected)?.p.id||g.items[0].p.id)+'" transform="translate('+g.x+' '+g.y+')"><circle r="9" fill="transparent"/><path d="M-6 0H6 M0 -6V6" stroke="'+(active?'#d64b40':'#37898b')+'" stroke-width="2"/></g>';
+ for(const g of marks){const active=g.items.some(({p})=>p.id===selected);markerSVG+='<g data-overview-id="'+esc(g.items.find(({p})=>p.id===selected)?.p.id||g.items[0].p.id)+'" transform="translate('+g.x+' '+g.y+')"><circle r="9" fill="transparent"/><path d="M-6 0H6 M0 -6V6" stroke="'+(active?OVERVIEW_SOFT_RED:'#37898b')+'" stroke-width="2"/></g>';
  for(const {p,r} of g.items){if(p.id===selected&&detail)continue;const t=label(r).replace(/\s+/g,' '),metrics=measure(t),w=Math.min(375,Math.max(48,Math.ceil(metrics.w)+16)),h=Math.max(19,Math.ceil(metrics.h)+8);let box=null;
  const valid=q=>q.x>=5&&q.x+q.w<=395&&q.y>=5&&q.y+q.h<=395&&!occupied.some(o=>overlaps(q,o));
  let bestNearby=Infinity;for(let ring=0;ring<16;ring++){const dx=12+ring*14,dy=ring*12;for(const [x,y] of [[g.x+dx,g.y-h/2],[g.x-w-dx,g.y-h/2],[g.x+dx,g.y-h-8-dy],[g.x-w-dx,g.y-h-8-dy],[g.x+dx,g.y+8+dy],[g.x-w-dx,g.y+8+dy],[g.x-w/2,g.y+12+dy],[g.x-w/2,g.y-h-12-dy]]){const q={x,y,w,h};if(!valid(q))continue;const ex=Math.max(x,Math.min(g.x,x+w)),ey=Math.max(y,Math.min(g.y,y+h)),score=Math.hypot(g.x-ex,g.y-ey)+.07*Math.hypot(g.x-x-w/2,g.y-y-h/2);if(score<bestNearby){box=q;bestNearby=score}}}
@@ -2923,12 +2924,12 @@ function renderIndependentOverview(){
  occupied.push(box);entries.push({g,p,t,box,metrics});
  }}
  const boxes=entries.map(e=>e.box);if(detail)boxes.push(detail.box);
- for(const {g,p,t,box,metrics} of entries){const {x,y,w,h}=box,color=p.id===selected?'#d64b40':'#82969b',path=overviewLeader(g,box,boxes);if(!path)overflow=true;
+ for(const {g,p,t,box,metrics} of entries){const {x,y,w,h}=box,color=p.id===selected?OVERVIEW_SOFT_RED:'#82969b',path=overviewLeader(g,box,boxes);if(!path)overflow=true;
  leaders+=overviewLeaderSVG(path,color,.9);
  const fitted=Math.min(metrics.w,w-16),tx=x+(w-fitted)/2-metrics.x,ty=y+(h-metrics.h)/2-metrics.y;
- labels+='<g data-overview-id="'+esc(p.id)+'" data-overview-label=""><rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="4" fill="white" stroke="'+color+'" stroke-width=".9"/><text x="'+tx+'" y="'+ty+'" style="'+overviewTextStyle(10)+'"'+(metrics.w>w-16?' textLength="'+(w-16)+'" lengthAdjust="spacingAndGlyphs"':'')+' fill="'+(p.id===selected?'#d64b40':'#17343e')+'">'+esc(t)+'</text></g>';
+ labels+='<g data-overview-id="'+esc(p.id)+'" data-overview-label=""><rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="4" fill="white" stroke="'+color+'" stroke-width=".9"/><text x="'+tx+'" y="'+ty+'" style="'+overviewTextStyle(10)+'"'+(metrics.w>w-16?' textLength="'+(w-16)+'" lengthAdjust="spacingAndGlyphs"':'')+' fill="'+(p.id===selected?OVERVIEW_SOFT_RED_TEXT:'#17343e')+'">'+esc(t)+'</text></g>';
  }
- if(detail){const path=overviewLeader(selectedGroup,detail.box,boxes);if(!path)overflow=true;leaders+=overviewLeaderSVG(path,'#37898b',1)}
+ if(detail){const path=overviewLeader(selectedGroup,detail.box,boxes);if(!path)overflow=true;leaders+=overviewLeaderSVG(path,OVERVIEW_SOFT_RED,1.15)}
  svg.setAttribute('viewBox','0 0 400 400');svg.innerHTML=out+leaders+markerSVG+labels+(detail?.svg||'');$('ovOverflow').hidden=!overflow;$('ovOverflow').innerHTML=overflow?marks.flatMap(g=>g.items).map(({p,r})=>'<button data-ov-list="'+esc(p.id)+'">'+esc(label(r))+'</button>').join(''):'';$('ovOverflow').querySelectorAll('button').forEach(b=>b.onclick=()=>{selected=b.dataset.ovList;detailHidden=false;select.value=selected;draw()})}
  select.onchange=()=>{selected=select.value;detailHidden=false;placing=false;$('overviewPlace').classList.remove('primary');const p=positions.find(p=>p.id===selected);if(p){const q=screen(p.x,p.y);if(q.x<0||q.x>400||q.y<0||q.y>400){v.x=p.x;v.y=p.y;save()}}draw()};
  const pts=new Map();let gesture=null,lastTap=null;
