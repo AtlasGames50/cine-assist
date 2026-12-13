@@ -474,3 +474,27 @@ html[data-noggy-landscape="1"] #data .d-exposure-grid{--d-exposure-height:36px;g
 #diagram .stamp-single-adjust>b{display:block;font-size:12px;margin:2px 0}
 #diagram .diagram-endpoint-grid>span{min-width:0;overflow-wrap:anywhere;font-size:12px}
 @media screen and (max-width:480px){#diagram .stamp-slider-row{gap:4px}#diagram .diagram-settings-scroll .stamp-slider-cell{font-size:11px}#diagram .stamp-slider-row[style="--stamp-cols:4"] .stamp-slider-inline{display:grid;grid-template-columns:minmax(0,1fr) auto}#diagram .stamp-slider-row[style="--stamp-cols:4"] .stamp-slider-inline input[type=range]{grid-column:1/-1;width:100%}#diagram .stamp-slider-row[style="--stamp-cols:4"] .stamp-slider-inline output{text-align:left}}
+
+
+/* Match every metadata field's label and control baselines, including native color controls. */
+#diagram .diagram-settings-scroll .stamp-meta-row.stamp-meta-compact{align-items:stretch;gap:4px;overflow:visible;min-width:0}
+#diagram .diagram-settings-scroll .stamp-meta-compact>label.field,#diagram .diagram-settings-scroll .stamp-meta-compact>.stamp-meta-color{display:grid;grid-template-rows:14px 38px;align-items:stretch;gap:3px;margin:0;padding:0;min-width:0;font-size:11px;line-height:14px}
+#diagram .diagram-settings-scroll .stamp-meta-compact>.stamp-meta-color>label{font-size:11px;line-height:14px;margin:0;padding:0;align-self:start}
+#diagram .diagram-settings .stamp-meta-compact input:not([type=range]):not([type=checkbox]):not([type=color]),#diagram .diagram-settings .stamp-meta-compact select,#diagram .diagram-settings .stamp-meta-compact .stamp-meta-color-controls{box-sizing:border-box;min-height:38px;height:38px;max-height:38px;font-size:12px;line-height:normal;min-width:0;margin:0}
+#diagram .diagram-settings .stamp-meta-compact select{padding:0 11px 0 4px}
+#diagram .diagram-settings .stamp-meta-color-controls{display:grid;grid-template-columns:minmax(0,1fr) 22px;gap:2px;align-items:stretch}
+#diagram .diagram-settings .stamp-meta-color-controls input[type=color],#diagram .diagram-settings .stamp-meta-color-controls #resetStampColor{box-sizing:border-box;width:100%;height:38px;min-height:38px;max-height:38px;min-width:0;margin:0;border-radius:7px;padding:3px}
+#diagram .diagram-settings .stamp-meta-color-controls input[type=color]{-webkit-appearance:none;appearance:none;background:#e7efef;border:1px solid #d2e0e1}
+#diagram .diagram-settings .stamp-meta-color-controls input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+#diagram .diagram-settings .stamp-meta-color-controls input[type=color]::-webkit-color-swatch{border:0;border-radius:4px}
+#diagram .diagram-settings .stamp-meta-color-controls #resetStampColor{font-size:15px;line-height:1;padding:0}
+#diagram .diagram-view,#diagram .diagram-settings-scroll,#diagram fieldset[data-stamp-settings]{min-width:0;max-width:100%}
+#diagram .diagram-inspector-head:has(.compact-stamp-actions){container-type:inline-size}
+@container (max-width:335px){
+ #diagram .diagram-inspector-actions.compact-stamp-actions{gap:2px}
+ #diagram .diagram-inspector-actions.compact-stamp-actions button{width:27px;min-height:34px;padding:2px}
+ #diagram .diagram-inspector-actions.compact-stamp-actions button svg{width:17px;height:17px}
+ #diagram .diagram-inspector-actions.compact-stamp-actions #resetAllStampSliders{width:30px;min-width:30px;padding:2px}
+ #diagram .diagram-inspector-actions.compact-stamp-actions #resetAllStampSliders span{display:none}
+ #diagram .diagram-inspector-actions.compact-stamp-actions #finishStamp{min-width:35px;padding-inline:3px;font-size:11px}
+}
