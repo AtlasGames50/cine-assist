@@ -3270,10 +3270,42 @@ function lightingStampSVG(i,preview=false){
    const joint=head([-10,0,-2]);stand+='<circle cx="'+num(joint[0])+'" cy="'+num(joint[1])+'" r="2.6" fill="#d1d6db" stroke="'+ink+'"/>';
  }else{
    const w=lightingValue(i,'w')/2,h=lightingValue(i,'lightPanelHeight')/2,t=lightingValue(i,'thick')/2;
-   box(-w,w,-h,h,-t,t,kind==='panel'?color:'#dfe3e7',kind==='panel'?color:'#dfe3e7');
-   if(kind==='soft'){const inset=Math.min(2,w*.25,h*.25),a=-w+inset,b=w-inset,c=-h+inset,d=h-inset,z=t+.05,q=t+1.2;polygon([[a,c,q],[b,c,q],[b,d,q],[a,d,q]],color,head,ink,.8);for(const v of [[[a,c,z],[b,c,z],[b,c,q],[a,c,q]],[[a,d,z],[b,d,z],[b,d,q],[a,d,q]],[[a,c,z],[a,d,z],[a,d,q],[a,c,q]],[[b,c,z],[b,d,z],[b,d,q],[b,c,q]]])polygon(v,color,head,ink,.55)}
-   if(kind==='panel'){// Both sides use the same selected material color.
-     const inset=Math.min(1.5,w*.2,h*.2);for(const z of [-t-.04,t+.04])polygon([[-w+inset,-h+inset,z],[w-inset,-h+inset,z],[w-inset,h-inset,z],[-w+inset,h-inset,z]],color,head,ink,.65)
+   if(kind==='soft'){
+     box(-w,w,-h,h,-t,t,'#dfe3e7','#dfe3e7');
+     const inset=Math.min(2,w*.25,h*.25),a=-w+inset,b=w-inset,c=-h+inset,d=h-inset,z=t+.05,q=t+1.2;polygon([[a,c,q],[b,c,q],[b,d,q],[a,d,q]],color,head,ink,.8);for(const v of [[[a,c,z],[b,c,z],[b,c,q],[a,c,q]],[[a,d,z],[b,d,z],[b,d,q],[a,d,q]],[[a,c,z],[a,d,z],[a,d,q],[a,c,q]],[[b,c,z],[b,d,z],[b,d,q],[b,c,q]]])polygon(v,color,head,ink,.55)
+   }else{
+     // Shared capok/flag/reflector: neutral rigid frame and four corner caps.
+     // Group each visible face so its trim and inset always remain above it.
+     const frame='#f3f4f5',cap='#f9fafb',edge='#d9dee3',inset=Math.min(1.55,w*.18,h*.18),k=Math.min(5.4,w*.25,h*.25),origin=head([0,0,0]);
+     const visible=n=>head(n)[2]-origin[2]>1e-7;
+     const group=(normal,verts,draw)=>{if(!visible(normal))return;const start=faces.length;draw();const parts=faces.splice(start);if(parts.length)faces.push({d:verts.map(head).reduce((sum,p)=>sum+p[2],0)/verts.length,svg:'<g data-panel-surface="">'+parts.map(p=>p.svg).join('')+'</g>'})};
+     for(const sign of [-1,1]){
+       const z=t*sign,verts=[[-w,-h,z],[w,-h,z],[w,h,z],[-w,h,z]];
+       group([0,0,sign],verts,()=>{
+         polygon(verts,frame,head,ink,1.15);
+         polygon([[-w+inset,-h+inset,z],[w-inset,-h+inset,z],[w-inset,h-inset,z],[-w+inset,h-inset,z]],color,head,ink,.8);
+         for(const sx of [-1,1])for(const sy of [-1,1]){
+           const P=(u,v)=>pt(head([sx*(w-u),sy*(h-v),z])),r=Math.min(k*.24,.85);
+           // Rounded L-shaped caps extend slightly past the panel corners.
+           const d='M'+P(-r,k-r)+' Q'+P(-r,k)+' '+P(r,k)+' L'+P(k*.50,k)+' Q'+P(k*.66,k)+' '+P(k*.66,k*.75)+' Q'+P(k*.66,k*.60)+' '+P(k*.85,k*.57)+' Q'+P(k,k*.54)+' '+P(k,k*.40)+' L'+P(k,r)+' Q'+P(k,-r)+' '+P(k-r,-r)+' L'+P(r,-r)+' Q'+P(-r,-r)+' '+P(-r,r)+' Z';
+           faces.push({d:head([sx*w,sy*h,z])[2],svg:'<path data-panel-corner="" d="'+d+'" fill="'+cap+'" stroke="'+ink+'" stroke-width="1.05"/>'});
+         }
+       });
+     }
+     // Neutral frame thickness, never tinted by the panel color.
+     for(const sign of [-1,1]){
+       const x=sign*w,y=sign*h;
+       const vx=[[x,-h,-t],[x,h,-t],[x,h,t],[x,-h,t]];
+       const vy=[[-w,y,-t],[w,y,-t],[w,y,t],[-w,y,t]];
+       for(const [normal,verts,col] of [[[sign,0,0],vx,edge],[[0,sign,0],vy,frame]])group(normal,verts,()=>{
+         polygon(verts,col,head,ink,1);
+         // End sections of the thickness are the wraparound corner fittings.
+         for(const end of [-1,1]){
+           const capVerts=normal[0]?[[x,end*h,-t],[x,end*(h-k),-t],[x,end*(h-k),t],[x,end*h,t]]:[[end*w,y,-t],[end*(w-k),y,-t],[end*(w-k),y,t],[end*w,y,t]];
+           polygon(capVerts,cap,head,ink,.75);
+         }
+       });
+     }
    }
  }
  if(kind!=='panel'&&!overview&&(preview||state.diagram.showRanges!==false)){
