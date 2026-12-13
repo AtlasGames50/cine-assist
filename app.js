@@ -3243,6 +3243,39 @@ function motionOtherObstacles(i,factor=1){
  }
  return out
 }
+function motionInsetLayout(samples,dist,obstacles){
+ const total=dist.at(-1),middle=total/2,mid=samples.reduce((best,p,k)=>Math.abs(dist[k]-middle)<Math.abs(dist[best]-middle)?k:best,0),m=samples[mid],S=samples[0],E=samples.at(-1);
+ const dx=E[0]-S[0],dy=E[1]-S[1],len=Math.hypot(dx,dy),u=len>.001?[dx/len,dy/len]:[1,0],n=[-u[1],u[0]];
+ // Prefer adjacent free space. Do not move the actual cameras or invent a trajectory.
+ const directions=[n,[-n[0],-n[1]],u,[-u[0],-u[1]],...[0,1,2,3,4,5,6,7].map(j=>[Math.cos(j*Math.PI/4),Math.sin(j*Math.PI/4)])];
+ for(const scale of [1,.85,.7])for(let d=25;d<=180;d+=6)for(const dir of directions){
+  const p=[m[0]+dir[0]*d,m[1]+dir[1]*d],w=94*scale,h=68*scale;
+  const box=[[p[0]-w/2,p[1]-h/2],[p[0]+w/2,p[1]-h/2],[p[0]+w/2,p[1]+h/2],[p[0]-w/2,p[1]+h/2]];
+  // Check both directions: a small obstacle entirely inside the proposed panel must also be rejected.
+  let collision=false;for(let x=-w/2;x<=w/2+.01&&!collision;x+=Math.max(1,w/12))for(let y=-h/2;y<=h/2+.01;y+=Math.max(1,h/10))if(motionBlocked([p[0]+x,p[1]+y],obstacles,4)){collision=true;break}
+  if(collision||obstacles.some(poly=>poly.some(q=>Math.abs(q[0]-p[0])<=w/2+4&&Math.abs(q[1]-p[1])<=h/2+4)))continue;
+  if(box.some(q=>motionBlocked(q,obstacles,4)))continue;
+  return {center:p,scale,path:samples}
+ }
+ return null
+}
+function motionInsetGeometry(path){
+ const xs=path.map(p=>p[0]),ys=path.map(p=>p[1]),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys),w=maxX-minX,h=maxY-minY;
+ const scale=Math.min(56/Math.max(w,.00001),30/Math.max(h,.00001)),cx=(minX+maxX)/2,cy=(minY+maxY)/2;
+ const points=path.map(p=>[(p[0]-cx)*scale,(p[1]-cy)*scale+6]),S=points[0],E=points.at(-1),lengths=[0];
+ for(let k=1;k<points.length;k++)lengths.push(lengths.at(-1)+Math.hypot(points[k][0]-points[k-1][0],points[k][1]-points[k-1][1]));
+ const total=lengths.at(-1),at=d=>{d=Math.max(0,Math.min(total,d));let k=1;while(k<lengths.length-1&&lengths[k]<d)k++;const t=(d-lengths[k-1])/(lengths[k]-lengths[k-1]||1);return points[k-1].map((v,i)=>v+(points[k][i]-v)*t)};
+ // End with a complete arrowhead just before the E marker.
+ const tipDist=Math.max(4,total-4),tip=at(tipDist),prev=at(Math.max(0,tipDist-7)),dx=tip[0]-prev[0],dy=tip[1]-prev[1],l=Math.hypot(dx,dy)||1,u=[dx/l,dy/l],n=[-u[1],u[0]],wings=[-1,1].map(sign=>[tip[0]-u[0]*6+n[0]*sign*3,tip[1]-u[1]*6+n[1]*sign*3]);
+ const visible=[at(4),...points.filter((p,k)=>lengths[k]>4&&lengths[k]<tipDist),tip];
+ const label=(p,other,tag)=>{const d=[p[0]-other[0],p[1]-other[1]],l=Math.hypot(...d);let x=p[0]+(l>1?d[0]/l*10:tag==='S'?-11:11),y=p[1]+(l>1?d[1]/l*10:0);return [Math.max(-40,Math.min(40,x)),Math.max(-12,Math.min(28,y))]};
+ return {S,E,visible,tip,wings,labelS:label(S,E,'S'),labelE:label(E,S,'E')}
+}
+function motionInsetSVG(inset){
+ const g=motionInsetGeometry(inset.path),pt=p=>p.map(n=>Number(n.toFixed(3))).join(' '),d=g.visible.map((q,j)=>(j?'L':'M')+pt(q)).join(' '),head='M'+pt(g.wings[0])+'L'+pt(g.tip)+'L'+pt(g.wings[1]),[x,y]=inset.center;
+ const label=(tag,p)=>'<text x="'+p[0]+'" y="'+(p[1]+3)+'" text-anchor="middle" font-size="9" font-weight="bold" stroke="white" stroke-width="2.5" paint-order="stroke">'+tag+'</text>';
+ return '<g data-move-arrow="inset" pointer-events="none" transform="translate('+x+' '+y+') scale('+inset.scale+')"><rect x="-47" y="-34" width="94" height="68" rx="5" fill="white" stroke-width="1.1"/><text x="0" y="-22" text-anchor="middle" font-size="9" font-weight="600" stroke="none">移動拡大</text><path d="M-42 -17H42" stroke-width=".6" opacity=".45"/><path d="'+d+'" fill="none" stroke-width="1.9" stroke-dasharray="4 2.5"/><path d="'+head+'" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><circle cx="'+g.S[0]+'" cy="'+g.S[1]+'" r="3.1" stroke="white" stroke-width=".8"/><circle cx="'+g.E[0]+'" cy="'+g.E[1]+'" r="3.6" fill="white" stroke-width="1.5"/>'+label('S',g.labelS)+label('E',g.labelE)+'</g>'
+}
 function moveArrowGeometry(S,E,obstacles=[],trajectory=null){
  const path=trajectory?.length>1?trajectory:[S,E],samples=[path[0]],dist=[0];
  for(let j=1;j<path.length;j++){const a=path[j-1],b=path[j],l=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.ceil(l/1.5));if(!l)continue;for(let k=1;k<=n;k++){samples.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n]);dist.push(dist.at(-1)+l/n)}}
@@ -3259,15 +3292,12 @@ function moveArrowGeometry(S,E,obstacles=[],trajectory=null){
   if(wings.some(w=>Array.from({length:7},(_,t)=>[w[0]+(tip[0]-w[0])*t/6,w[1]+(tip[1]-w[1])*t/6]).some(p=>motionBlocked(p,obstacles,3))))continue;
   return {points:samples.slice(a,j+1),tip,wings}
  }}
- // A labelled relationship indicator is not a fabricated path. Keep it close to the actual midpoint.
- const m=samples[center],v=[E[0]-S[0],E[1]-S[1]],l=Math.hypot(...v),u=l?[v[0]/l,v[1]/l]:[1,0],n=[-u[1],u[0]];
- const candidates=[m];for(let d=12;d<=120;d+=8)for(const [x,y] of [n,[-n[0],-n[1]],u,[-u[0],-u[1]],[1,0],[-1,0],[0,1],[0,-1]])candidates.push([m[0]+x*d,m[1]+y*d]);
- for(const p of candidates){const test=[];for(let x=-20;x<=20;x+=4)for(let y=-8;y<=8;y+=4)test.push([p[0]+x,p[1]+y]);if(!test.some(q=>motionBlocked(q,obstacles,3)))return {badge:p}}
- return {badge:null}
+ // Show the actual movement in a separately labelled magnified inset, not a detached direction arrow.
+ const inset=motionInsetLayout(samples,dist,obstacles);return inset?{inset}:null;
 }
 function moveArrowSVG(S,E,obstacles=[],trajectory=null){
  const p=moveArrowGeometry(S,E,obstacles,trajectory);if(!p)return '';const pt=a=>a.map(n=>Number(n.toFixed(3))).join(' ');
- if(p.badge){const [x,y]=p.badge;return '<g data-move-arrow="relation" pointer-events="none" transform="translate('+x+' '+y+')"><rect x="-20" y="-8" width="40" height="16" rx="5" fill="white" stroke-width=".8"/><text x="0" y="3.5" text-anchor="middle" font-size="10" stroke="none" font-weight="600">S→E</text></g>'}
+ if(p.inset)return motionInsetSVG(p.inset);
  if(!p.points)return '';
  const d=p.points.map((q,j)=>(j?'L':'M')+pt(q)).join(' '),head='M'+pt(p.wings[0])+'L'+pt(p.tip)+'L'+pt(p.wings[1]);
  return '<g data-move-arrow="trajectory" fill="none" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="'+d+'" stroke="white" stroke-width="4" stroke-dasharray="5 4"/><path d="'+d+'" stroke-width="1.9" stroke-dasharray="5 4"/><path d="'+head+'" stroke="white" stroke-width="4.2"/><path d="'+head+'" stroke-width="2"/></g>'
