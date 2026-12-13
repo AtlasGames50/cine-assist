@@ -2842,10 +2842,33 @@ function overviewDataRows(d){
  for(const [label,k,u] of lPos.slice(1))rows.push([label,show(lPosVal(d,k,u))]);
  return rows
 }
+function overviewExpandedBox(b,p){return {x:b.x-p,y:b.y-p,w:b.w+p*2,h:b.h+p*2}}
+function overviewBoxesOverlap(a,b){return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y}
+function overviewDetailPosition(g,occupied,width,h,external=false){
+ // Keep the card and its clearance away from every camera cross. Never relax this constraint.
+ if(external)return {x:Math.max(5,Math.min(395-width,g.x-width/2)),y:412,w:width,h,detail:true,external:true};
+ const maxX=395-width,maxY=395-h;if(maxX<5||maxY<5)return null;
+ const bound=(x,max)=>Math.max(5,Math.min(max,x));
+ const candidates=[[g.x+20,g.y-h/2],[g.x-width-20,g.y-h/2],[g.x-width/2,g.y+20],[g.x-width/2,g.y-h-20],[5,5],[maxX,5],[5,maxY],[maxX,maxY]];
+ // Include exact obstacle boundaries as well as a coarse scan, to find free spaces missed by the old eight-position search.
+ const xs=new Set([5,maxX]),ys=new Set([5,maxY]);
+ for(const o of occupied){xs.add(bound(o.x-width-8,maxX));xs.add(bound(o.x+o.w+8,maxX));ys.add(bound(o.y-h-8,maxY));ys.add(bound(o.y+o.h+8,maxY))}
+ for(let x=5;x<=maxX;x+=6)xs.add(x);for(let y=5;y<=maxY;y+=6)ys.add(y);
+ for(const x of xs)for(const y of ys)candidates.push([x,y]);
+ let best=null,score=Infinity;
+ for(const [xx,yy] of candidates){const b={x:bound(xx,maxX),y:bound(yy,maxY),w:width,h,detail:true};
+  if(occupied.some(o=>overviewBoxesOverlap(overviewExpandedBox(b,8),o)))continue;
+  const ex=Math.max(b.x,Math.min(g.x,b.x+b.w)),ey=Math.max(b.y,Math.min(g.y,b.y+b.h)),d=Math.hypot(g.x-ex,g.y-ey);
+  if(d<score){score=d;best=b}
+ }
+ return best
+}
 function overviewLeader(g,box,boxes){
  const start={x:g.x,y:g.y},clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),right=box.x+box.w,bottom=box.y+box.h;
  const ends=[{x:box.x,y:clamp(g.y,box.y+4,bottom-4)},{x:right,y:clamp(g.y,box.y+4,bottom-4)},{x:clamp(g.x,box.x+4,right-4),y:box.y},{x:clamp(g.x,box.x+4,right-4),y:bottom}];
- const obstacles=boxes.filter(b=>b!==box).map(b=>({x:b.x-1,y:b.y-1,w:b.w+2,h:b.h+2})).filter(b=>!(start.x>b.x&&start.x<b.x+b.w&&start.y>b.y&&start.y<b.y+b.h));
+ const obstacles=boxes.filter(b=>b!==box).map(b=>overviewExpandedBox(b,b.detail?8:2));
+ // An enclosed source cannot be routed without crossing an unrelated box. Never discard that obstacle.
+ if(obstacles.some(b=>start.x>b.x&&start.x<b.x+b.w&&start.y>b.y&&start.y<b.y+b.h))return null;
  obstacles.push(box);
  const intersects=(a,b,r)=>{
   let lo=0,hi=1;
@@ -2883,14 +2906,10 @@ function overviewTextMeasurer(svg){
  }
 }
 const OVERVIEW_SOFT_RED='#c96b72',OVERVIEW_SOFT_RED_TEXT='#a85b63';
-function overviewDetailCard(r,g,occupied,measure){
+function overviewDetailCard(r,g,occupied,measure,external=false){
  const rows=overviewDataRows(r.data),width=220,pad=7,labelWidth=57,valueWidth=width-labelWidth-pad*2,sectionGap=9,dividerTopGap=6;
  const font=10,spacing=13,body=rows.map(([k,v])=>[k,String(v).replace(/\s+/g,' ').trim()||'-']),h=25+body.length*spacing+pad+sectionGap+dividerTopGap;
- const bound=(x,max)=>Math.max(5,Math.min(max,x)),maxX=395-width,maxY=Math.max(5,395-h);
- const candidates=[[g.x+14,g.y-h/2],[g.x-width-14,g.y-h/2],[g.x-width/2,g.y+14],[g.x-width/2,g.y-h-14],[5,5],[maxX,5],[5,maxY],[maxX,maxY]].map(([x,y])=>({x:bound(x,maxX),y:bound(y,maxY),w:width,h}));
- const overlap=(a,b)=>Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x))*Math.max(0,Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y));
- const score=b=>occupied.reduce((n,o)=>n+overlap(b,o),0)*100+(g.x>b.x&&g.x<b.x+b.w&&g.y>b.y&&g.y<b.y+b.h?1e8:0)+Math.hypot(g.x-Math.max(b.x,Math.min(g.x,b.x+b.w)),g.y-Math.max(b.y,Math.min(g.y,b.y+b.h)));
- const box=candidates.sort((a,b)=>score(a)-score(b))[0],x=box.x,y=box.y;
+ const box=overviewDetailPosition(g,occupied,width,h,external);if(!box)return null;const {x,y}=box;
  const title='Cut '+String(r.data['Cut#']??'')+(r.data.Take?' / T'+r.data.Take:'');
  const fit=(v,f,max,weight=400)=>{const available=max-2,measured=measure(v,f,weight).w;const size=Math.max(6,Math.min(f,f*available/Math.max(1,measured)));return ' style="'+overviewTextStyle(size,weight)+'"'+(measure(v,size,weight).w>available?' textLength="'+available+'" lengthAdjust="spacingAndGlyphs"':'')};
  let svg='<g data-overview-id="'+esc(r.id)+'" data-overview-detail="" transform="translate('+x+' '+y+')" font-family="sans-serif"><rect width="'+width+'" height="'+h+'" rx="4" fill="white" stroke="'+OVERVIEW_SOFT_RED+'" stroke-width="1.15"/><path d="M4 0H'+(width-4)+'Q'+width+' 0 '+width+' 4V20H0V4Q0 0 4 0" fill="#f7e8ea"/><text x="'+pad+'" y="14"'+fit(title,11,width-pad*2-4,700)+' font-weight="bold" fill="'+OVERVIEW_SOFT_RED_TEXT+'">'+esc(title)+'</text>';
@@ -2914,23 +2933,37 @@ function renderIndependentOverview(){
  for(const p of positions){const r=records.find(r=>r.id===p.id);if(!r)continue;const key=p.x+'|'+p.y;const q=screen(p.x,p.y);if(q.x<0||q.x>400||q.y<0||q.y>400)continue;if(!groups.has(key))groups.set(key,{...q,items:[]});groups.get(key).items.push({p,r})}
  const marks=[...groups.values()],occupied=marks.map(g=>({x:g.x-7,y:g.y-7,w:14,h:14}));
  const overlaps=(a,b)=>a.x<b.x+b.w+2&&a.x+a.w+2>b.x&&a.y<b.y+b.h+2&&a.y+a.h+2>b.y;
- let labels='',leaders='',detail=null,markerSVG='',overflow=false;const entries=[],selectedGroup=marks.find(g=>g.items.some(({p})=>p.id===selected));if(selectedGroup&&!detailHidden){detail=overviewDetailCard(selectedGroup.items.find(({p})=>p.id===selected).r,selectedGroup,occupied,measure);occupied.push(detail.box)}
- for(const g of marks){const active=g.items.some(({p})=>p.id===selected);markerSVG+='<g data-overview-id="'+esc(g.items.find(({p})=>p.id===selected)?.p.id||g.items[0].p.id)+'" transform="translate('+g.x+' '+g.y+')"><circle r="9" fill="transparent"/><path d="M-6 0H6 M0 -6V6" stroke="'+(active?OVERVIEW_SOFT_RED:'#37898b')+'" stroke-width="2"/></g>';
- for(const {p,r} of g.items){if(p.id===selected&&detail)continue;const t=label(r).replace(/\s+/g,' '),metrics=measure(t),w=Math.min(375,Math.max(48,Math.ceil(metrics.w)+16)),h=Math.max(19,Math.ceil(metrics.h)+8);let box=null;
- const valid=q=>q.x>=5&&q.x+q.w<=395&&q.y>=5&&q.y+q.h<=395&&!occupied.some(o=>overlaps(q,o));
- let bestNearby=Infinity;for(let ring=0;ring<16;ring++){const dx=12+ring*14,dy=ring*12;for(const [x,y] of [[g.x+dx,g.y-h/2],[g.x-w-dx,g.y-h/2],[g.x+dx,g.y-h-8-dy],[g.x-w-dx,g.y-h-8-dy],[g.x+dx,g.y+8+dy],[g.x-w-dx,g.y+8+dy],[g.x-w/2,g.y+12+dy],[g.x-w/2,g.y-h-12-dy]]){const q={x,y,w,h};if(!valid(q))continue;const ex=Math.max(x,Math.min(g.x,x+w)),ey=Math.max(y,Math.min(g.y,y+h)),score=Math.hypot(g.x-ex,g.y-ey)+.07*Math.hypot(g.x-x-w/2,g.y-y-h/2);if(score<bestNearby){box=q;bestNearby=score}}}
- if(!box){let best=Infinity;for(let y=5;y+h<=395;y+=5)for(let x=5;x+w<=395;x+=5){const q={x,y,w,h};if(valid(q)){const score=Math.hypot(x+w/2-g.x,y+h/2-g.y);if(score<best){box=q;best=score}}}}
- if(!box){overflow=true;continue}
- occupied.push(box);entries.push({g,p,t,box,metrics});
- }}
- const boxes=entries.map(e=>e.box);if(detail)boxes.push(detail.box);
- for(const {g,p,t,box,metrics} of entries){const {x,y,w,h}=box,color=p.id===selected?OVERVIEW_SOFT_RED:'#82969b',path=overviewLeader(g,box,boxes);if(!path)overflow=true;
- leaders+=overviewLeaderSVG(path,color,.9);
- const fitted=Math.min(metrics.w,w-16),tx=x+(w-fitted)/2-metrics.x,ty=y+(h-metrics.h)/2-metrics.y;
- labels+='<g data-overview-id="'+esc(p.id)+'" data-overview-label=""><rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="4" fill="white" stroke="'+color+'" stroke-width=".9"/><text x="'+tx+'" y="'+ty+'" style="'+overviewTextStyle(10)+'"'+(metrics.w>w-16?' textLength="'+(w-16)+'" lengthAdjust="spacingAndGlyphs"':'')+' fill="'+(p.id===selected?OVERVIEW_SOFT_RED_TEXT:'#17343e')+'">'+esc(t)+'</text></g>';
+ const selectedGroup=marks.find(g=>g.items.some(({p})=>p.id===selected)),detailRecord=selectedGroup&&!detailHidden?selectedGroup.items.find(({p})=>p.id===selected).r:null;
+ let markerSVG='';
+ for(const g of marks){const active=g.items.some(({p})=>p.id===selected);markerSVG+='<g data-overview-id="'+esc(g.items.find(({p})=>p.id===selected)?.p.id||g.items[0].p.id)+'" transform="translate('+g.x+' '+g.y+')"><circle r="9" fill="transparent"/><path d="M-6 0H6 M0 -6V6" stroke="'+(active?OVERVIEW_SOFT_RED:'#37898b')+'" stroke-width="2"/></g>'}
+ function layout(external=false){
+  let detail=detailRecord?overviewDetailCard(detailRecord,selectedGroup,occupied,measure,external):null;
+  if(detailRecord&&!detail)return null;
+  const used=[...occupied];if(detail)used.push(overviewExpandedBox(detail.box,8));
+  const entries=[];let overflow=false;
+  for(const g of marks)for(const {p,r} of g.items){if(p.id===selected&&detail)continue;const t=label(r).replace(/\s+/g,' '),metrics=measure(t),w=Math.min(375,Math.max(48,Math.ceil(metrics.w)+16)),h=Math.max(19,Math.ceil(metrics.h)+8);let box=null;
+   const valid=q=>q.x>=5&&q.x+q.w<=395&&q.y>=5&&q.y+q.h<=395&&!used.some(o=>overlaps(q,o));
+   let bestNearby=Infinity;for(let ring=0;ring<16;ring++){const dx=12+ring*14,dy=ring*12;for(const [x,y] of [[g.x+dx,g.y-h/2],[g.x-w-dx,g.y-h/2],[g.x+dx,g.y-h-8-dy],[g.x-w-dx,g.y-h-8-dy],[g.x+dx,g.y+8+dy],[g.x-w-dx,g.y+8+dy],[g.x-w/2,g.y+12+dy],[g.x-w/2,g.y-h-12-dy]]){const q={x,y,w,h};if(!valid(q))continue;const ex=Math.max(x,Math.min(g.x,x+w)),ey=Math.max(y,Math.min(g.y,y+h)),score=Math.hypot(g.x-ex,g.y-ey)+.07*Math.hypot(g.x-x-w/2,g.y-y-h/2);if(score<bestNearby){box=q;bestNearby=score}}}
+   if(!box){let best=Infinity;for(let y=5;y+h<=395;y+=5)for(let x=5;x+w<=395;x+=5){const q={x,y,w,h};if(valid(q)){const score=Math.hypot(x+w/2-g.x,y+h/2-g.y);if(score<best){box=q;best=score}}}}
+   if(!box){overflow=true;continue}
+   used.push(box);entries.push({g,p,t,box,metrics});
+  }
+  const boxes=entries.map(e=>e.box);if(detail)boxes.push(detail.box);
+  let labels='',leaders='';
+  for(const {g,p,t,box,metrics} of entries){const {x,y,w,h}=box,color=p.id===selected?OVERVIEW_SOFT_RED:'#82969b',path=overviewLeader(g,box,boxes);
+   if(!path){overflow=true;continue}
+   leaders+=overviewLeaderSVG(path,color,.9);
+   const fitted=Math.min(metrics.w,w-16),tx=x+(w-fitted)/2-metrics.x,ty=y+(h-metrics.h)/2-metrics.y;
+   labels+='<g data-overview-id="'+esc(p.id)+'" data-overview-label=""><rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="4" fill="white" stroke="'+color+'" stroke-width=".9"/><text x="'+tx+'" y="'+ty+'" style="'+overviewTextStyle(10)+'"'+(metrics.w>w-16?' textLength="'+(w-16)+'" lengthAdjust="spacingAndGlyphs"':'')+' fill="'+(p.id===selected?OVERVIEW_SOFT_RED_TEXT:'#17343e')+'">'+esc(t)+'</text></g>';
+  }
+  if(detail){const path=overviewLeader(selectedGroup,detail.box,boxes);if(!path)overflow=true;else leaders+=overviewLeaderSVG(path,OVERVIEW_SOFT_RED,1.15)}
+  return {detail,labels,leaders,overflow}
  }
- if(detail){const path=overviewLeader(selectedGroup,detail.box,boxes);if(!path)overflow=true;leaders+=overviewLeaderSVG(path,OVERVIEW_SOFT_RED,1.15)}
- svg.setAttribute('viewBox','0 0 400 400');svg.innerHTML=out+leaders+markerSVG+labels+(detail?.svg||'');$('ovOverflow').hidden=!overflow;$('ovOverflow').innerHTML=overflow?marks.flatMap(g=>g.items).map(({p,r})=>'<button data-ov-list="'+esc(p.id)+'">'+esc(label(r))+'</button>').join(''):'';$('ovOverflow').querySelectorAll('button').forEach(b=>b.onclick=()=>{selected=b.dataset.ovList;detailHidden=false;select.value=selected;draw()})}
+ // If an in-map card prevents any label or leader from fitting, use the dedicated area below the map instead.
+ let result=layout();if(!result||(detailRecord&&result.overflow))result=layout(true);
+ const {detail,labels,leaders,overflow}=result;
+ const height=detail?.box.external?detail.box.y+detail.box.h+5:400;
+ svg.setAttribute('viewBox','0 0 400 '+height);svg.innerHTML=out+leaders+markerSVG+labels+(detail?.svg||'');$('ovOverflow').hidden=!overflow;$('ovOverflow').innerHTML=overflow?marks.flatMap(g=>g.items).map(({p,r})=>'<button data-ov-list="'+esc(p.id)+'">'+esc(label(r))+'</button>').join(''):'';$('ovOverflow').querySelectorAll('button').forEach(b=>b.onclick=()=>{selected=b.dataset.ovList;detailHidden=false;select.value=selected;draw()})}
  select.onchange=()=>{selected=select.value;detailHidden=false;placing=false;$('overviewPlace').classList.remove('primary');const p=positions.find(p=>p.id===selected);if(p){const q=screen(p.x,p.y);if(q.x<0||q.x>400||q.y<0||q.y>400){v.x=p.x;v.y=p.y;save()}}draw()};
  const pts=new Map();let gesture=null,lastTap=null;
  const point=e=>new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
