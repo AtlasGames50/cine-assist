@@ -2843,10 +2843,10 @@ function overviewDataRows(d){
  return rows
 }
 function overviewDetailCard(r,g,occupied){
- const rows=overviewDataRows(r.data),width=220,pad=7,labelWidth=57,valueWidth=width-labelWidth-pad*2,sectionGap=9;
+ const rows=overviewDataRows(r.data),width=220,pad=7,labelWidth=57,valueWidth=width-labelWidth-pad*2,sectionGap=9,dividerTopGap=6;
  const units=t=>Array.from(t).reduce((n,c)=>n+(/[\u3000-\uffff]/.test(c)?1:.62),0);
  function wrap(value,limit){const lines=[];let line='';for(const ch of String(value)){if(ch==='\n'||(line&&units(line+ch)>limit)){lines.push(line.trimEnd());line=ch==='\n'?'':ch.trimStart()}else line+=ch}if(line||!lines.length)lines.push(line);return lines}
- let font=10,spacing=13,body,h;do{spacing=font+3;body=rows.map(([k,v])=>[k,wrap(v,valueWidth/font)]);h=25+body.reduce((sum,[k,lines])=>sum+lines.length*spacing,0)+pad+sectionGap;if(h<=388||font<=5)break;font-=.5}while(true);
+ let font=10,spacing=13,body,h;do{spacing=font+3;body=rows.map(([k,v])=>[k,wrap(v,valueWidth/font)]);h=25+body.reduce((sum,[k,lines])=>sum+lines.length*spacing,0)+pad+sectionGap+dividerTopGap;if(h<=388||font<=5)break;font-=.5}while(true);
  const bound=(x,max)=>Math.max(5,Math.min(max,x)),maxX=395-width,maxY=Math.max(5,395-h);
  const candidates=[[g.x+14,g.y-h/2],[g.x-width-14,g.y-h/2],[g.x-width/2,g.y+14],[g.x-width/2,g.y-h-14],[5,5],[maxX,5],[5,maxY],[maxX,maxY]].map(([x,y])=>({x:bound(x,maxX),y:bound(y,maxY),w:width,h}));
  const overlap=(a,b)=>Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x))*Math.max(0,Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y));
@@ -2854,7 +2854,7 @@ function overviewDetailCard(r,g,occupied){
  const box=candidates.sort((a,b)=>score(a)-score(b))[0],x=box.x,y=box.y,ex=Math.max(x,Math.min(g.x,x+width)),ey=Math.max(y,Math.min(g.y,y+h));
  const title='Cut '+String(r.data['Cut#']??'')+(r.data.Take?' / T'+r.data.Take:'');
  let svg='<path d="M'+g.x+' '+g.y+'L'+ex+' '+ey+'" stroke="#37898b" stroke-width="1" fill="none" pointer-events="none"/><g data-overview-id="'+esc(r.id)+'" data-overview-detail="" transform="translate('+x+' '+y+')"><rect width="'+width+'" height="'+h+'" rx="4" fill="white" stroke="#a8c1c3" stroke-width=".8"/><path d="M4 0H'+(width-4)+'Q'+width+' 0 '+width+' 4V20H0V4Q0 0 4 0" fill="#e3eeee"/><text x="'+pad+'" y="14" font-size="11" font-weight="bold" fill="#17343e">'+esc(title)+'</text>';
- let yy=25+font;for(const [k,lines] of body){if(k==='Lens'){const lineY=yy-font;svg+='<path data-overview-divider="" d="M'+pad+' '+lineY+'H'+(width-pad)+'" stroke="#aabdbf" stroke-width=".75" fill="none"/>';yy+=sectionGap}svg+='<text x="'+pad+'" y="'+yy+'" font-size="'+font+'" fill="#526970">'+esc(k)+'</text>';for(const line of lines){svg+='<text x="'+(pad+labelWidth)+'" y="'+yy+'" font-size="'+font+'" fill="#17343e">'+esc(line)+'</text>';yy+=spacing}}return {box,svg:svg+'</g>'}
+ let yy=25+font;for(const [k,lines] of body){if(k==='Lens'){const lineY=yy-font+dividerTopGap;svg+='<path data-overview-divider="" d="M'+pad+' '+lineY+'H'+(width-pad)+'" stroke="#aabdbf" stroke-width=".75" fill="none"/>';yy+=sectionGap+dividerTopGap}svg+='<text x="'+pad+'" y="'+yy+'" font-size="'+font+'" fill="#526970">'+esc(k)+'</text>';for(const line of lines){svg+='<text x="'+(pad+labelWidth)+'" y="'+yy+'" font-size="'+font+'" fill="#17343e">'+esc(line)+'</text>';yy+=spacing}}return {box,svg:svg+'</g>'}
 }
 function renderIndependentOverview(){
  const host=$('diagram'),d=projectWorkMap();
