@@ -2867,9 +2867,23 @@ function overviewLeader(g,box,boxes){
 function overviewLeaderSVG(path,color,width){
  return path?'<path d="'+path.map((p,i)=>(i?'L':'M')+p.x+' '+p.y).join(' ')+'" stroke="'+color+'" stroke-width="'+width+'" stroke-linejoin="round" stroke-linecap="round" fill="none" pointer-events="none"/>':''
 }
-function overviewDetailCard(r,g,occupied){
+function overviewTextStyle(size,weight=400){return 'font-family:system-ui,-apple-system,sans-serif;font-size:'+size+'px;font-weight:'+weight+';letter-spacing:normal;word-spacing:normal;-webkit-text-size-adjust:none;text-size-adjust:none'}
+function overviewTextMeasurer(svg){
+ const node=document.createElementNS('http://www.w3.org/2000/svg','text');
+ node.setAttribute('visibility','hidden');node.setAttribute('pointer-events','none');node.setAttribute('x','0');node.setAttribute('y','0');
+ const cache=new Map();
+ return (value,size=10,weight=400)=>{
+  const key=JSON.stringify([value,size,weight]);if(cache.has(key))return cache.get(key);
+  node.setAttribute('style',overviewTextStyle(size,weight));node.textContent=value;svg.appendChild(node);
+  let result;
+  try{const b=node.getBBox(),advance=node.getComputedTextLength();result={x:Math.min(0,b.x),y:b.y,w:Math.max(b.x+b.width,advance)-Math.min(0,b.x),h:b.height};if(!Number.isFinite(result.w)||(!result.w&&value)||!Number.isFinite(result.h)||(!result.h&&value))throw Error('SVG measurement unavailable')}
+  catch{const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');ctx.font=weight+' '+size+'px system-ui, sans-serif';const m=ctx.measureText(value);result={x:0,y:-size,w:Math.max(m.width*1.25,Array.from(value).length*size*.7),h:size*1.4}}
+  finally{node.remove()}
+  cache.set(key,result);return result
+ }
+}
+function overviewDetailCard(r,g,occupied,measure){
  const rows=overviewDataRows(r.data),width=220,pad=7,labelWidth=57,valueWidth=width-labelWidth-pad*2,sectionGap=9,dividerTopGap=6;
- const ctx=document.createElement('canvas').getContext('2d'),measure=(v,f)=>{ctx.font=f+'px sans-serif';return ctx.measureText(v).width};
  const font=10,spacing=13,body=rows.map(([k,v])=>[k,String(v).replace(/\s+/g,' ').trim()||'-']),h=25+body.length*spacing+pad+sectionGap+dividerTopGap;
  const bound=(x,max)=>Math.max(5,Math.min(max,x)),maxX=395-width,maxY=Math.max(5,395-h);
  const candidates=[[g.x+14,g.y-h/2],[g.x-width-14,g.y-h/2],[g.x-width/2,g.y+14],[g.x-width/2,g.y-h-14],[5,5],[maxX,5],[5,maxY],[maxX,maxY]].map(([x,y])=>({x:bound(x,maxX),y:bound(y,maxY),w:width,h}));
@@ -2877,8 +2891,8 @@ function overviewDetailCard(r,g,occupied){
  const score=b=>occupied.reduce((n,o)=>n+overlap(b,o),0)*100+(g.x>b.x&&g.x<b.x+b.w&&g.y>b.y&&g.y<b.y+b.h?1e8:0)+Math.hypot(g.x-Math.max(b.x,Math.min(g.x,b.x+b.w)),g.y-Math.max(b.y,Math.min(g.y,b.y+b.h)));
  const box=candidates.sort((a,b)=>score(a)-score(b))[0],x=box.x,y=box.y;
  const title='Cut '+String(r.data['Cut#']??'')+(r.data.Take?' / T'+r.data.Take:'');
- const fit=(v,f,max)=>{const measured=measure(v,f);const size=Math.max(6,Math.min(f,f*max/Math.max(1,measured)));return ' font-size="'+size+'"'+(measure(v,size)>max?' textLength="'+max+'" lengthAdjust="spacingAndGlyphs"':'')};
- let svg='<g data-overview-id="'+esc(r.id)+'" data-overview-detail="" transform="translate('+x+' '+y+')" font-family="sans-serif"><rect width="'+width+'" height="'+h+'" rx="4" fill="white" stroke="#a8c1c3" stroke-width=".8"/><path d="M4 0H'+(width-4)+'Q'+width+' 0 '+width+' 4V20H0V4Q0 0 4 0" fill="#e3eeee"/><text x="'+pad+'" y="14"'+fit(title,11,width-pad*2-4)+' font-weight="bold" fill="#17343e">'+esc(title)+'</text>';
+ const fit=(v,f,max,weight=400)=>{const available=max-2,measured=measure(v,f,weight).w;const size=Math.max(6,Math.min(f,f*available/Math.max(1,measured)));return ' style="'+overviewTextStyle(size,weight)+'"'+(measure(v,size,weight).w>available?' textLength="'+available+'" lengthAdjust="spacingAndGlyphs"':'')};
+ let svg='<g data-overview-id="'+esc(r.id)+'" data-overview-detail="" transform="translate('+x+' '+y+')" font-family="sans-serif"><rect width="'+width+'" height="'+h+'" rx="4" fill="white" stroke="#a8c1c3" stroke-width=".8"/><path d="M4 0H'+(width-4)+'Q'+width+' 0 '+width+' 4V20H0V4Q0 0 4 0" fill="#e3eeee"/><text x="'+pad+'" y="14"'+fit(title,11,width-pad*2-4,700)+' font-weight="bold" fill="#17343e">'+esc(title)+'</text>';
  let yy=25+font;for(const [k,value] of body){if(k==='Lens'){const lineY=yy-font+dividerTopGap;svg+='<path data-overview-divider="" d="M'+pad+' '+lineY+'H'+(width-pad)+'" stroke="#aabdbf" stroke-width=".75" fill="none"/>';yy+=sectionGap+dividerTopGap}svg+='<text x="'+pad+'" y="'+yy+'"'+fit(k,font,labelWidth-3)+' fill="#526970">'+esc(k)+'</text><text x="'+(pad+labelWidth)+'" y="'+yy+'"'+fit(value,font,valueWidth)+' fill="#17343e">'+esc(value)+'</text>';yy+=spacing}return {box,svg:svg+'</g>'}
 }
 function renderIndependentOverview(){
@@ -2888,31 +2902,31 @@ function renderIndependentOverview(){
  const label=r=>'Cut '+String(r.data['Cut#']??'')+(r.data.Take?' / T'+r.data.Take:'');
  let selected='',placing=false,detailHidden=false; const v=d.overviewViewport??={x:200,y:200,z:1}; const clamp=z=>Math.max(.1,Math.min(1000,z)); const screen=(x,y)=>({x:200+(x-v.x)*v.z,y:200+(y-v.y)*v.z}); const world=(x,y)=>({x:v.x+(x-200)/v.z,y:v.y+(y-200)/v.z});
  host.onpointerdown=null;
- host.innerHTML='<div class="row diagram-header"><h1 class="grow">MAP</h1></div><div class="split diagram-work overview-work"><div class="diagram-view"><div class="stage overview-stage"><svg id="independentOverview" viewBox="0 0 400 400" data-ink-surface="" xmlns="http://www.w3.org/2000/svg"></svg></div><div class="row diagram-map-tools map-tools-compact overview-map-tools">'+compactMapViews()+'<button type="button" id="ovReset" title="中央・100%" aria-label="中央・100%">'+diagramUIIcons.reset+'</button><div class="diagram-zoom-group"><button id="ovMinus" aria-label="縮小">−</button><span id="ovZoom">100%</span><button id="ovPlus" aria-label="拡大">＋</button></div></div></div><div class="diagram-settings has-settings"><div class="diagram-inspector-head"><button id="diagramSettingsFold" aria-expanded="true"><span>配置設定</span><span>▼</span></button></div><div class="diagram-settings-scroll"><fieldset><label class="field">カット<select id="overviewRecord"><option value="">配置するカットを選択</option>'+records.map(r=>'<option value="'+esc(r.id)+'">'+esc(label(r))+'</option>').join('')+'</select></label><div id="ovOverflow" hidden></div></fieldset></div></div></div><div class="diagram-bottom-dock"><div class="row diagram-editbar overview-editbar"><button type="button" id="overviewPlace">'+diagramUIIcons.add+'<span>配置</span></button><button type="button" id="overviewRemove">'+diagramUIIcon('<path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7"/>')+'<span>配置解除</span></button><button id="diagramSaveMenuToggle" aria-label="図面の保存" aria-expanded="false">'+diagramUIIcons.save+'<span>保存</span></button></div><div class="diagram-export" id="diagramSaveMenu" hidden><button id="ovPNG">'+diagramUIIcons.save+'<span>画像保存</span></button><button id="ovPDF">'+diagramUIIcons.save+'<span>PDF保存</span></button></div></div>';
+ host.innerHTML='<div class="row diagram-header"><h1 class="grow">MAP</h1></div><div class="split diagram-work overview-work"><div class="diagram-view"><div class="stage overview-stage"><svg id="independentOverview" style="-webkit-text-size-adjust:none;text-size-adjust:none" viewBox="0 0 400 400" data-ink-surface="" xmlns="http://www.w3.org/2000/svg"></svg></div><div class="row diagram-map-tools map-tools-compact overview-map-tools">'+compactMapViews()+'<button type="button" id="ovReset" title="中央・100%" aria-label="中央・100%">'+diagramUIIcons.reset+'</button><div class="diagram-zoom-group"><button id="ovMinus" aria-label="縮小">−</button><span id="ovZoom">100%</span><button id="ovPlus" aria-label="拡大">＋</button></div></div></div><div class="diagram-settings has-settings"><div class="diagram-inspector-head"><button id="diagramSettingsFold" aria-expanded="true"><span>配置設定</span><span>▼</span></button></div><div class="diagram-settings-scroll"><fieldset><label class="field">カット<select id="overviewRecord"><option value="">配置するカットを選択</option>'+records.map(r=>'<option value="'+esc(r.id)+'">'+esc(label(r))+'</option>').join('')+'</select></label><div id="ovOverflow" hidden></div></fieldset></div></div></div><div class="diagram-bottom-dock"><div class="row diagram-editbar overview-editbar"><button type="button" id="overviewPlace">'+diagramUIIcons.add+'<span>配置</span></button><button type="button" id="overviewRemove">'+diagramUIIcon('<path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7"/>')+'<span>配置解除</span></button><button id="diagramSaveMenuToggle" aria-label="図面の保存" aria-expanded="false">'+diagramUIIcons.save+'<span>保存</span></button></div><div class="diagram-export" id="diagramSaveMenu" hidden><button id="ovPNG">'+diagramUIIcons.save+'<span>画像保存</span></button><button id="ovPDF">'+diagramUIIcons.save+'<span>PDF保存</span></button></div></div>';
  $('diagramSettingsFold').onclick=()=>{const panel=host.querySelector('.diagram-settings'),fold=$('diagramSettingsFold'),closed=panel.classList.toggle('settings-collapsed');fold.setAttribute('aria-expanded',String(!closed));fold.lastElementChild.textContent=closed?'▲':'▼'};
  $('diagramSaveMenuToggle').onclick=()=>{const menu=$('diagramSaveMenu');menu.hidden=!menu.hidden;$('diagramSaveMenuToggle').setAttribute('aria-expanded',String(!menu.hidden))};
  host.onpointerdown=e=>{if(!e.target.closest('#diagramSaveMenu,#diagramSaveMenuToggle')){$('diagramSaveMenu').hidden=true;$('diagramSaveMenuToggle').setAttribute('aria-expanded','false')}};
 
- const svg=$('independentOverview'),select=$('overviewRecord');
+ const svg=$('independentOverview'),select=$('overviewRecord'),measure=overviewTextMeasurer(svg);
  function draw(){let out='';$('ovZoom').textContent=Math.round(v.z*100)+'%';$('overviewPlace').disabled=!selected;$('overviewRemove').disabled=!positions.some(p=>p.id===selected);out+=overviewGridSVG(v);
  const groups=new Map();
  for(const p of positions){const r=records.find(r=>r.id===p.id);if(!r)continue;const key=p.x+'|'+p.y;const q=screen(p.x,p.y);if(q.x<0||q.x>400||q.y<0||q.y>400)continue;if(!groups.has(key))groups.set(key,{...q,items:[]});groups.get(key).items.push({p,r})}
  const marks=[...groups.values()],occupied=marks.map(g=>({x:g.x-7,y:g.y-7,w:14,h:14}));
  const overlaps=(a,b)=>a.x<b.x+b.w+2&&a.x+a.w+2>b.x&&a.y<b.y+b.h+2&&a.y+a.h+2>b.y;
- let labels='',leaders='',detail=null,markerSVG='',overflow=false;const entries=[],selectedGroup=marks.find(g=>g.items.some(({p})=>p.id===selected));if(selectedGroup&&!detailHidden){detail=overviewDetailCard(selectedGroup.items.find(({p})=>p.id===selected).r,selectedGroup,occupied);occupied.push(detail.box)}
- const ctx=document.createElement('canvas').getContext('2d');ctx.font='10px sans-serif';
+ let labels='',leaders='',detail=null,markerSVG='',overflow=false;const entries=[],selectedGroup=marks.find(g=>g.items.some(({p})=>p.id===selected));if(selectedGroup&&!detailHidden){detail=overviewDetailCard(selectedGroup.items.find(({p})=>p.id===selected).r,selectedGroup,occupied,measure);occupied.push(detail.box)}
  for(const g of marks){const active=g.items.some(({p})=>p.id===selected);markerSVG+='<g data-overview-id="'+esc(g.items.find(({p})=>p.id===selected)?.p.id||g.items[0].p.id)+'" transform="translate('+g.x+' '+g.y+')"><circle r="9" fill="transparent"/><path d="M-6 0H6 M0 -6V6" stroke="'+(active?'#d64b40':'#37898b')+'" stroke-width="2"/></g>';
- for(const {p,r} of g.items){if(p.id===selected&&detail)continue;const t=label(r).replace(/\s+/g,' '),textWidth=ctx.measureText(t).width,w=Math.min(375,Math.max(45,Math.ceil(textWidth)+10)),h=17;let box=null;
+ for(const {p,r} of g.items){if(p.id===selected&&detail)continue;const t=label(r).replace(/\s+/g,' '),metrics=measure(t),w=Math.min(375,Math.max(48,Math.ceil(metrics.w)+16)),h=Math.max(19,Math.ceil(metrics.h)+8);let box=null;
  const valid=q=>q.x>=5&&q.x+q.w<=395&&q.y>=5&&q.y+q.h<=395&&!occupied.some(o=>overlaps(q,o));
- for(let ring=0;ring<27&&!box;ring++){const dx=12+ring*14,dy=ring*16;for(const [x,y] of [[g.x+dx,g.y-18],[g.x-w-dx,g.y-18],[g.x+12,g.y+dy+9],[g.x-w-12,g.y-dy-19],[g.x+dx,g.y+dy+9],[g.x-w-dx,g.y+dy+9],[g.x-w/2,g.y+dy+12],[g.x-w/2,g.y-dy-12-h]]){const q={x,y,w,h};if(valid(q)){box=q;break}}}
+ let bestNearby=Infinity;for(let ring=0;ring<16;ring++){const dx=12+ring*14,dy=ring*12;for(const [x,y] of [[g.x+dx,g.y-h/2],[g.x-w-dx,g.y-h/2],[g.x+dx,g.y-h-8-dy],[g.x-w-dx,g.y-h-8-dy],[g.x+dx,g.y+8+dy],[g.x-w-dx,g.y+8+dy],[g.x-w/2,g.y+12+dy],[g.x-w/2,g.y-h-12-dy]]){const q={x,y,w,h};if(!valid(q))continue;const ex=Math.max(x,Math.min(g.x,x+w)),ey=Math.max(y,Math.min(g.y,y+h)),score=Math.hypot(g.x-ex,g.y-ey)+.07*Math.hypot(g.x-x-w/2,g.y-y-h/2);if(score<bestNearby){box=q;bestNearby=score}}}
  if(!box){let best=Infinity;for(let y=5;y+h<=395;y+=5)for(let x=5;x+w<=395;x+=5){const q={x,y,w,h};if(valid(q)){const score=Math.hypot(x+w/2-g.x,y+h/2-g.y);if(score<best){box=q;best=score}}}}
  if(!box){overflow=true;continue}
- occupied.push(box);entries.push({g,p,t,box,textWidth});
+ occupied.push(box);entries.push({g,p,t,box,metrics});
  }}
  const boxes=entries.map(e=>e.box);if(detail)boxes.push(detail.box);
- for(const {g,p,t,box,textWidth} of entries){const {x,y,w,h}=box,color=p.id===selected?'#d64b40':'#82969b',path=overviewLeader(g,box,boxes);if(!path)overflow=true;
+ for(const {g,p,t,box,metrics} of entries){const {x,y,w,h}=box,color=p.id===selected?'#d64b40':'#82969b',path=overviewLeader(g,box,boxes);if(!path)overflow=true;
  leaders+=overviewLeaderSVG(path,color,.9);
- labels+='<g data-overview-id="'+esc(p.id)+'" font-family="sans-serif"><rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="4" fill="white" stroke="'+color+'" stroke-width=".9"/><text x="'+(x+5)+'" y="'+(y+12)+'" font-size="10"'+(textWidth>w-10?' textLength="'+(w-10)+'" lengthAdjust="spacingAndGlyphs"':'')+' fill="'+(p.id===selected?'#d64b40':'#17343e')+'">'+esc(t)+'</text></g>';
+ const fitted=Math.min(metrics.w,w-16),tx=x+(w-fitted)/2-metrics.x,ty=y+(h-metrics.h)/2-metrics.y;
+ labels+='<g data-overview-id="'+esc(p.id)+'" data-overview-label=""><rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="4" fill="white" stroke="'+color+'" stroke-width=".9"/><text x="'+tx+'" y="'+ty+'" style="'+overviewTextStyle(10)+'"'+(metrics.w>w-16?' textLength="'+(w-16)+'" lengthAdjust="spacingAndGlyphs"':'')+' fill="'+(p.id===selected?'#d64b40':'#17343e')+'">'+esc(t)+'</text></g>';
  }
  if(detail){const path=overviewLeader(selectedGroup,detail.box,boxes);if(!path)overflow=true;leaders+=overviewLeaderSVG(path,'#37898b',1)}
  svg.setAttribute('viewBox','0 0 400 400');svg.innerHTML=out+leaders+markerSVG+labels+(detail?.svg||'');$('ovOverflow').hidden=!overflow;$('ovOverflow').innerHTML=overflow?marks.flatMap(g=>g.items).map(({p,r})=>'<button data-ov-list="'+esc(p.id)+'">'+esc(label(r))+'</button>').join(''):'';$('ovOverflow').querySelectorAll('button').forEach(b=>b.onclick=()=>{selected=b.dataset.ovList;detailHidden=false;select.value=selected;draw()})}
