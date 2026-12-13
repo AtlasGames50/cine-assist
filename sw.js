@@ -1,4 +1,4 @@
-const CACHE='cine-assist-dev-380';
+const CACHE='cine-assist-dev-381';
 const ASSETS=['./','./index.html','./style.css','./app.js','./numeric-ink.js','./flick-keyboard.js','./joyo-dictionary.js','./mozc-dict-00.js','./mozc-dict-01.js','./mozc-dict-02.js','./mozc-dict-03.js','./mozc-dict-04.js','./mozc-dict-05.js','./mozc-dict-06.js','./mozc-dict-07.js','./mozc-dict-08.js','./mozc-dict-09.js','./mozc-dictionary-LICENSE.txt','./names-surnames.js','./names-given-a.js','./names-given-b.js','./manual.html','./manifest.json','./noggy-logo.svg','./noggy-icon-180-v3.png','./noggy-icon-192-v3.png','./noggy-icon-512-v3.png','./factor/index.html','./factor/icon-192.png','./factor/icon-512.png','./factor/manifest.json'];
 const PDF=['https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.mjs','https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.mjs'];
 const url=u=>new URL(u,self.registration.scope).href;
@@ -47,10 +47,8 @@ function preparePdfOffline(c){
 self.addEventListener('install',e=>e.waitUntil((async()=>{
  const c=await caches.open(CACHE);
  try{await c.addAll(ASSETS.map(u=>new Request(url(u),{cache:'reload'})))}catch(err){await caches.delete(CACHE);throw err}
- await Promise.allSettled(PDF.map(async u=>{
-  try{const r=await fetchBounded(new Request(u,{mode:'cors',cache:'reload'}));if(!r.ok)throw Error('PDF module unavailable');await c.put(u,r)}
-  catch(e){for(const k of await caches.keys()){if(k===CACHE||!/^cine-assist-dev-\d+$/.test(k))continue;const hit=await (await caches.open(k)).match(u);if(hit){await c.put(u,hit);break}}}
- }));
+ // Reuse available PDF modules; network preparation runs after activation via OFFLINE_CHECK.
+ await Promise.allSettled(PDF.map(async u=>{await cachedPdf(c,u)}));
 })()));
 // Do not force activation while a previous version is in use.
 self.addEventListener('activate',e=>e.waitUntil((async()=>{

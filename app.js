@@ -4285,20 +4285,31 @@ async function prepareReloadProject(){
  if(!await saveCommitted())throw Error('撮影データを保存できなかったため、再読み込みを中止しました。クリーナーやプロジェクト保存を利用してください。');
 }
 async function findWaitingUpdate(reg){
- if(reg.waiting)return reg.waiting;
  if(navigator.onLine===false)return null;
- await reloadDeadline(reg.update(),5000);
- const end=Date.now()+5000;
- while(reg.installing&&!reg.waiting&&Date.now()<end)await new Promise(resolve=>setTimeout(resolve,200));
- if(reg.installing&&!reg.waiting)throw Error('更新ファイルの取得がまだ完了していません。現在のキャッシュで再読み込みします。');
- return reg.waiting||null;
+ let candidate=reg.installing,reported=false;
+ const onFound=()=>{candidate=reg.installing||candidate;reported=true;showReloadNotice('最新版のファイルを取得中…')};
+ reg.addEventListener('updatefound',onFound);
+ try{
+  // Always check the server, even if an older update is already waiting.
+  await reloadDeadline(reg.update(),120000);
+  const end=Date.now()+120000;
+  while(true){
+   const installing=reg.installing;
+   if(installing){candidate=installing;if(!reported){reported=true;showReloadNotice('最新版のファイルを取得中…')}}
+   else if(candidate?.state==='redundant'&&candidate!==reg.active){throw Error('最新版の取得に失敗しました。現在のバージョンを維持しました。')}
+   else if(reg.waiting)return reg.waiting;
+   else if(!candidate||candidate===reg.active||candidate.state==='activated')return null;
+   if(Date.now()>=end)throw Error('最新版の取得が完了していません。作業内容は保存されています。通信状況を確認して再度更新してください。');
+   await new Promise(resolve=>setTimeout(resolve,150));
+  }
+ }finally{reg.removeEventListener('updatefound',onFound)}
 }
 function requestWorkerActivation(worker,sw){
  return new Promise((resolve,reject)=>{
   const old=sw.controller,channel=new MessageChannel();let result=null,done=false;
   const finish=(err,value)=>{if(done)return;done=true;clearTimeout(timer);sw.removeEventListener('controllerchange',check);channel.port1.close();if(err)reject(err);else resolve(value)};
-  const check=()=>{if(sw.controller===worker&&sw.controller!==old)finish(null,result||{ok:true})};
-  const timer=setTimeout(()=>{check();if(!done)finish(Error('更新の切り替えを確認できませんでした。作業内容は保存されています。別の画面を閉じてから再度お試しください。'))},12000);
+  const check=()=>{if(result?.ok&&sw.controller===worker&&sw.controller!==old)finish(null,result)};
+  const timer=setTimeout(()=>{check();if(!done)finish(Error('更新の切り替えを確認できませんでした。作業内容は保存されています。別の画面を閉じてから再度お試しください。'))},30000);
   sw.addEventListener('controllerchange',check);
   channel.port1.onmessage=e=>{
    result=e.data;if(!result?.ok){finish(Error(result?.reason||'更新を適用できませんでした。'));return}check();
@@ -4309,23 +4320,23 @@ function requestWorkerActivation(worker,sw){
 async function reloadWithSavedProject(){
  showReloadNotice('作業内容を保存中…');
  await prepareReloadProject();
- let notice='再読み込みしました。',reg=null,waiting=null;
  const sw=navigator.serviceWorker;
- if(sw?.controller){
-  showReloadNotice('アプリの更新を確認中…');
-  try{reg=await reloadDeadline(sw.getRegistration(),5000);if(reg)waiting=await findWaitingUpdate(reg);
-   if(!waiting)notice=navigator.onLine===false?'オフライン：現在のバージョンで再読み込みしました。':'再読み込みしました。新しい更新は検出されませんでした。';
-  }catch(e){console.warn('Update check',e);notice='更新を確認できなかったため、現在のバージョンで再読み込みしました。';waiting=null}
- }
+ if(navigator.onLine===false)throw Error('オフラインのため最新版を取得できません。作業内容は保存されています。');
+ if(!sw||!isSecureContext)throw Error('この環境ではアプリの更新を確認できません。');
+ showReloadNotice('最新版を確認中…');
+ const reg=await reloadDeadline(sw.getRegistration(),15000)||await reloadDeadline(sw.register('./sw.js',{updateViaCache:'none'}),15000);
+ const waiting=await findWaitingUpdate(reg);
+ // Save again immediately before consenting to a controller change.
+ await prepareReloadProject();
+ let notice='最新版を確認して再読み込みしました。';
  if(waiting){
-  // Save again immediately before consenting to a controller change.
-  await prepareReloadProject();
-  showReloadNotice('更新を適用中…');
-  await requestWorkerActivation(waiting,sw);
-  notice='新しいバージョンを適用しました。';
- }else await prepareReloadProject();
+  showReloadNotice('最新版に切り替え中…');
+  const result=await requestWorkerActivation(waiting,sw);
+  if(sw.controller!==waiting||waiting.state==='redundant')throw Error('最新版への切り替えを確認できませんでした。作業内容は保存されています。');
+  notice='最新版に更新しました。'+(result.version?'（'+String(result.version).replace('cine-assist-dev-','')+'）':'');
+ }
  try{sessionStorage.setItem(reloadNoticeKey,notice)}catch{}
- showReloadNotice('再読み込み中…');
+ showReloadNotice('最新版を読み込み中…');
  location.reload();
 }
 const reloadButton=$('reloadApp');
@@ -4339,7 +4350,7 @@ if(reloadButton){
   const previous=targets.map(el=>el.inert);
   targets.forEach(el=>el.inert=true);
   try{await reloadWithSavedProject()}
-  catch(e){targets.forEach((el,i)=>el.inert=previous[i]);reloadButton.disabled=false;reloadButton.removeAttribute('aria-busy');showReloadNotice('');alert(e.message||'再読み込みを中止しました。')}
+  catch(e){targets.forEach((el,i)=>el.inert=previous[i]);reloadButton.disabled=false;reloadButton.removeAttribute('aria-busy');showReloadNotice(e.message||'更新を中止しました。',true);alert(e.message||'更新を中止しました。')}
  };
 }
 
