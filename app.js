@@ -2807,6 +2807,26 @@ function sideGhostCameraSVG(d){if(!d.ghostCameras)return '';const all=projectWor
 function mapStampSVG(i){return stampSVG(i,false,null,true)}
 function projectWorkMap(){if(!state.workMap||typeof state.workMap!=='object'){const sheets=[state.diagram,...(state.diagramArchive||[]).map(t=>t.diagram)].filter(Boolean);const positions=[],seen=new Set();for(const s of sheets)for(const p of s.overviewPositions||[])if(!seen.has(p.id)){seen.add(p.id);positions.push({...p})}state.workMap={overviewPositions:positions,overviewViewport:state.diagram.overviewViewport||{x:200,y:200,z:1},workMeasures:Object.assign({},...sheets.map(s=>s.workMeasures||{})),workSideInk:Object.assign({},...sheets.map(s=>s.workSideInk||{})),workMoveUnit:state.diagram.workMoveUnit||'cm'}}return state.workMap}
 async function exportWorkMap(svg,format,name){let url;try{const copy=svg.cloneNode(true);copy.setAttribute('xmlns','http://www.w3.org/2000/svg');const vb=svg.viewBox.baseVal,w=2400,h=Math.round(w*vb.height/vb.width);copy.setAttribute('width',w);copy.setAttribute('height',h);copy.removeAttribute('style');url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(copy)],{type:'image/svg+xml'}));const im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=url});const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;const ctx=canvas.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,w,h);ctx.drawImage(im,0,0,w,h);const blob=await new Promise(ok=>canvas.toBlob(ok,format==='pdf'?'image/jpeg':'image/png',.98));if(!blob)throw Error('画像生成失敗');await shareGeneratedFile(format==='pdf'?assembleDataPDF([{w,h,jpeg:blob}],595.28,841.89,24,true):blob,name+'.'+format)}catch(e){alert('図面の保存に失敗しました。')}finally{if(url)URL.revokeObjectURL(url)}}
+function overviewGridSVG(v){
+ const z=v.z,px=x=>200+(x-v.x)*z,py=y=>200+(y-v.y)*z;
+ const left=px(20),right=px(380),top=py(20),bottom=py(380);
+ if(right<0||left>400||bottom<0||top>400)return '';
+ const font=Math.min(11,40*z*.55),offset=10*Math.min(1,z);
+ let paths='',labels='';
+ // Nine fixed cells in each direction. Zoom changes their screen coordinates, not their count.
+ for(let n=0;n<=9;n++){
+  const x=px(20+n*40),y=py(20+n*40);
+  if(x>=0&&x<=400)paths+='M'+x+' '+Math.max(0,top)+'V'+Math.min(400,bottom);
+  if(y>=0&&y<=400)paths+='M'+Math.max(0,left)+' '+y+'H'+Math.min(400,right);
+ }
+ const labelY=Math.max(font/2+1,top-offset),labelX=Math.max(font/2+1,left-offset);
+ for(let n=0;n<9;n++){
+  const x=px(40+n*40),y=py(40+n*40);
+  if(x>=font/2&&x<=400-font/2)labels+='<text x="'+x+'" y="'+labelY+'" text-anchor="middle" dominant-baseline="central">'+(n+1)+'</text>';
+  if(y>=font/2&&y<=400-font/2)labels+='<text x="'+labelX+'" y="'+y+'" text-anchor="middle" dominant-baseline="central">'+String.fromCharCode(65+n)+'</text>';
+ }
+ return '<g data-overview-grid="" pointer-events="none"><path d="'+paths+'" stroke="#dce6e8" stroke-width="0.75" fill="none"/><g font-size="'+font+'" fill="#17343e">'+labels+'</g></g>';
+}
 function renderIndependentOverview(){
  const host=$('diagram'),d=projectWorkMap();
  const positions=d.overviewPositions??=([]);
@@ -2820,10 +2840,7 @@ function renderIndependentOverview(){
  host.onpointerdown=e=>{if(!e.target.closest('#diagramSaveMenu,#diagramSaveMenuToggle')){$('diagramSaveMenu').hidden=true;$('diagramSaveMenuToggle').setAttribute('aria-expanded','false')}};
 
  const svg=$('independentOverview'),select=$('overviewRecord');
- function draw(){let out='';$('ovZoom').textContent=Math.round(v.z*100)+'%';$('overviewPlace').disabled=!selected;$('overviewRemove').disabled=!positions.some(p=>p.id===selected);const lo=world(0,0),hi=world(400,400);let step=40;while(step*v.z>100)step/=10;while(step*v.z<12)step*=10;
- for(let x=Math.max(20,20+Math.ceil((lo.x-20)/step)*step);x<=Math.min(380,hi.x)+1e-8;x+=step){const p=screen(x,20).x;out+='<path d="M'+p+' 0V400" stroke="#dce6e8" fill="none"/>'}
- for(let y=Math.max(20,20+Math.ceil((lo.y-20)/step)*step);y<=Math.min(380,hi.y)+1e-8;y+=step){const p=screen(20,y).y;out+='<path d="M0 '+p+'H400" stroke="#dce6e8" fill="none"/>'}
- for(let n=0;n<9;n++){const p=screen(40+n*40,40+n*40);if(p.x>=0&&p.x<=400)out+='<text x="'+p.x+'" y="14" text-anchor="middle" font-size="11" fill="#17343e">'+(n+1)+'</text>';if(p.y>=0&&p.y<=400)out+='<text x="10" y="'+p.y+'" font-size="11" fill="#17343e">'+String.fromCharCode(65+n)+'</text>'}
+ function draw(){let out='';$('ovZoom').textContent=Math.round(v.z*100)+'%';$('overviewPlace').disabled=!selected;$('overviewRemove').disabled=!positions.some(p=>p.id===selected);out+=overviewGridSVG(v);
  const groups=new Map();
  for(const p of positions){const r=records.find(r=>r.id===p.id);if(!r)continue;const key=p.x+'|'+p.y;const q=screen(p.x,p.y);if(q.x<0||q.x>400||q.y<0||q.y>400)continue;if(!groups.has(key))groups.set(key,{...q,items:[]});groups.get(key).items.push({p,r})}
  const marks=[...groups.values()],occupied=marks.map(g=>({x:g.x-7,y:g.y-7,w:14,h:14}));
