@@ -437,7 +437,7 @@ html[data-noggy-landscape="1"] #data .d-exposure-grid{--d-exposure-height:36px;g
 #diagram .diagram-inspector-head:has(.compact-stamp-actions) #diagramSettingsFold{flex:1 1 0;min-width:0;max-width:none;gap:3px;padding-inline:4px}
 #diagram .diagram-inspector-head:has(.compact-stamp-actions) #diagramSettingsFold>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:clamp(11px,3.2vw,15px)}
 #diagram .diagram-inspector-actions.compact-stamp-actions{display:flex;flex:0 0 auto;align-items:center;gap:3px;min-width:0;flex-wrap:nowrap}
-#diagram .diagram-inspector-actions.compact-stamp-actions button{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;gap:3px;box-sizing:border-box;width:36px;min-width:0;min-height:38px;padding:4px;font-size:13px;line-height:1.1}
+#diagram .diagram-inspector-actions.compact-stamp-actions button{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;gap:3px;box-sizing:border-box;width:32px;min-width:0;min-height:38px;padding:4px;font-size:13px;line-height:1.1}
 #diagram .diagram-inspector-actions.compact-stamp-actions button svg{width:20px;height:20px;flex:none;pointer-events:none}
 #diagram .diagram-inspector-actions.compact-stamp-actions #finishStamp{width:auto;min-width:44px;background:#438589;color:#fff;border-color:#438589;padding-inline:6px}
 #diagram .diagram-inspector-actions.compact-stamp-actions #finishStamp svg{display:none}
@@ -454,3 +454,7 @@ html[data-noggy-landscape="1"] #data .d-exposure-grid{--d-exposure-height:36px;g
 #diagram .stamp-default-announcement{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #diagram .diagram-settings-scroll fieldset.diagram-side-rig-controls{margin:4px 0;padding:0;border:0;min-width:0}
 @media screen and (max-width:360px){#diagram .diagram-inspector-actions.compact-stamp-actions{gap:2px}#diagram .diagram-inspector-actions.compact-stamp-actions button{width:30px;min-height:36px;padding:3px}#diagram .diagram-inspector-actions.compact-stamp-actions button svg{width:18px;height:18px}#diagram .diagram-inspector-actions.compact-stamp-actions #finishStamp{min-width:38px;padding-inline:4px}#diagram .stamp-meta-row.stamp-meta-compact{gap:3px}#diagram .stamp-meta-compact input{padding-inline:3px}#diagram .stamp-meta-compact select{padding-left:3px}}
+
+/* Seven compact actions, with the all-slider reset next to flip. */
+#diagram .diagram-inspector-actions.compact-stamp-actions #resetAllStampSliders{color:#347b80}
+#diagram .diagram-inspector-head:has(.compact-stamp-actions) #diagramSettingsFold{min-width:19px}
