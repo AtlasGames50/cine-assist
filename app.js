@@ -2844,9 +2844,8 @@ function overviewDataRows(d){
 }
 function overviewExpandedBox(b,p){return {x:b.x-p,y:b.y-p,w:b.w+p*2,h:b.h+p*2}}
 function overviewBoxesOverlap(a,b){return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y}
-function overviewDetailPosition(g,occupied,width,h,external=false){
- // Keep the card and its clearance away from every camera cross. Never relax this constraint.
- if(external)return {x:Math.max(5,Math.min(395-width,g.x-width/2)),y:412,w:width,h,detail:true,external:true};
+function overviewDetailPosition(g,occupied,width,h){
+ // Keep the detail card entirely within the original 400 × 400 map.
  const maxX=395-width,maxY=395-h;if(maxX<5||maxY<5)return null;
  const bound=(x,max)=>Math.max(5,Math.min(max,x));
  const candidates=[[g.x+20,g.y-h/2],[g.x-width-20,g.y-h/2],[g.x-width/2,g.y+20],[g.x-width/2,g.y-h-20],[5,5],[maxX,5],[5,maxY],[maxX,maxY]];
@@ -2906,10 +2905,10 @@ function overviewTextMeasurer(svg){
  }
 }
 const OVERVIEW_SOFT_RED='#c96b72',OVERVIEW_SOFT_RED_TEXT='#a85b63';
-function overviewDetailCard(r,g,occupied,measure,external=false){
- const rows=overviewDataRows(r.data),width=220,pad=7,labelWidth=57,valueWidth=width-labelWidth-pad*2,sectionGap=9,dividerTopGap=6;
+function overviewDetailCard(r,g,occupied,measure){
+ const rows=overviewDataRows(r.data),pad=7,labelWidth=57,sectionGap=9,dividerTopGap=6;
  const font=10,spacing=13,body=rows.map(([k,v])=>[k,String(v).replace(/\s+/g,' ').trim()||'-']),h=25+body.length*spacing+pad+sectionGap+dividerTopGap;
- const box=overviewDetailPosition(g,occupied,width,h,external);if(!box)return null;const {x,y}=box;
+ let box=null;for(let w=220;w>=170&&!box;w-=5)box=overviewDetailPosition(g,occupied,w,h);if(!box)return null;const {x,y,w:width}=box,valueWidth=width-labelWidth-pad*2;
  const title='Cut '+String(r.data['Cut#']??'')+(r.data.Take?' / T'+r.data.Take:'');
  const fit=(v,f,max,weight=400)=>{const available=max-2,measured=measure(v,f,weight).w;const size=Math.max(6,Math.min(f,f*available/Math.max(1,measured)));return ' style="'+overviewTextStyle(size,weight)+'"'+(measure(v,size,weight).w>available?' textLength="'+available+'" lengthAdjust="spacingAndGlyphs"':'')};
  let svg='<g data-overview-id="'+esc(r.id)+'" data-overview-detail="" transform="translate('+x+' '+y+')" font-family="sans-serif"><rect width="'+width+'" height="'+h+'" rx="4" fill="white" stroke="'+OVERVIEW_SOFT_RED+'" stroke-width="1.15"/><path d="M4 0H'+(width-4)+'Q'+width+' 0 '+width+' 4V20H0V4Q0 0 4 0" fill="#f7e8ea"/><text x="'+pad+'" y="14"'+fit(title,11,width-pad*2-4,700)+' font-weight="bold" fill="'+OVERVIEW_SOFT_RED_TEXT+'">'+esc(title)+'</text>';
@@ -2929,16 +2928,16 @@ function renderIndependentOverview(){
 
  const svg=$('independentOverview'),select=$('overviewRecord'),measure=overviewTextMeasurer(svg);
  function draw(){let out='';$('ovZoom').textContent=Math.round(v.z*100)+'%';$('overviewPlace').disabled=!selected;$('overviewRemove').disabled=!positions.some(p=>p.id===selected);out+=overviewGridSVG(v);
+ const focused=!!selected&&!detailHidden&&!placing&&positions.some(p=>p.id===selected)&&records.some(r=>r.id===selected);
  const groups=new Map();
- for(const p of positions){const r=records.find(r=>r.id===p.id);if(!r)continue;const key=p.x+'|'+p.y;const q=screen(p.x,p.y);if(q.x<0||q.x>400||q.y<0||q.y>400)continue;if(!groups.has(key))groups.set(key,{...q,items:[]});groups.get(key).items.push({p,r})}
+ for(const p of positions){if(focused&&p.id!==selected)continue;const r=records.find(r=>r.id===p.id);if(!r)continue;const key=p.x+'|'+p.y;const q=screen(p.x,p.y);if(q.x<0||q.x>400||q.y<0||q.y>400)continue;if(!groups.has(key))groups.set(key,{...q,items:[]});groups.get(key).items.push({p,r})}
  const marks=[...groups.values()],occupied=marks.map(g=>({x:g.x-7,y:g.y-7,w:14,h:14}));
  const overlaps=(a,b)=>a.x<b.x+b.w+2&&a.x+a.w+2>b.x&&a.y<b.y+b.h+2&&a.y+a.h+2>b.y;
- const selectedGroup=marks.find(g=>g.items.some(({p})=>p.id===selected)),detailRecord=selectedGroup&&!detailHidden?selectedGroup.items.find(({p})=>p.id===selected).r:null;
+ const selectedGroup=marks.find(g=>g.items.some(({p})=>p.id===selected)),detailRecord=selectedGroup&&focused?selectedGroup.items.find(({p})=>p.id===selected).r:null;
  let markerSVG='';
  for(const g of marks){const active=g.items.some(({p})=>p.id===selected);markerSVG+='<g data-overview-id="'+esc(g.items.find(({p})=>p.id===selected)?.p.id||g.items[0].p.id)+'" transform="translate('+g.x+' '+g.y+')"><circle r="9" fill="transparent"/><path d="M-6 0H6 M0 -6V6" stroke="'+(active?OVERVIEW_SOFT_RED:'#37898b')+'" stroke-width="2"/></g>'}
- function layout(external=false){
-  let detail=detailRecord?overviewDetailCard(detailRecord,selectedGroup,occupied,measure,external):null;
-  if(detailRecord&&!detail)return null;
+ function layout(){
+  let detail=detailRecord?overviewDetailCard(detailRecord,selectedGroup,occupied,measure):null;
   const used=[...occupied];if(detail)used.push(overviewExpandedBox(detail.box,8));
   const entries=[];let overflow=false;
   for(const g of marks)for(const {p,r} of g.items){if(p.id===selected&&detail)continue;const t=label(r).replace(/\s+/g,' '),metrics=measure(t),w=Math.min(375,Math.max(48,Math.ceil(metrics.w)+16)),h=Math.max(19,Math.ceil(metrics.h)+8);let box=null;
@@ -2959,23 +2958,21 @@ function renderIndependentOverview(){
   if(detail){const path=overviewLeader(selectedGroup,detail.box,boxes);if(!path)overflow=true;else leaders+=overviewLeaderSVG(path,OVERVIEW_SOFT_RED,1.15)}
   return {detail,labels,leaders,overflow}
  }
- // If an in-map card prevents any label or leader from fitting, use the dedicated area below the map instead.
- let result=layout();if(!result||(detailRecord&&result.overflow))result=layout(true);
- const {detail,labels,leaders,overflow}=result;
- const height=detail?.box.external?detail.box.y+detail.box.h+5:400;
- svg.setAttribute('viewBox','0 0 400 '+height);svg.innerHTML=out+leaders+markerSVG+labels+(detail?.svg||'');$('ovOverflow').hidden=!overflow;$('ovOverflow').innerHTML=overflow?marks.flatMap(g=>g.items).map(({p,r})=>'<button data-ov-list="'+esc(p.id)+'">'+esc(label(r))+'</button>').join(''):'';$('ovOverflow').querySelectorAll('button').forEach(b=>b.onclick=()=>{selected=b.dataset.ovList;detailHidden=false;select.value=selected;draw()})}
+ // Focus mode keeps the map's dimensions and zoom unchanged.
+ const {detail,labels,leaders,overflow}=layout();
+ svg.setAttribute('viewBox','0 0 400 400');svg.innerHTML=out+leaders+markerSVG+labels+(detail?.svg||'');$('ovOverflow').hidden=!overflow;$('ovOverflow').innerHTML=overflow?marks.flatMap(g=>g.items).map(({p,r})=>'<button data-ov-list="'+esc(p.id)+'">'+esc(label(r))+'</button>').join(''):'';$('ovOverflow').querySelectorAll('button').forEach(b=>b.onclick=()=>{selected=b.dataset.ovList;detailHidden=false;select.value=selected;draw()})}
  select.onchange=()=>{selected=select.value;detailHidden=false;placing=false;$('overviewPlace').classList.remove('primary');const p=positions.find(p=>p.id===selected);if(p){const q=screen(p.x,p.y);if(q.x<0||q.x>400||q.y<0||q.y>400){v.x=p.x;v.y=p.y;save()}}draw()};
  const pts=new Map();let gesture=null,lastTap=null;
  const point=e=>new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
  const reset=()=>{Object.assign(v,{x:200,y:200,z:1});save();draw()};
  const exportOverview=format=>{$('diagramSaveMenu').hidden=true;$('diagramSaveMenuToggle').setAttribute('aria-expanded','false');return exportWorkMap(svg,format,exportTimestamp()+'_全体図')};$('ovPNG').onclick=()=>exportOverview('png');$('ovPDF').onclick=()=>exportOverview('pdf');$('ovReset').onclick=reset;$('ovMinus').onclick=()=>{v.z=clamp(v.z/1.5);save();draw()};$('ovPlus').onclick=()=>{v.z=clamp(v.z*1.5);save();draw()};
- $('overviewPlace').onclick=()=>{placing=!!selected;$('overviewPlace').classList.toggle('primary',placing)};
+ $('overviewPlace').onclick=()=>{placing=!!selected;$('overviewPlace').classList.toggle('primary',placing);draw()};
  function place(x,y){const old=positions.find(p=>p.id===selected);if(old)Object.assign(old,{x,y});else positions.push({id:selected,x,y});placing=false;$('overviewPlace').classList.remove('primary');save();draw()}
  svg.onpointerdown=e=>{if(e.button!==0)return;const p=point(e);pts.set(e.pointerId,p);svg.setPointerCapture(e.pointerId);if(pts.size===1){const hit=e.target.closest('[data-overview-id]');gesture={p,x:v.x,y:v.y,id:hit?.dataset.overviewId,detail:!!hit?.hasAttribute('data-overview-detail'),mark:!!hit?.querySelector('circle'),moved:false}}else if(pts.size===2){const [a,b]=pts.values();gesture={pinch:true,z:v.z,dist:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)),anchor:world((a.x+b.x)/2,(a.y+b.y)/2)};lastTap=null}};
  svg.onpointermove=e=>{if(!pts.has(e.pointerId)||!gesture)return;const p=point(e);pts.set(e.pointerId,p);if(gesture.pinch&&pts.size===2){const [a,b]=pts.values();v.z=clamp(gesture.z*Math.hypot(a.x-b.x,a.y-b.y)/gesture.dist);v.x=gesture.anchor.x-((a.x+b.x)/2-200)/v.z;v.y=gesture.anchor.y-((a.y+b.y)/2-200)/v.z;draw();return}if(pts.size!==1||gesture.pinch)return;const dx=p.x-gesture.p.x,dy=p.y-gesture.p.y;if(Math.hypot(dx,dy)>4)gesture.moved=true;if(!gesture.moved)return;if(gesture.mark){const target=positions.find(q=>q.id===gesture.id);if(target){gesture.origin??={x:target.x,y:target.y};gesture.group??=positions.filter(q=>q.x===gesture.origin.x&&q.y===gesture.origin.y);for(const q of gesture.group){q.x=Math.max(20,Math.min(380,gesture.origin.x+dx/v.z));q.y=Math.max(20,Math.min(380,gesture.origin.y+dy/v.z))}}}else{v.x=gesture.x-dx/v.z;v.y=gesture.y-dy/v.z}draw()};
- svg.onpointerup=e=>{if(!pts.has(e.pointerId))return;const p=point(e),g=gesture;pts.delete(e.pointerId);if(pts.size)return;gesture=null;if(!g||g.pinch||g.moved){lastTap=null;save();draw();return}if(g.detail){detailHidden=true;lastTap=null;draw();return}if(g.id){const target=positions.find(q=>q.id===g.id);if(placing&&target&&selected){place(target.x,target.y);return}if(lastTap?.id===g.id&&Date.now()-lastTap.t<350){lastTap=null;openOverviewWork(g.id);return}selected=g.id;detailHidden=false;select.value=selected;lastTap={id:g.id,t:Date.now(),x:p.x,y:p.y};draw();return}if(placing&&selected){const q=world(p.x,p.y);if(q.x>=20&&q.x<=380&&q.y>=20&&q.y<=380)place(q.x,q.y);return}const now=Date.now();if(lastTap&&now-lastTap.t<350&&Math.hypot(p.x-lastTap.x,p.y-lastTap.y)<20){lastTap=null;reset()}else lastTap={x:p.x,y:p.y,t:now}};
+ svg.onpointerup=e=>{if(!pts.has(e.pointerId))return;const p=point(e),g=gesture;pts.delete(e.pointerId);if(pts.size)return;gesture=null;if(!g||g.pinch||g.moved){lastTap=null;save();draw();return}if(g.detail){detailHidden=true;lastTap=null;draw();return}if(g.id){const target=positions.find(q=>q.id===g.id);if(placing&&target&&selected){place(target.x,target.y);return}if(lastTap?.id===g.id&&Date.now()-lastTap.t<350){lastTap=null;openOverviewWork(g.id);return}selected=g.id;detailHidden=false;select.value=selected;lastTap={id:g.id,t:Date.now(),x:p.x,y:p.y};draw();return}if(placing&&selected){const q=world(p.x,p.y);if(q.x>=20&&q.x<=380&&q.y>=20&&q.y<=380)place(q.x,q.y);return}const now=Date.now();if(lastTap&&now-lastTap.t<350&&Math.hypot(p.x-lastTap.x,p.y-lastTap.y)<20){lastTap=null;reset()}else{lastTap={x:p.x,y:p.y,t:now};if(selected&&!detailHidden){detailHidden=true;draw()}}};
  svg.onpointercancel=()=>{pts.clear();gesture=null;lastTap=null;save();draw()};
- $('overviewRemove').onclick=()=>{if(!selected)return;const i=positions.findIndex(p=>p.id===selected);if(i>=0){positions.splice(i,1);save();draw()}};
+ $('overviewRemove').onclick=()=>{if(!selected)return;const i=positions.findIndex(p=>p.id===selected);if(i>=0){positions.splice(i,1);detailHidden=true;save();draw()}};
  $('workOverview').onclick=()=>{};$('workPlan').onclick=()=>openOverviewWork(selected);$('workSide').onclick=()=>openOverviewWork(selected,true);draw();
 }
 let workSideView=false,workRecordId='';
