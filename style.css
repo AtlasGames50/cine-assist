@@ -460,3 +460,17 @@ html[data-noggy-landscape="1"] #data .d-exposure-grid{--d-exposure-height:36px;g
 #diagram .diagram-inspector-actions.compact-stamp-actions #resetAllStampSliders svg{width:17px;height:17px}
 @media screen and (max-width:360px){#diagram .diagram-inspector-actions.compact-stamp-actions #resetAllStampSliders{min-width:54px;padding-inline:2px;font-size:10px}#diagram .diagram-inspector-actions.compact-stamp-actions #resetAllStampSliders svg{width:14px;height:14px}}
 #diagram .diagram-inspector-head:has(.compact-stamp-actions) #diagramSettingsFold{min-width:19px}
+
+
+/* Compact grouped map sliders, both views. */
+#diagram .stamp-slider-row{display:grid;grid-template-columns:repeat(var(--stamp-cols,1),minmax(0,1fr));gap:5px;align-items:end;margin:3px 0;min-width:0}
+#diagram .diagram-settings-scroll .stamp-slider-cell{display:flex;flex-direction:column;align-items:stretch;min-width:0;gap:1px;margin:0;padding:0;line-height:1.2;font-size:12px}
+#diagram .stamp-slider-cell>span:first-child{min-width:0;overflow-wrap:anywhere}
+#diagram .stamp-slider-inline{display:flex;align-items:center;gap:2px;min-width:0}
+#diagram .diagram-settings-scroll .stamp-slider-inline input[type=range]{flex:1 1 0;width:0;min-width:0;min-height:34px;margin:0}
+#diagram .stamp-slider-inline output{flex:none;min-width:1.7em;font-size:10px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+#diagram .diagram-settings-scroll .stamp-slider-inline button[data-reset],#diagram .diagram-settings-scroll .stamp-slider-inline button[data-side-rig-reset]{flex:0 0 20px;width:20px;min-width:0;min-height:30px;padding:0;font-size:14px;line-height:1}
+#diagram .stamp-single-adjust{margin-top:4px;min-width:0}
+#diagram .stamp-single-adjust>b{display:block;font-size:12px;margin:2px 0}
+#diagram .diagram-endpoint-grid>span{min-width:0;overflow-wrap:anywhere;font-size:12px}
+@media screen and (max-width:480px){#diagram .stamp-slider-row{gap:4px}#diagram .diagram-settings-scroll .stamp-slider-cell{font-size:11px}#diagram .stamp-slider-row[style="--stamp-cols:4"] .stamp-slider-inline{display:grid;grid-template-columns:minmax(0,1fr) auto}#diagram .stamp-slider-row[style="--stamp-cols:4"] .stamp-slider-inline input[type=range]{grid-column:1/-1;width:100%}#diagram .stamp-slider-row[style="--stamp-cols:4"] .stamp-slider-inline output{text-align:left}}
